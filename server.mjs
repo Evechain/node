@@ -24,7 +24,8 @@ if (!isLoopback && (!remoteAllowed || !publicUrl.startsWith('https://'))) {
 await fs.mkdir(dataDir, { recursive: true, mode: 0o700 });
 const manager = new NodeManager({ dataDir });
 await manager.initialize();
-const auth = await createAuth(dataDir, { secureCookies: !isLoopback });
+const secureCookies = process.env.EVECHAIN_NODE_DASHBOARD_COOKIE_SECURE === 'true' || publicUrl.startsWith('https://') || !isLoopback;
+const auth = await createAuth(dataDir, { secureCookies });
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -90,7 +91,31 @@ const server = http.createServer(async (request, response) => {
     return sendJson(response, 200, { ok: true, service: 'evechain-node-console' });
   }
   if (route === '/api/session' && request.method === 'GET') {
-    return sendJson(response, 200, { authenticated: auth.authenticated(request) });
+    return sendJson(response, 200, auth.status(request));
+  }
+
+  if (route === '/api/setup' && request.method === 'POST') {
+    try {
+      const body = await readJson(request, 16384);
+      await auth.setup(request, response, { token: body.token, password: body.password });
+      return sendJson(response, 201, { authenticated: true, adminConfigured: true });
+    } catch (error) {
+      const status = /already configured|already been completed/i.test(error.message) ? 409 :
+        /incorrect|too many|setup is disabled/i.test(error.message) ? 401 : 400;
+      return sendJson(response, status, { error: error.message || 'Initial setup failed.' });
+    }
+  }
+
+  if (route === '/api/recover' && request.method === 'POST') {
+    try {
+      const body = await readJson(request, 16384);
+      await auth.recover(request, response, { token: body.token, password: body.password });
+      return sendJson(response, 200, { authenticated: true, adminConfigured: true, recovered: true });
+    } catch (error) {
+      const status = /already been used|already in progress/i.test(error.message) ? 409 :
+        /incorrect|too many|recovery is disabled/i.test(error.message) ? 401 : 400;
+      return sendJson(response, status, { error: error.message || 'Administrator recovery failed.' });
+    }
   }
 
   try {
@@ -109,9 +134,14 @@ const server = http.createServer(async (request, response) => {
     if (request.method !== 'GET') auth.requireSameOrigin(request);
 
     if (route === '/api/bootstrap' && request.method === 'GET') {
-      const [core, node] = await Promise.all([manager.coreStatus(), manager.getStatus()]);
+      const core = await manager.coreStatus();
+      const [node, network] = await Promise.all([
+        manager.getStatus(),
+        manager.networkBootstrap(core)
+      ]);
       return sendJson(response, 200, {
         core,
+        network,
         nodeProvisioned: node.provisioned,
         controller: {
           host: bindHost,
@@ -164,7 +194,8 @@ const server = http.createServer(async (request, response) => {
     }
     return sendJson(response, 404, { error: 'API route not found.' });
   } catch (error) {
-    const status = /Authentication|required|origin|Cross-origin/i.test(error.message) ? 401 : 400;
+    const status = /Incorrect admin password|Administrator setup is required|too many attempts|too many attempts|Cross-origin|Request origin/i.test(error.message) ? 401 :
+      /already configured|already been completed/i.test(error.message) ? 409 : 400;
     return sendJson(response, status, { error: error.message || 'Request failed.' });
   }
 });

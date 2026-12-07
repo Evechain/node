@@ -9,10 +9,12 @@ User=evechain
 Group=evechain
 WorkingDirectory=/opt/evechain/node
 Environment=NODE_ENV=production
+EnvironmentFile=-/etc/evechain/node-console.env
 Environment=EVECHAIN_CORE_PATH=/opt/evechain/core
 Environment=EVECHAIN_NODE_DATA_DIR=/var/lib/evechain-node-console
 Environment=EVECHAIN_NODE_DASHBOARD_HOST=127.0.0.1
 Environment=EVECHAIN_NODE_DASHBOARD_PORT=8787
+Environment=EVECHAIN_NODE_DASHBOARD_COOKIE_SECURE=true
 ExecStart=/usr/bin/node /opt/evechain/node/server.mjs
 Restart=on-failure
 RestartSec=3

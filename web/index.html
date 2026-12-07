@@ -19,13 +19,42 @@
       <p class="eyebrow">EVECHAIN / NODE</p>
       <h1>Operator console</h1>
       <p class="muted">Secure access to your self-hosted Beta node.</p>
-      <form id="login-form" class="stack">
+      <div id="backend-message" class="result-box hidden" role="status"></div>
+      <form id="setup-form" class="stack hidden">
+        <p class="eyebrow">FIRST-TIME SETUP</p>
+        <h2>Create your administrator</h2>
+        <p class="muted small">Use the one-time setup token configured by the server operator. Then choose a password for this console.</p>
+        <label for="setup-token">One-time setup token</label>
+        <input id="setup-token" type="password" autocomplete="one-time-code" required>
+        <label for="setup-password">Create admin password</label>
+        <input id="setup-password" type="password" autocomplete="new-password" minlength="20" required>
+        <label for="setup-password-confirm">Confirm admin password</label>
+        <input id="setup-password-confirm" type="password" autocomplete="new-password" minlength="20" required>
+        <button class="button primary full" type="submit">Create administrator <span>→</span></button>
+        <p id="setup-error" class="form-error" role="alert"></p>
+      </form>
+      <form id="login-form" class="stack hidden">
         <label for="login-password">Admin password</label>
         <input id="login-password" type="password" autocomplete="current-password" required>
         <button class="button primary full" type="submit">Unlock console <span>→</span></button>
         <p id="login-error" class="form-error" role="alert"></p>
       </form>
-      <p class="small-note">The console binds to localhost by default. Use an SSH tunnel for remote access.</p>
+      <button id="show-recovery" class="button quiet full hidden" type="button">Forgot administrator password?</button>
+      <form id="recovery-form" class="stack hidden">
+        <p class="eyebrow">ADMINISTRATOR RECOVERY</p>
+        <h2>Reset administrator password</h2>
+        <p class="muted small">Enter the one-time recovery token issued by the server operator. This token can be used once.</p>
+        <label for="recovery-token">One-time recovery token</label>
+        <input id="recovery-token" type="password" autocomplete="one-time-code" required>
+        <label for="recovery-password">New administrator password</label>
+        <input id="recovery-password" type="password" autocomplete="new-password" minlength="20" required>
+        <label for="recovery-password-confirm">Confirm new password</label>
+        <input id="recovery-password-confirm" type="password" autocomplete="new-password" minlength="20" required>
+        <button class="button primary full" type="submit">Reset password <span>→</span></button>
+        <button class="button quiet full" id="back-to-login" type="button">Back to sign in</button>
+        <p id="recovery-error" class="form-error" role="alert"></p>
+      </form>
+      <p class="small-note">Your operator console runs on the machine that hosts the Evechain node. Remote access should use the secure HTTPS dashboard or an SSH tunnel.</p>
     </section>
   </main>
 
@@ -147,8 +176,8 @@
                   <div class="form-grid">
                     <div class="field"><label for="operator-id">Operator ID <b>*</b></label><input id="operator-id" name="operatorId" placeholder="operator-yourname" minlength="3" maxlength="64" required><small>Use a unique, permanent operator identifier.</small></div>
                     <div class="field"><label for="node-name">Node display name <b>*</b></label><input id="node-name" name="nodeName" value="Evechain Beta RPC" maxlength="80" required></div>
-                    <div class="field"><label for="public-host">Public P2P hostname <b>*</b></label><input id="public-host" name="publicHost" placeholder="node.yourdomain.tld" required><small>DNS must resolve to this server.</small></div>
-                    <div class="field"><label for="public-api">Public HTTPS RPC URL <b>*</b></label><input id="public-api" name="publicApiUrl" type="url" placeholder="https://rpc.yourdomain.tld" required><small>Configure a TLS proxy to the local API port.</small></div>
+                    <div class="field"><label for="public-host">Public P2P hostname <b>*</b></label><input id="public-host" name="publicHost" value="p2p.node.evechain.org" required><small>DNS must resolve to this server.</small></div>
+                    <div class="field"><label for="public-api">Public HTTPS RPC URL <b>*</b></label><input id="public-api" name="publicApiUrl" type="url" value="https://rpc.node.evechain.org" required><small>Configure a TLS proxy to the local API port.</small></div>
                     <div class="field"><label for="p2p-port">Public P2P TCP port</label><input id="p2p-port" name="p2pPort" type="number" min="1024" max="65535" value="9000" required></div>
                     <div class="field"><label for="api-port">Local API port</label><input id="api-port" name="apiPort" type="number" min="1024" max="65535" value="8080" required><small>Bound to 127.0.0.1 only.</small></div>
                   </div>
@@ -157,17 +186,13 @@
                 <div class="form-divider"></div>
 
                 <div class="form-section">
-                  <div class="form-step"><span>02</span><div><h3>Canonical Beta network</h3><p class="muted">Use the exact shared genesis and real bootstrap peers. Never create a replacement genesis.</p></div></div>
-                  <div class="field">
-                    <label for="genesis-file">Shared Beta genesis JSON <b>*</b></label>
-                    <input id="genesis-file" type="file" accept=".json,application/json" required>
-                    <small>Core will verify the genesis, active signer set, quorum and commitment before a node is created.</small>
-                    <div id="genesis-file-name" class="file-status">No genesis file selected</div>
-                  </div>
-                  <div class="field">
-                    <label for="bootstrap-peers">Approved bootstrap peer multiaddresses <b>*</b></label>
-                    <textarea id="bootstrap-peers" rows="4" placeholder="/dns4/seed-a.yourdomain.tld/tcp/9000/p2p/REAL_PEER_ID&#10;/dns4/seed-b.yourdomain.tld/tcp/9000/p2p/REAL_PEER_ID" required></textarea>
-                    <small>Enter at least two distinct, public seed addresses, one per line. Each must include its real Peer ID.</small>
+                  <div class="form-step"><span>02</span><div><h3>Canonical Beta network</h3><p class="muted">Network identity is pinned by the server and verified with Evechain Core.</p></div></div>
+                  <div id="beta-network-card" class="secure-note">
+                    <span class="secure-icon">◎</span>
+                    <div>
+                      <strong id="beta-network-title">Checking the canonical Beta network…</strong>
+                      <p id="beta-network-description">The shared genesis commitment and approved bootstrap peers are loaded from the operator backend. Node operators do not upload or choose network identity files.</p>
+                    </div>
                   </div>
                 </div>
 

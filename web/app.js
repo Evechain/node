@@ -4,6 +4,8 @@ let preflightPassed = false;
 let refreshTimer = null;
 let toastTimer = null;
 let nodeSnapshot = null;
+let networkReady = false;
+let networkBootstrap = null;
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
@@ -12,9 +14,13 @@ async function api(path, options = {}) {
     ...options
   });
   let payload = {};
+  const contentType = response.headers.get('content-type') || '';
+  if (path.startsWith('/api/') && !contentType.includes('application/json')) {
+    throw new Error('The web host returned a page instead of the node backend API.');
+  }
   try { payload = await response.json(); } catch {}
   if (!response.ok) {
-    if (response.status === 401) showLogin();
+    if (response.status === 401 && path !== '/api/setup' && path !== '/api/recover') showLogin();
     throw new Error(payload.error || 'Request failed with HTTP ' + response.status);
   }
   return payload;
@@ -31,6 +37,34 @@ function toast(message) {
 function showLogin() {
   $('#app-shell').classList.add('hidden');
   $('#login-screen').classList.remove('hidden');
+  $('#setup-form').classList.add('hidden');
+  $('#recovery-form').classList.add('hidden');
+  $('#backend-message').classList.add('hidden');
+  $('#login-form').classList.remove('hidden');
+  clearInterval(refreshTimer);
+}
+
+function showSetup() {
+  $('#app-shell').classList.add('hidden');
+  $('#login-screen').classList.remove('hidden');
+  $('#login-form').classList.add('hidden');
+  $('#recovery-form').classList.add('hidden');
+  $('#show-recovery').classList.add('hidden');
+  $('#backend-message').classList.add('hidden');
+  $('#setup-form').classList.remove('hidden');
+  clearInterval(refreshTimer);
+}
+
+function showSetupUnavailable(message) {
+  $('#app-shell').classList.add('hidden');
+  $('#login-screen').classList.remove('hidden');
+  $('#login-form').classList.add('hidden');
+  $('#setup-form').classList.add('hidden');
+  $('#recovery-form').classList.add('hidden');
+  $('#show-recovery').classList.add('hidden');
+  $('#backend-message').classList.remove('hidden');
+  $('#backend-message').classList.add('error');
+  $('#backend-message').textContent = message;
   clearInterval(refreshTimer);
 }
 
@@ -74,20 +108,41 @@ async function refreshBootstrap() {
   try {
     const result = await api('/api/bootstrap');
     const core = result.core || {};
-    if (core.ready) {
-      $('#core-status').textContent = 'CORE READY';
+    networkBootstrap = result.network || null;
+    networkReady = core.ready === true && networkBootstrap?.ready === true;
+
+    if (core.ready && networkBootstrap?.ready) {
+      $('#core-status').textContent = 'CONFIG VERIFIED';
       $('#core-status').className = 'pill success';
       $('#setup-banner').classList.add('hidden');
+      $('#beta-network-title').textContent = 'Shared Beta configuration verified';
+      $('#beta-network-description').textContent =
+        networkBootstrap.networkId + ' · ' + networkBootstrap.activeSigners +
+        ' active signers · ' + networkBootstrap.bootstrapPeerCount +
+        ' configured bootstrap peers · commitment ' + shortValue(networkBootstrap.genesisCommitment, 28);
     } else {
-      $('#core-status').textContent = 'ACTION REQUIRED';
-      $('#core-status').className = 'pill warning';
       $('#setup-banner').classList.remove('hidden');
-      $('.banner-copy strong').textContent = 'Core node binary is not ready';
-      $('.banner-copy p').textContent = core.reason || 'Configure a compatible Core source checkout and compiled node binary.';
+      $('#core-status').textContent = core.ready ? 'NETWORK NOT READY' : 'ACTION REQUIRED';
+      $('#core-status').className = 'pill warning';
+      $('.banner-copy strong').textContent = core.ready ?
+        'The shared Beta network has not been configured on this host' :
+        'The Evechain Core node runtime is not ready';
+      $('.banner-copy p').textContent = core.ready ?
+        (networkBootstrap?.reason || 'The canonical Beta genesis and approved peers are not available.') :
+        (core.reason || 'Install a compatible, CI-verified Evechain Core checkout and compiled node binary.');
+      $('#beta-network-title').textContent = core.ready ? 'Waiting for canonical network configuration' : 'Waiting for Evechain Core';
+      $('#beta-network-description').textContent = core.ready ?
+        (networkBootstrap?.reason || 'The server needs the canonical Beta genesis, pinned commitment and approved peer file.') :
+        (core.reason || 'The Core binary and its build provenance must be ready before a node can be created.');
     }
+    $('#preflight-button').disabled = !networkReady;
   } catch (error) {
+    networkReady = false;
     $('#core-status').textContent = 'UNAVAILABLE';
     $('#core-status').className = 'pill danger';
+    $('#beta-network-title').textContent = 'Node control backend unavailable';
+    $('#beta-network-description').textContent = error.message;
+    $('#preflight-button').disabled = true;
   }
 }
 
@@ -111,8 +166,10 @@ function renderNode(node) {
   const ready = node.health && node.health.ready === true;
   $('#metric-status').textContent = running ? (ready ? 'Ready' : 'Starting') : 'Stopped';
   $('#metric-status-caption').textContent = running ? (ready ? 'Node API and storage responding' : 'Process is running; waiting for readiness') : 'Process is not running';
-  $('#metric-height').textContent = node.network && Number.isFinite(Number(node.network.height)) ? Number(node.network.height).toLocaleString() : '—';
-  $('#metric-peers').textContent = node.health && node.health.connected_peers != null ? String(node.health.connected_peers) : '—';
+  const height = node.health?.height ?? node.network?.height;
+  const peerCount = node.health?.connected_peers ?? node.network?.connected_peers;
+  $('#metric-height').textContent = Number.isFinite(Number(height)) ? Number(height).toLocaleString() : '—';
+  $('#metric-peers').textContent = peerCount == null ? '—' : String(peerCount);
   $('#detail-name').textContent = node.nodeName || '—';
   $('#detail-node-id').textContent = node.nodeId || '—';
   $('#detail-peer-id').textContent = node.peerId || '—';
@@ -120,7 +177,7 @@ function renderNode(node) {
   $('#detail-network').textContent = node.networkId || '—';
   $('#detail-protocol').textContent = node.protocolVersion || '—';
   $('#detail-genesis').textContent = node.genesisCommitment || '—';
-  $('#detail-state-root').textContent = node.network && node.network.state_root ? node.network.state_root : '—';
+  $('#detail-state-root').textContent = node.health?.state_root || node.network?.state_root || '—';
 
   if (node.manifestApproved) setPill($('#network-verified'), 'MANIFEST APPROVED', 'success');
   else setPill($('#network-verified'), 'REGISTRATION PENDING', 'warning');
@@ -147,7 +204,7 @@ function renderNode(node) {
   $('#restart-button').disabled = !running;
   $('#network-id').textContent = node.networkId || '—';
   $('#network-commitment').textContent = node.genesisCommitment || '—';
-  $('#network-state-root').textContent = node.network && node.network.state_root ? node.network.state_root : '—';
+  $('#network-state-root').textContent = node.health?.state_root || node.network?.state_root || '—';
   $('#network-signer-hash').textContent = node.signerSetHash || '—';
   $('#network-protocol').textContent = node.protocolVersion || '—';
   $('#network-quorum').textContent = node.quorumThresholdBps == null ? '—' : (node.quorumThresholdBps / 100).toFixed(2) + '% (' + node.quorumThresholdBps + ' bps)';
@@ -185,28 +242,19 @@ async function loadProviderMetadata() {
   }
 }
 
-async function fileText(input) {
-  const file = input.files && input.files[0];
-  if (!file) return '';
-  if (file.size > 5 * 1024 * 1024) throw new Error('File is larger than 5 MiB.');
-  return file.text();
-}
-
 function formValues() {
   const passphrase = $('#node-passphrase').value;
   const confirm = $('#node-passphrase-confirm').value;
   if (passphrase !== confirm) throw new Error('The two passphrases do not match.');
-  return Promise.all([fileText($('#genesis-file'))]).then(([genesisJson]) => ({
+  return Promise.resolve({
     operatorId: $('#operator-id').value.trim(),
     nodeName: $('#node-name').value.trim(),
     publicHost: $('#public-host').value.trim(),
     publicApiUrl: $('#public-api').value.trim(),
     p2pPort: Number($('#p2p-port').value),
     apiPort: Number($('#api-port').value),
-    bootstrapPeers: $('#bootstrap-peers').value.split(/\r?\n|,/).map(v => v.trim()).filter(Boolean),
-    passphrase,
-    genesisJson
-  }));
+    passphrase
+  });
 }
 
 function invalidatePreflight() {
@@ -216,19 +264,17 @@ function invalidatePreflight() {
 }
 $('#create-form').addEventListener('input', invalidatePreflight);
 $('#create-form').addEventListener('change', invalidatePreflight);
-$('#genesis-file').addEventListener('change', () => {
-  const file = $('#genesis-file').files[0];
-  $('#genesis-file-name').textContent = file ? file.name + ' · ' + Math.ceil(file.size / 1024) + ' KiB' : 'No genesis file selected';
-});
 
 $('#preflight-button').addEventListener('click', async () => {
+  if (!networkReady) return toast('The canonical Beta network is not ready on this host yet.');
   const button = $('#preflight-button');
   button.disabled = true;
   button.textContent = 'Validating…';
   $('#create-error').textContent = '';
   try {
     const values = await formValues();
-    const result = await api('/api/preflight', { method: 'POST', body: JSON.stringify(values) });
+    const { passphrase: _nodePassphrase, ...preflightValues } = values;
+    const result = await api('/api/preflight', { method: 'POST', body: JSON.stringify(preflightValues) });
     preflightPassed = true;
     $('#create-button').disabled = false;
     const net = result.network;
@@ -238,7 +284,7 @@ $('#preflight-button').addEventListener('click', async () => {
       'Network: ' + net.networkId + '\n' +
       'Genesis commitment: ' + net.genesisCommitment + '\n' +
       'Active signers: ' + net.activeSigners + ' · Quorum: ' + net.quorumThresholdBps + ' bps\n' +
-      'Bootstrap peers: ' + result.bootstrapPeers.length + '\n\n' +
+      'Approved bootstrap peers: ' + result.bootstrapPeerCount + '\n\n' +
       result.warnings.map(item => '• ' + item).join('\n');
     toast('Preflight passed. Review the warnings before creating the node.');
   } catch (error) {
@@ -265,7 +311,6 @@ $('#create-form').addEventListener('submit', async event => {
     const result = await api('/api/node', { method: 'POST', body: JSON.stringify(values) });
     $('#node-passphrase').value = '';
     $('#node-passphrase-confirm').value = '';
-    $('#genesis-file').value = '';
     preflightPassed = false;
     renderNode(result);
     navigate('overview');
@@ -330,6 +375,80 @@ $('#copy-provider').addEventListener('click', async () => {
 $$('[data-view]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.view)));
 $$('[data-go]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.go)));
 
+$('#setup-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  $('#setup-error').textContent = '';
+  const password = $('#setup-password').value;
+  if (password !== $('#setup-password-confirm').value) {
+    $('#setup-error').textContent = 'The two passwords do not match.';
+    return;
+  }
+  const button = $('#setup-form button[type="submit"]');
+  button.disabled = true;
+  button.textContent = 'Creating administrator…';
+  try {
+    await api('/api/setup', {
+      method: 'POST',
+      body: JSON.stringify({ token: $('#setup-token').value, password })
+    });
+    $('#setup-token').value = '';
+    $('#setup-password').value = '';
+    $('#setup-password-confirm').value = '';
+    showApp();
+    toast('Administrator created. Your console is ready.');
+  } catch (error) {
+    $('#setup-error').textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.innerHTML = 'Create administrator <span>→</span>';
+  }
+});
+
+$('#show-recovery').addEventListener('click', () => {
+  $('#login-form').classList.add('hidden');
+  $('#show-recovery').classList.add('hidden');
+  $('#recovery-form').classList.remove('hidden');
+  $('#recovery-error').textContent = '';
+});
+
+$('#back-to-login').addEventListener('click', () => {
+  $('#recovery-form').classList.add('hidden');
+  $('#login-form').classList.remove('hidden');
+  $('#show-recovery').classList.remove('hidden');
+});
+
+$('#recovery-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  $('#recovery-error').textContent = '';
+  const password = $('#recovery-password').value;
+  if (password !== $('#recovery-password-confirm').value) {
+    $('#recovery-error').textContent = 'The two passwords do not match.';
+    return;
+  }
+  const button = $('#recovery-form button[type="submit"]');
+  button.disabled = true;
+  button.textContent = 'Resetting administrator password…';
+  try {
+    await api('/api/recover', {
+      method: 'POST',
+      body: JSON.stringify({
+        token: $('#recovery-token').value,
+        password
+      })
+    });
+    $('#recovery-token').value = '';
+    $('#recovery-password').value = '';
+    $('#recovery-password-confirm').value = '';
+    showApp();
+    toast('Administrator password reset. The recovery token has been consumed.');
+  } catch (error) {
+    $('#recovery-error').textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.innerHTML = 'Reset password <span>→</span>';
+  }
+});
+
 $('#login-form').addEventListener('submit', async event => {
   event.preventDefault();
   $('#login-error').textContent = '';
@@ -349,11 +468,22 @@ $('#logout-button').addEventListener('click', async () => {
 async function initialize() {
   try {
     const session = await api('/api/session');
-    if (session.authenticated) showApp();
-    else showLogin();
+    if (session.authenticated) {
+      showApp();
+    } else if (session.adminConfigured) {
+      showLogin();
+      $('#show-recovery').classList.toggle('hidden', !session.recoveryEnabled);
+    } else if (session.setupEnabled) {
+      showSetup();
+    } else {
+      showSetupUnavailable(
+        'The node backend is online, but first-run administrator setup is locked. The server operator must configure EVECHAIN_NODE_SETUP_TOKEN before an administrator can be created.'
+      );
+    }
   } catch (error) {
-    showLogin();
-    $('#login-error').textContent = error.message;
+    showSetupUnavailable(
+      'The node backend is not reachable at this address. This page may be hosted as static files without the node-control service. Deploy the Evechain Node Console backend on a Linux host and route this domain to that service before signing in.'
+    );
   }
 }
 initialize();

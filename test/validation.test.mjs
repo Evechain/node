@@ -32,6 +32,9 @@ test('requires public DNS hostnames', () => {
   assert.equal(validatePublicHost('rpc.evechain.network'), 'rpc.evechain.network');
   assert.throws(() => validatePublicHost('localhost'));
   assert.throws(() => validatePublicHost('192.168.1.8'));
+  assert.throws(() => validatePublicHost('100.64.0.1'));
+  assert.throws(() => validatePublicHost('198.18.0.1'));
+  assert.throws(() => validatePublicHost('203.0.113.10'));
 });
 test('requires an HTTPS origin', () => {
   assert.equal(validateHttpsUrl('https://rpc.evechain.network'), 'https://rpc.evechain.network');
@@ -44,6 +47,8 @@ test('validates public bootstrap addresses and requires two distinct peers', () 
   assert.throws(() => validateBootstrapPeers([peerA]));
   assert.throws(() => validateBootstrapPeers([peerA, peerA]));
   assert.throws(() => validateBootstrapPeer('/ip4/127.0.0.1/tcp/9000/p2p/QmYwAPJzv5CZsnAzt8auVTLV7E4g6C3zG5C7P4uR7JX9f1'));
+  assert.throws(() => validateBootstrapPeer(peerA + '/'));
+  assert.throws(() => validateBootstrapPeer(peerA.replace('/tcp/', '//tcp/')));
 });
 test('validates a shared Beta genesis shape', () => {
   assert.equal(validateGenesisDocument(genesis).networkId, 'evechain-beta');

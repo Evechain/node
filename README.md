@@ -1,73 +1,87 @@
-# Evechain Node Console
+# Evechain Node
 
-A self-hosted operator console for creating and operating a real Evechain **Beta Full Node**.
+The self-hosted operator console and local control plane for creating and operating Evechain Beta Full Nodes.
 
-The console provides a web interface over a local control service. It provisions a non-signing node identity using the official Evechain Core onboarding script, verifies the canonical Beta genesis and signed discovery manifest with the Core CLI, starts the actual evechain-node run process, and exposes runtime health, synchronization, logs and lifecycle controls.
+The browser UI is only the operator interface. The backend must run on the Linux host that runs the Evechain Core binary and the node process. Core remains the source of truth for identity generation, genesis verification, peer networking, ledger storage, and consensus.
 
-This is operator software, not a simulated dashboard or a hosted node service.
+The initial operator experience is designed for one **non-signing Beta Full Node / RPC provider per host**. It does not create a new network, genesis or signer set.
 
-## Scope
+## What the console does
 
-The first release deliberately manages **one non-signing Full Node per Linux host**.
+- First-run administrator setup with a one-time bootstrap token and a password hash stored using scrypt.
+- Validates the local Core source checkout, node binary, protocol version, CLI capabilities and build provenance.
+- Verifies the server-pinned shared Beta genesis with Core's \`verify-genesis\` command.
+- Checks the independently published network ID and BLAKE3 genesis commitment against that Core verification.
+- Loads the approved bootstrap peer list from protected server-side files. A browser cannot submit or replace canonical network identity artifacts.
+- Provisions an encrypted non-signing node identity with Core's \`scripts/provision-independent-rpc-node.sh\`.
+- Starts the real \`evechain-node\` runtime with signer mode disabled and persistent ledger storage.
+- Displays local node status, readiness, height, peer count, state root, public identity and runtime logs when those values are exposed by Core.
+- Starts, gracefully stops and restarts the node.
+- Verifies a quorum-signed NetworkManifest v2 and installs it only when it registers this exact RPC URL, operator ID, node ID and Peer ID.
 
-It can:
+It does not invent a network ID or peers, create signer keys, enable consensus signing, change signer membership, approve its own provider record, or launch Live.
 
-- Validate the local Core source checkout, compiled node CLI and build provenance.
-- Verify the supplied shared Beta genesis with evechain-node verify-genesis.
-- Require two distinct public bootstrap multiaddresses containing real Peer IDs.
-- Generate a unique encrypted node identity using scripts/provision-independent-rpc-node.sh.
-- Start and supervise the real evechain-node run process.
-- Keep node storage persistent across controller restarts and host reboots when the controller is installed as a systemd service.
-- Report node health, readiness, current height, connected peers, state root and consensus status when the node API provides them.
-- Gracefully start, stop and restart the node and inspect its logs.
-- Verify a quorum-signed NetworkManifest v2 and install it only when it registers this exact node identity and HTTPS RPC endpoint.
+## Deployment model
 
-It does **not** create a new public genesis, invent bootstrap peers, change signer membership, create signer keys, enable consensus signing, or claim that an unapproved RPC provider is part of the public discovery set.
-
-## Architecture
+The console is a Linux service, not a static website.
 
 ~~~~text
 Browser
   |
-  | same-origin authenticated session
+  | HTTPS: https://node.evechain.org
   v
-Evechain Node Console (127.0.0.1:8787)
+Caddy reverse proxy
   |
-  +-- Core CLI: verify-genesis / verify-manifest
+  +---- 127.0.0.1:8787
+  |       Evechain Node Console
+  |         |
+  |         +-- first-run administrator / authenticated operator UI
+  |         +-- Core verify-genesis / verify-manifest
+  |         +-- independent RPC identity provisioning
+  |         +-- real node process lifecycle
   |
-  +-- Core provisioning script:
-  |     scripts/provision-independent-rpc-node.sh
-  |
-  +-- encrypted node identity + protected passphrase file
-  |
-  +-- evechain-node --config node.toml run
-        |
-        +-- libp2p P2P listener (public TCP)
-        +-- local HTTP/WebSocket API (127.0.0.1 only)
-        +-- persistent ledger storage
+  +---- 127.0.0.1:8080
+          Evechain node HTTP/WebSocket API
+
+Public P2P:
+  p2p.node.evechain.org:9000/tcp
+          |
+          +-- evechain-node libp2p listener
+
+Persistent host storage:
+  /var/lib/evechain-node-console/
+  /etc/evechain/beta/
+  /opt/evechain/core/
 ~~~~
 
-The dashboard server is separate from Evechain Core. Core remains the protocol implementation and source of truth. The console does not implement its own consensus, storage, genesis or signing logic.
+A static host such as a static Pages deployment cannot run the control API, invoke the Core CLI or start a node process. If \`node.evechain.org\` currently serves only the files under \`web/\`, point the dashboard DNS record at the Linux node host and route the domain to the running console service. Do not point the public dashboard directly at the node API port.
 
 ## Requirements
 
-Run the console on the Linux host that will run the Evechain node.
+Use a dedicated Linux VPS or physical server with persistent storage. The same host runs the console backend and the node it operates.
 
-- Linux with systemd recommended.
+- Linux; Ubuntu 24.04 LTS or Debian 12 is a suitable starting point.
 - Node.js 22 or later.
-- Git.
-- Rust stable toolchain and Cargo, matching the Core repository toolchain.
-- A clean, reviewed Evechain/core checkout.
-- Docker is not required by this controller; it starts the native Core node binary.
-- A public DNS hostname and a reachable TCP P2P port.
-- A TLS reverse proxy for the public RPC endpoint (Caddy is used in the example below).
-- The canonical shared Beta genesis and at least two real bootstrap peer multiaddresses supplied by the Beta network operators.
+- Rust stable toolchain and Cargo as required by the selected Core revision.
+- Git, Python 3, OpenSSL, and systemd.
+- Evechain Core source checkout and a compiled compatible \`evechain-node\` binary.
+- A public IPv4 address and a DNS name for the P2P listener.
+- Caddy or another maintained HTTPS reverse proxy.
+- A persistent filesystem for the operator state, encrypted key, passphrase file and ledger.
+- The canonical Beta genesis, independently published commitment and real approved bootstrap peers from the Beta launch operators.
 
-**Core release gate:** build only from a Core commit whose GitHub CI, platform checks and four-node acceptance run have passed. A successful local cargo build is not a substitute for those checks. The Core main revision was observed failing Rust compilation and other CI jobs during initial development of this console; do not assume that a newer checkout is ready until its actual checks are green.
+Open inbound TCP ports 80 and 443 for the reverse proxy and TCP 9000 (or the selected P2P port) for libp2p. The node API and operator control API stay bound to loopback.
 
-## Install
+## Install on the Linux node host
 
-Keep the Core and node-console repositories in separate directories. For example:
+The examples below use these paths:
+
+- Core: \`/opt/evechain/core\`
+- Console: \`/opt/evechain/node\`
+- Private operator state: \`/var/lib/evechain-node-console\`
+- Canonical Beta artifacts: \`/etc/evechain/beta\`
+
+Create the service account and clone both repositories:
 
 ~~~~bash
 sudo mkdir -p /opt/evechain
@@ -76,206 +90,240 @@ sudo chown "$USER":"$USER" /opt/evechain
 git clone https://github.com/Evechain/core.git /opt/evechain/core
 git clone https://github.com/Evechain/node.git /opt/evechain/node
 
-# Use a dedicated, unprivileged account for the node and control plane.
 sudo useradd --system --create-home --home-dir /var/lib/evechain --shell /usr/sbin/nologin evechain
-
-# The service account owns both checkouts and its persistent operator data.
 sudo chown -R evechain:evechain /opt/evechain
 sudo install -d -o evechain -g evechain -m 0700 /var/lib/evechain-node-console
-
-# Generate the admin password once. The command displays it once only.
-sudo -u evechain env EVECHAIN_NODE_DATA_DIR=/var/lib/evechain-node-console \
-  npm --prefix /opt/evechain/node run setup-admin
 ~~~~
 
-setup-admin generates a high-entropy admin password, stores only its scrypt hash under the data directory and displays the password once. Save it in a password manager. Do not paste it into shell scripts, commit it, or share it.
+If the service account or repositories already exist, do not recreate or overwrite them. Confirm the ownership and paths first.
 
-Set the Core checkout path and build the matching node binary:
+### Select and build a verified Core revision
+
+Do not assume the Core \`main\` branch or the published \`v0.2.0\` release is ready for this deployment. The Core main revision inspected for this console integration, \`6204b099fcbd7de63ab15b2c4049573556a99b94\`, had failing Rust, Beta deployment-readiness, cross-language and four-node acceptance jobs. Select a reviewed Core commit only after its required CI, platform checks and four-node acceptance are green.
+
+Check the exact source revision:
 
 ~~~~bash
-export EVECHAIN_CORE_PATH=/opt/evechain/core
+git -C /opt/evechain/core status --short
+git -C /opt/evechain/core rev-parse HEAD
+~~~~
 
-# First check the exact Core commit's GitHub Actions and acceptance results.
-# Checkout a reviewed, green commit before building.
-git -C "$EVECHAIN_CORE_PATH" status --short
-git -C "$EVECHAIN_CORE_PATH" rev-parse HEAD
+Build as the unprivileged Evechain service account:
 
+~~~~bash
 sudo -u evechain env EVECHAIN_CORE_PATH=/opt/evechain/core \
   npm --prefix /opt/evechain/node run build:core
 ~~~~
 
-The build helper refuses a dirty Core checkout, compiles evechain-node from that exact checkout, checks that the required Beta onboarding CLI commands exist, reads the Core protocol version and records local build provenance beside the binary. The console checks this record and the current Git commit before allowing provisioning.
+The build helper refuses a dirty Core worktree. It builds \`evechain-node\`, confirms that the required \`init-key\`, \`verify-genesis\` and \`verify-manifest\` CLI commands exist, and records the exact Core commit and protocol version beside the binary. The running console checks that the source revision still matches this build record.
 
-Start the console:
+A local build alone does not make a failed Core CI revision safe to deploy.
 
-~~~~bash
-sudo -u evechain env EVECHAIN_CORE_PATH=/opt/evechain/core \
-EVECHAIN_NODE_DATA_DIR=/var/lib/evechain-node-console \
-npm --prefix /opt/evechain/node start
-~~~~
+## Configure the dashboard hostname and HTTPS
 
-Open http://127.0.0.1:8787 on the host.
+Use these DNS names on the Linux node host:
 
-### Remote administration
-
-The web control plane binds to loopback by default. From your own computer, open an SSH tunnel:
-
-~~~~bash
-ssh -L 8787:127.0.0.1:8787 user@YOUR_SERVER
-~~~~
-
-Then open http://127.0.0.1:8787 in your browser. Do not expose port 8787 directly to the Internet.
-
-The optional remote bind requires both EVECHAIN_NODE_DASHBOARD_ALLOW_REMOTE=true and an EVECHAIN_NODE_DASHBOARD_PUBLIC_URL beginning with https://. Put the console behind a properly authenticated HTTPS reverse proxy and firewall it to trusted administrators. The console has its own password authentication, same-origin write checks, HttpOnly/SameSite cookies, login throttling and no CORS allowance; these controls do not make an unrestricted public control plane safe.
-
-## Prepare the host network
-
-Choose a public hostname for the node, for example node-west.yourdomain.tld, and a separate HTTPS RPC hostname, for example rpc-west.yourdomain.tld.
-
-Create DNS records pointing to the node host. Permit:
-
-| Port | Protocol | Purpose |
+| Hostname | Purpose | DNS mode |
 |---|---|---|
-| 9000 (or your chosen P2P port) | TCP | Evechain libp2p peer transport |
-| 80 | TCP | TLS certificate issuance/renewal for the reverse proxy |
-| 443 | TCP | Public HTTPS/WSS RPC |
+| \`node.evechain.org\` | Operator dashboard | DNS-only recommended |
+| \`rpc.node.evechain.org\` | Public HTTPS node API | DNS-only recommended |
+| \`p2p.node.evechain.org\` | Direct libp2p TCP endpoint | DNS-only; raw TCP |
 
-The node's HTTP API binds to 127.0.0.1 on the selected local API port (default 8080). It is not directly exposed to the Internet.
+All records must resolve to the public IP of the Linux host. The P2P hostname must not be behind an HTTP-only proxy. If using Cloudflare, keep the P2P record DNS-only unless the account has an explicitly configured TCP proxy product for the selected port.
 
-### Caddy example for the RPC endpoint
+Install Caddy on the host. The supplied \`deploy/Caddyfile.node-console.example\` routes:
 
-Install Caddy on the host and configure the RPC hostname to reverse-proxy to the node's loopback API:
+- \`node.evechain.org\` to \`127.0.0.1:8787\`.
+- \`rpc.node.evechain.org\` to \`127.0.0.1:8080\`.
+
+The node API listener is never bound directly to a public interface. Caddy obtains and renews the HTTPS certificates when the DNS records and inbound ports are correctly configured.
+
+The public RPC URL entered in the wizard is \`https://rpc.node.evechain.org\`. Core's NetworkManifest v2 requires a public HTTPS origin and does not accept an arbitrary path prefix.
+
+## Create the first administrator
+
+The old login-only deployment required the server administrator to run a password-generation command before anyone could sign in. The first-run flow now provides a dedicated setup screen, protected by a random one-time token.
+
+After cloning the repositories and creating the \`evechain\` service account, run:
+
+~~~~bash
+sudo bash /opt/evechain/node/scripts/setup-first-run.sh node.evechain.org
+~~~~
+
+The helper creates \`/etc/evechain/node-console.env\` with mode \`0600\`, generates a 256-bit random setup token, and prints the token once. It also configures the dashboard's public HTTPS URL and secure-cookie setting. It does not create an administrator password.
+
+Do not share or commit the token. The systemd service reads this protected environment file. On the first visit to \`https://node.evechain.org\`, the UI presents **Create your administrator**. Paste the one-time token, choose an administrator password of at least 20 characters, and confirm it.
+
+After the administrator is created, remove the setup token from the server environment file and restart the service:
+
+~~~~bash
+sudo sed -i '/^EVECHAIN_NODE_SETUP_TOKEN=/d' /etc/evechain/node-console.env
+sudo systemctl restart evechain-node-console
+~~~~
+
+The restart clears the in-memory browser session; sign in again with the administrator password you created. The password is stored only as a scrypt hash in \`/var/lib/evechain-node-console/admin.json\`. The setup endpoint refuses to create a second administrator.
+
+If the setup screen says the backend is unavailable, the domain is not reaching the Node Console service. Check the Caddy routing and the service status rather than guessing an admin password.
+
+### Recover access when an administrator already exists
+
+If this host already has an `admin.json` record but the original password is unknown, the login screen can show **Forgot administrator password?** only after the server operator issues a fresh recovery token:
+
+~~~~bash
+sudo bash /opt/evechain/node/scripts/issue-admin-recovery-token.sh
+~~~~
+
+The helper writes a new random token into the protected system environment file and restarts the running console. Enter the token through the recovery form and choose a new administrator password. The same token is recorded as consumed and cannot be reused.
+
+After recovery, remove the token and restart the service:
+
+~~~~bash
+sudo sed -i '/^EVECHAIN_NODE_ADMIN_RECOVERY_TOKEN=/d' /etc/evechain/node-console.env
+sudo systemctl restart evechain-node-console
+~~~~
+
+This recovery process requires root access to the Linux host. A browser user cannot issue their own recovery token or reset an administrator without the operator's involvement.
+
+## Install and start the services
+
+Install the supplied systemd unit and Caddy site:
+
+~~~~bash
+sudo cp /opt/evechain/node/systemd/evechain-node-console.service /etc/systemd/system/
+sudo install -d -m 0755 /etc/caddy/Caddyfile.d
+sudo cp /opt/evechain/node/deploy/Caddyfile.node-console.example /etc/caddy/Caddyfile.d/evechain-node.caddy
+~~~~
+
+Ensure the main Caddy file imports the site directory. Add this line at top level if it is not already present:
 
 ~~~~caddyfile
-rpc-west.yourdomain.tld {
-    encode zstd gzip
-    reverse_proxy 127.0.0.1:8080
-}
+import /etc/caddy/Caddyfile.d/*.caddy
 ~~~~
 
-Caddy obtains and renews the HTTPS certificate when DNS and inbound ports are correct. Test the public HTTPS endpoint before or immediately after node startup. The HTTPS URL entered into the console must be the public origin, e.g. https://rpc-west.yourdomain.tld.
-
-The controller sets the node API bind to loopback and marks the API as reverse-proxy TLS terminated. It does not take over an existing Caddy/Nginx installation or modify the host firewall automatically.
-
-## Create a real Beta node
-
-Before opening the wizard, obtain these materials from the canonical Beta network operators:
-
-1. The exact shared genesis.json and its independently verified digest/commitment.
-2. At least two distinct public bootstrap peer multiaddresses, each including the real libp2p Peer ID.
-3. The permanent Beta network ID and protocol release.
-4. A DNS hostname and HTTPS RPC origin configured for this host.
-
-The genesis must be the canonical shared Beta genesis. The console rejects SANDBOX/LIVE profiles and local/lab Beta IDs. Core's verify-genesis must approve the genesis and its active signer set.
-
-In the dashboard:
-
-1. Enter a unique operator ID and node display name.
-2. Enter the public P2P hostname and the public HTTPS RPC URL.
-3. Choose a public P2P TCP port and a local API port. The local API remains bound to loopback.
-4. Upload the canonical shared Beta genesis.
-5. Paste at least two approved bootstrap multiaddresses.
-6. Enter and confirm a strong node-key passphrase (minimum 20 characters).
-7. Run **Validate configuration**. The controller checks the host ports, network inputs, Core build and genesis verification.
-8. Review the validation report and warnings, then choose **Create and start node**.
-
-The controller creates a private per-operator directory under the configured data directory, stores the passphrase in an owner-only file, invokes Core's official independent RPC provisioning script and writes the verified runtime configuration. It generates a node identity only; no signer key is created.
-
-The node is then started with the exact shared genesis, the host's own identity, the approved bootstrap peers, a private local API bind and signer mode explicitly disabled.
-
-## Register the node as an approved provider
-
-Starting and synchronizing a node does not automatically make it an approved public RPC provider.
-
-After this node has a stable public node ID, Peer ID and HTTPS URL, send the **public** provider record from the Network Identity page to the Beta network coordinator. Do not send the encrypted key file or passphrase.
-
-The authorized signers must assemble and sign a new NetworkManifest v2 that registers this exact tuple:
-
-- HTTPS RPC URL.
-- Operator ID.
-- Node ID.
-- Peer ID.
-
-The manifest must verify against the canonical genesis, active signer set and genesis quorum and include at least two distinct bootstrap peers and the required independent RPC providers.
-
-When the quorum-signed file is returned, open **Operations → Register this RPC provider**, select the manifest and choose **Verify and install manifest**. The controller runs Core's verify-manifest command and independently checks that the manifest registers this exact URL/operator/node/peer identity. It refuses a manifest for another node, genesis or signer set. The verified manifest is supplied through EVECHAIN_NETWORK_MANIFEST_FILE on the node's next start.
-
-Until this is completed, the dashboard will show **Registration pending**. Direct P2P connectivity using the configured bootstrap peers may work, but do not advertise the node as an approved provider.
-
-## Operate the node
-
-The Overview page reads the local node API and displays the reported runtime status, height, peer count, node identity, network ID, protocol and genesis commitment.
-
-The Operations page provides:
-
-- Start.
-- Graceful stop (SIGTERM; no automatic force-kill).
-- Restart.
-- Recent node logs.
-- Signed manifest verification and installation.
-
-A node process is detached from the dashboard process. Restarting the web controller does not stop an operating node. When the controller starts, it checks its saved desired state and resumes a previously running node if its PID is no longer alive. Install the controller as a systemd service if automatic recovery after host reboot is required.
-
-A successful /healthz response is not proof of synchronization or finality. Compare the node's /v1/network/status height and state root with trusted independent peers at the same finalized height. Also inspect /readyz, /v1/consensus/status and /v1/ledger/proofs.
-
-## Run the console under systemd
-
-Copy systemd/evechain-node-console.service to /etc/systemd/system/, adjust the User, Group, Core path and Node installation path, then:
+Validate and start the services:
 
 ~~~~bash
+sudo caddy validate --config /etc/caddy/Caddyfile
 sudo systemctl daemon-reload
 sudo systemctl enable --now evechain-node-console
+sudo systemctl enable --now caddy
 sudo systemctl status evechain-node-console
 ~~~~
 
-The example unit uses KillMode=process so restarting the dashboard does not inadvertently terminate the separately supervised node process. Use the dashboard's graceful Stop control before planned maintenance. The service writes operator state under /var/lib/evechain-node-console; keep that directory persistent and protected.
+Verify that the backend is running and that the public domain reaches it:
+
+~~~~bash
+curl -fsS http://127.0.0.1:8787/api/healthz
+curl -fsS https://node.evechain.org/api/healthz
+curl -fsS https://node.evechain.org/api/session
+~~~~
+
+These endpoints must return JSON. `/api/session` should report `adminConfigured` and `setupEnabled`; it must not return your website's HTML page. If the public request returns HTML or 404 while the local request works, the domain is still routed to static hosting instead of the Node Console service.
+
+The console binds to \`127.0.0.1:8787\`. Keep port 8787 private. Caddy exposes only the HTTPS dashboard and the separate HTTPS node API. The unit uses a persistent state directory and runs under the unprivileged \`evechain\` account.
+
+For routine remote administration, open \`https://node.evechain.org\`. Do not expose the Node Console port directly or enable its remote bind as a shortcut.
+
+## Configure the canonical Beta network
+
+**This step must only happen after the independent Beta network launch ceremony has produced the canonical artifacts.**
+
+Core's \`docs/network/DECENTRALISATION_STAGE_GATES.md\` still records external acceptance evidence as outstanding: at least four genuinely independent signer operators, the permanent public Beta network ID, published genesis commitment, live bootstrap peers, synchronized independent nodes and convergence evidence. A local test genesis or the four-node CI fixture is not the public Beta network.
+
+The server must receive these values from the authorized Beta launch operators:
+
+1. The canonical shared \`genesis.json\`.
+2. The permanent published network ID.
+3. The independently published BLAKE3 genesis commitment for that exact file.
+4. A JSON array of at least two real, public bootstrap multiaddresses, each containing its Peer ID.
+
+Keep the original files from the launch operators. Do not create replacements or infer peer IDs from hostnames.
+
+Run the installer with the published ID and commitment:
+
+~~~~bash
+sudo bash /opt/evechain/node/scripts/configure-beta-network.sh \
+  /secure/path/genesis.json \
+  /secure/path/bootstrap-peers.json \
+  <published-beta-network-id> \
+  <published-64-character-genesis-commitment>
+~~~~
+
+The helper:
+
+- Runs Core's \`evechain-node verify-genesis\` against the supplied genesis.
+- Requires BETA profile, at least four active signers and a supported BFT quorum.
+- Compares the Core-computed network ID and BLAKE3 commitment with the independent values supplied by the launch operators.
+- Validates the two or more distinct public bootstrap multiaddresses and their Peer IDs.
+- Installs read-only, service-readable copies under \`/etc/evechain/beta\`.
+- Writes the four pinned network settings into \`/etc/evechain/node-console.env\`.
+- Refuses to overwrite an already installed canonical genesis or peer file.
+
+The values are loaded by systemd. Restart the console:
+
+~~~~bash
+sudo systemctl restart evechain-node-console
+~~~~
+
+The Overview and Create Node pages should now report **Shared Beta configuration verified**. This confirms the server-pinned genesis and peer records pass Core's checks; it does not prove live peer reachability or ledger synchronization. If the genesis, published commitment or Core protocol do not match, the backend fails closed and node creation remains disabled.
+
+## Create a node from the dashboard
+
+Once Core and the canonical Beta network show as ready, open \`https://node.evechain.org\` and sign in.
+
+The operator workflow should require only:
+
+1. A unique operator ID and a display name.
+2. The public P2P hostname (pre-filled as \`p2p.node.evechain.org\`).
+3. The public HTTPS RPC origin (pre-filled as \`https://rpc.node.evechain.org\`).
+4. The P2P and local API ports (defaults: 9000 and 8080).
+5. A strong node-key passphrase, entered twice.
+
+Choose **Validate configuration**. The backend checks the Core build, server-pinned genesis and commitment, approved peer list and local port availability. Review the verified network identity and warnings, then choose **Create and start node**.
+
+The controller provisions a non-signing encrypted node identity using Core's independent RPC provisioning script, writes the runtime configuration, creates persistent ledger storage and starts the real \`evechain-node\` process. It does not create a signer key. The node is a Full Node and consensus signing is explicitly disabled.
+
+## Register the node as an approved RPC provider
+
+A running and synchronized node is not automatically an approved public RPC provider.
+
+After the node has a stable public Node ID, Peer ID and HTTPS RPC URL, share only the **public provider record** from the Network Identity page with the authorized Beta coordinator. Never send the encrypted node key or passphrase.
+
+The signer quorum must approve a new NetworkManifest v2 containing this exact HTTPS URL, operator ID, Node ID and Peer ID. When the quorum-signed manifest is returned, open **Operations → Register this RPC provider** and upload the manifest. The controller verifies it against the canonical genesis and checks that it registers this exact node identity before installing it.
+
+Until that approval is complete, the console shows **Registration pending**. Do not advertise the node as an approved RPC provider before the manifest is accepted.
+
+## Operate and monitor
+
+The Overview page displays the runtime state, local readiness, observed ledger height, peer count, node identity, network ID, protocol version and genesis commitment when returned by the node API.
+
+The Operations page provides Start, graceful Stop, Restart, recent logs and signed manifest installation. Node data remains on the host when the dashboard process restarts.
+
+A successful \`/healthz\` response is not proof of synchronization or finality. Compare height and state root with trusted independent peers at the same finalized height. Review \`/readyz\`, \`/v1/network/status\`, \`/v1/consensus/status\` and the ledger proof endpoints. Follow Core's node recovery guide for storage or WAL issues. Do not delete the ledger directory as a routine troubleshooting action.
 
 ## Data and key custody
 
-The default data directory is ./data in this repository. Set EVECHAIN_NODE_DATA_DIR to a persistent absolute path for service installations.
+Private material is stored outside Git under \`/var/lib/evechain-node-console\`. The identity key is encrypted, but its passphrase file can unlock it. Protect the complete data directory and its backups as secrets.
 
-Private material is kept outside Git:
+The canonical network artifacts are stored separately under \`/etc/evechain/beta\`. Their content is public, but their ownership and permissions prevent a dashboard user or other system account from replacing the pinned trust inputs.
 
-~~~~text
-data/
-├── admin.json
-└── node/
-    └── <operator-id>/
-        ├── node-passphrase                 # PRIVATE, mode 0600
-        ├── operator-state.json             # PRIVATE paths and runtime state
-        ├── genesis.json                    # public network artifact
-        ├── node.toml
-        ├── node.log
-        ├── ledger/                         # persistent Evechain storage
-        ├── network-manifest.json           # public, only after approval
-        └── identity/
-            ├── node-identity.json          # encrypted private key envelope
-            ├── node-public.json            # public metadata
-            └── provider-public.json        # safe-to-share provider record
-~~~~
+Back up the encrypted identity, passphrase and persistent ledger using a consistent, access-controlled procedure. The console deliberately provides no private-key export endpoint.
 
-The node key is encrypted, but the passphrase file is a secret that unlocks it. Restrict the data directory and its backups to the node operator. Back up the encrypted identity, passphrase and ledger using a consistent, access-controlled procedure. Keep recovery copies separate from the server. The console deliberately does not expose private key download or export endpoints.
+## Current limits and launch gate
 
-Do not delete the ledger directory or use a destructive volume cleanup as a routine troubleshooting step. Follow Core's node recovery guide for WAL or checkpoint problems.
+- Linux only; the console and node process run on the same host.
+- One non-signing Full Node per console installation.
+- BETA only. No Live configuration or credentials are created.
+- The console cannot create a genesis, create signers, change signer membership or complete governance transitions.
+- The console does not create DNS records, change a cloud firewall, purchase a VPS or sign a NetworkManifest on behalf of the network operators.
+- Real P2P, synchronization and provider approval require live independent network infrastructure and quorum authorization.
+- Core's decentralisation stage gates must be closed with real deployment evidence before this can be described as a fully decentralized or production-ready network.
 
-## Security boundaries and current limitations
-
-- Linux only; the node controller and Evechain node must run on the same host.
-- One node per console installation; use a separate host and console for another independently operated provider.
-- BETA profile only.
-- Full Node role only; consensus signing is hard-disabled.
-- The console does not create a genesis, create signers, change membership, run governance transitions, or configure Live.
-- The console does not create DNS records or install/modify the host's TLS reverse proxy or firewall.
-- A signed NetworkManifest v2 is an operator-governed approval artifact; the console cannot sign it on behalf of network signers.
-- Network operation depends on real bootstrap peers, a valid canonical genesis, a compatible Core build and reachable infrastructure.
-
-The dashboard is an administrative control plane. Keep it on loopback or behind a private authenticated HTTPS access layer. Do not expose its control API directly to the public Internet.
-
-## Development
+## Development and checks
 
 ~~~~bash
-npm test
 npm run check
+npm test
 ~~~~
 
-The project uses Node.js built-ins and has no runtime npm dependencies. Tests cover input validation and public peer-address constraints. A real network acceptance test still requires the canonical Beta genesis, independent peers and a compatible Core binary.
+The console uses Node.js built-ins and has no runtime npm dependencies. CI checks the syntax and unit tests on Ubuntu, Windows and macOS. The node manager itself currently targets Linux, which is where the actual node must run.

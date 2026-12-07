@@ -12,8 +12,8 @@ permissions:
 
 jobs:
   validate:
-    name: Validate (\${{ matrix.os }})
-    runs-on: \${{ matrix.os }}
+    name: Validate (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -27,5 +27,8 @@ jobs:
           node-version: 22
       - name: Syntax checks
         run: npm run check
+      - name: Shell syntax checks (Linux)
+        if: runner.os == 'Linux'
+        run: bash -n scripts/setup-first-run.sh scripts/configure-beta-network.sh scripts/issue-admin-recovery-token.sh
       - name: Unit tests
         run: npm test
