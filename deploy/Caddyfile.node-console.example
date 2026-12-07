@@ -1,0 +1,24 @@
+# Replace with the real dashboard and RPC DNS records for this host.
+# Caddy automatically obtains and renews HTTPS certificates.
+node.evechain.org {
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        X-Frame-Options DENY
+        -Server
+    }
+    reverse_proxy 127.0.0.1:8787
+}
+
+# Public node API. The node's own API listener remains loopback-only.
+rpc.node.evechain.org {
+    encode zstd gzip
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        X-Frame-Options DENY
+        -Server
+    }
+    reverse_proxy 127.0.0.1:8080
+}
