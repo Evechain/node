@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d121b">
+  <meta name="description" content="Self-hosted Evechain Beta node operator console">
+  <title>Evechain Node Console</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+
+  <main id="login-screen" class="login-shell">
+    <section class="login-card panel">
+      <div class="brand-mark">E</div>
+      <p class="eyebrow">EVECHAIN / NODE</p>
+      <h1>Operator console</h1>
+      <p class="muted">Secure access to your self-hosted Beta node.</p>
+      <form id="login-form" class="stack">
+        <label for="login-password">Admin password</label>
+        <input id="login-password" type="password" autocomplete="current-password" required>
+        <button class="button primary full" type="submit">Unlock console <span>→</span></button>
+        <p id="login-error" class="form-error" role="alert"></p>
+      </form>
+      <p class="small-note">The console binds to localhost by default. Use an SSH tunnel for remote access.</p>
+    </section>
+  </main>
+
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="Evechain Node Console home">
+        <span class="brand-mark small">E</span>
+        <span><strong>EVECHAIN</strong><small>NODE CONSOLE</small></span>
+      </a>
+
+      <div class="side-label">WORKSPACE</div>
+      <nav class="nav">
+        <button class="nav-item active" data-view="overview"><span class="nav-icon">◫</span> Overview</button>
+        <button class="nav-item" data-view="create"><span class="nav-icon">＋</span> Create node</button>
+        <button class="nav-item" data-view="operations"><span class="nav-icon">⌘</span> Operations</button>
+        <button class="nav-item" data-view="network"><span class="nav-icon">◎</span> Network identity</button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="security-chip"><span class="status-dot green"></span><span>Local control plane</span></div>
+        <p>Keys stay on this host.<br>Signer mode is disabled.</p>
+        <button id="logout-button" class="logout-button">Sign out <span>↗</span></button>
+      </div>
+    </aside>
+
+    <section class="main-area">
+      <header class="topbar">
+        <div class="breadcrumb"><span>Workspace</span><i>/</i><strong id="breadcrumb-current">Overview</strong></div>
+        <div class="topbar-right">
+          <span class="profile-pill">BETA NETWORK</span>
+          <span class="topbar-avatar">OP</span>
+        </div>
+      </header>
+
+      <div class="content-wrap">
+        <section id="view-overview" class="view active-view">
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">NODE OPERATIONS</p>
+              <h1>Good to see you.</h1>
+              <p class="muted">Create and operate your own Evechain infrastructure.</p>
+            </div>
+            <button class="button primary" data-go="create">Create a node <span>＋</span></button>
+          </div>
+
+          <div id="setup-banner" class="banner">
+            <div class="banner-icon">!</div>
+            <div class="banner-copy">
+              <strong>Connect the operator console to Evechain Core</strong>
+              <p>Configure the Core source checkout and a compatible, verified evechain-node binary on this server.</p>
+            </div>
+            <span id="core-status" class="pill warning">Checking</span>
+          </div>
+
+          <div class="section-row">
+            <div><h2>Node overview</h2><p class="muted">Live status from the local node runtime.</p></div>
+            <button id="refresh-button" class="button quiet">↻ Refresh</button>
+          </div>
+
+          <div id="empty-state" class="empty-state panel">
+            <div class="empty-illustration">
+              <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="orbit-center">E</div>
+              <span class="orbit-node node-a"></span><span class="orbit-node node-b"></span><span class="orbit-node node-c"></span>
+            </div>
+            <p class="eyebrow">YOUR INFRASTRUCTURE</p>
+            <h2>No node provisioned yet</h2>
+            <p class="muted max-copy">Create a non-signing Beta Full Node using the canonical shared genesis and real bootstrap peers supplied by the network operators.</p>
+            <button class="button primary" data-go="create">Start node setup <span>→</span></button>
+            <div class="empty-foot"><span class="status-dot green"></span> No network changes have been made</div>
+          </div>
+
+          <div id="node-overview" class="hidden">
+            <div class="metric-grid">
+              <article class="metric-card panel"><div class="metric-label">NODE STATUS <span class="metric-symbol">◉</span></div><div id="metric-status" class="metric-value">—</div><div id="metric-status-caption" class="metric-foot">Waiting for runtime</div></article>
+              <article class="metric-card panel"><div class="metric-label">LEDGER HEIGHT <span class="metric-symbol">↗</span></div><div id="metric-height" class="metric-value">—</div><div class="metric-foot">Observed by this node</div></article>
+              <article class="metric-card panel"><div class="metric-label">CONNECTED PEERS <span class="metric-symbol">⌘</span></div><div id="metric-peers" class="metric-value">—</div><div class="metric-foot">P2P connections</div></article>
+              <article class="metric-card panel"><div class="metric-label">CONSENSUS ROLE <span class="metric-symbol">◇</span></div><div class="metric-value">Full node</div><div class="metric-foot"><span class="status-dot green"></span> Non-signing</div></article>
+            </div>
+
+            <div class="overview-grid">
+              <article class="panel info-panel">
+                <div class="panel-heading"><div><h3>Node identity</h3><p class="muted">Public identity generated on this host.</p></div><span class="pill neutral">LOCAL KEY CUSTODY</span></div>
+                <dl class="detail-list">
+                  <div><dt>Node name</dt><dd id="detail-name">—</dd></div>
+                  <div><dt>Node ID</dt><dd class="mono" id="detail-node-id">—</dd></div>
+                  <div><dt>Peer ID</dt><dd class="mono" id="detail-peer-id">—</dd></div>
+                  <div><dt>Operator</dt><dd id="detail-operator">—</dd></div>
+                </dl>
+              </article>
+              <article class="panel info-panel">
+                <div class="panel-heading"><div><h3>Network connection</h3><p class="muted">Canonical network verification.</p></div><span id="network-verified" class="pill warning">PENDING</span></div>
+                <dl class="detail-list">
+                  <div><dt>Network</dt><dd id="detail-network">—</dd></div>
+                  <div><dt>Profile</dt><dd>BETA</dd></div>
+                  <div><dt>Protocol</dt><dd id="detail-protocol">—</dd></div>
+                  <div><dt>Genesis commitment</dt><dd id="detail-genesis" class="mono">—</dd></div><div><dt>Latest state root</dt><dd id="detail-state-root" class="mono">—</dd></div>
+                </dl>
+              </article>
+            </div>
+            <div class="panel state-panel">
+              <div class="panel-heading"><div><h3>Runtime health</h3><p class="muted">Readiness is not the same as network finality.</p></div><span id="health-pill" class="pill warning">CHECKING</span></div>
+              <div class="health-track"><span id="health-fill"></span></div>
+              <div class="health-notes"><span id="health-message">Awaiting node response.</span><span id="health-updated">—</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-create" class="view">
+          <div class="page-heading compact">
+            <div><p class="eyebrow">PROVISIONING / BETA</p><h1>Create your node</h1><p class="muted">A guided setup for a real, independently operated Full Node.</p></div>
+            <span class="role-tag"><span class="status-dot green"></span> FULL NODE · NON-SIGNING</span>
+          </div>
+
+          <div class="wizard-layout">
+            <div class="wizard-main">
+              <form id="create-form" class="panel form-panel">
+                <div class="form-section">
+                  <div class="form-step"><span>01</span><div><h3>Operator and endpoint</h3><p class="muted">Identify this host and its public network addresses.</p></div></div>
+                  <div class="form-grid">
+                    <div class="field"><label for="operator-id">Operator ID <b>*</b></label><input id="operator-id" name="operatorId" placeholder="operator-yourname" minlength="3" maxlength="64" required><small>Use a unique, permanent operator identifier.</small></div>
+                    <div class="field"><label for="node-name">Node display name <b>*</b></label><input id="node-name" name="nodeName" value="Evechain Beta RPC" maxlength="80" required></div>
+                    <div class="field"><label for="public-host">Public P2P hostname <b>*</b></label><input id="public-host" name="publicHost" placeholder="node.yourdomain.tld" required><small>DNS must resolve to this server.</small></div>
+                    <div class="field"><label for="public-api">Public HTTPS RPC URL <b>*</b></label><input id="public-api" name="publicApiUrl" type="url" placeholder="https://rpc.yourdomain.tld" required><small>Configure a TLS proxy to the local API port.</small></div>
+                    <div class="field"><label for="p2p-port">Public P2P TCP port</label><input id="p2p-port" name="p2pPort" type="number" min="1024" max="65535" value="9000" required></div>
+                    <div class="field"><label for="api-port">Local API port</label><input id="api-port" name="apiPort" type="number" min="1024" max="65535" value="8080" required><small>Bound to 127.0.0.1 only.</small></div>
+                  </div>
+                </div>
+
+                <div class="form-divider"></div>
+
+                <div class="form-section">
+                  <div class="form-step"><span>02</span><div><h3>Canonical Beta network</h3><p class="muted">Use the exact shared genesis and real bootstrap peers. Never create a replacement genesis.</p></div></div>
+                  <div class="field">
+                    <label for="genesis-file">Shared Beta genesis JSON <b>*</b></label>
+                    <input id="genesis-file" type="file" accept=".json,application/json" required>
+                    <small>Core will verify the genesis, active signer set, quorum and commitment before a node is created.</small>
+                    <div id="genesis-file-name" class="file-status">No genesis file selected</div>
+                  </div>
+                  <div class="field">
+                    <label for="bootstrap-peers">Approved bootstrap peer multiaddresses <b>*</b></label>
+                    <textarea id="bootstrap-peers" rows="4" placeholder="/dns4/seed-a.yourdomain.tld/tcp/9000/p2p/REAL_PEER_ID&#10;/dns4/seed-b.yourdomain.tld/tcp/9000/p2p/REAL_PEER_ID" required></textarea>
+                    <small>Enter at least two distinct, public seed addresses, one per line. Each must include its real Peer ID.</small>
+                  </div>
+                </div>
+
+                <div class="form-divider"></div>
+
+                <div class="form-section">
+                  <div class="form-step"><span>03</span><div><h3>Protect the node identity</h3><p class="muted">The encrypted node key and passphrase remain on this server.</p></div></div>
+                  <div class="form-grid">
+                    <div class="field"><label for="node-passphrase">Key passphrase <b>*</b></label><input id="node-passphrase" type="password" autocomplete="new-password" minlength="20" placeholder="At least 20 characters" required><small>Use a strong, unique passphrase and back it up securely.</small></div>
+                    <div class="field"><label for="node-passphrase-confirm">Confirm passphrase <b>*</b></label><input id="node-passphrase-confirm" type="password" autocomplete="new-password" minlength="20" required></div>
+                  </div>
+                  <div class="secure-note"><span class="secure-icon">⌑</span><div><strong>Private keys never leave the host</strong><p>The controller writes the encrypted identity and passphrase file with owner-only permissions. The dashboard does not provide a private-key export endpoint.</p></div></div>
+                </div>
+
+                <div class="form-actions">
+                  <button type="button" id="preflight-button" class="button secondary">Validate configuration <span>↗</span></button>
+                  <button type="submit" id="create-button" class="button primary" disabled>Create and start node <span>→</span></button>
+                </div>
+                <div id="preflight-result" class="result-box hidden" aria-live="polite"></div>
+                <p id="create-error" class="form-error" role="alert"></p>
+              </form>
+            </div>
+
+            <aside class="wizard-aside">
+              <div class="panel aside-card">
+                <p class="eyebrow">PROVISIONING FLOW</p>
+                <div class="flow-list">
+                  <div class="flow-item done"><span>1</span><div><strong>Verify shared genesis</strong><small>Core validates network identity.</small></div></div>
+                  <div class="flow-item"><span>2</span><div><strong>Generate node identity</strong><small>Encrypted key, no signer key.</small></div></div>
+                  <div class="flow-item"><span>3</span><div><strong>Start node runtime</strong><small>Persistent local ledger.</small></div></div>
+                  <div class="flow-item"><span>4</span><div><strong>Register provider</strong><small>Quorum-signed manifest approval.</small></div></div>
+                </div>
+              </div>
+              <div class="panel warning-card">
+                <div class="warning-title"><span>!</span> Early network safeguards</div>
+                <p>This console only provisions BETA Full Nodes. It never creates a new public genesis or changes signer membership.</p>
+                <ul><li>Two real bootstrap peers required.</li><li>Signer mode is always disabled.</li><li>HTTPS and public P2P reachability must be configured.</li><li>Provider approval requires a signed manifest.</li></ul>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section id="view-operations" class="view">
+          <div class="page-heading compact"><div><p class="eyebrow">RUNTIME CONTROL</p><h1>Node operations</h1><p class="muted">Operate the real node process on this host.</p></div><span id="ops-status" class="pill neutral">NO NODE</span></div>
+          <div id="operations-empty" class="panel empty-small"><h3>No node is provisioned</h3><p class="muted">Create a Beta Full Node before using runtime controls.</p><button class="button primary" data-go="create">Create node</button></div>
+          <div id="operations-content" class="hidden">
+            <div class="panel action-panel">
+              <div><p class="eyebrow">PROCESS CONTROL</p><h2 id="ops-node-name">Evechain node</h2><p class="muted" id="ops-node-id">—</p></div>
+              <div class="action-buttons"><button id="start-button" class="button secondary">Start</button><button id="restart-button" class="button secondary">Restart</button><button id="stop-button" class="button danger">Stop</button></div>
+            </div>
+            <div class="panel log-panel"><div class="panel-heading"><div><h3>Runtime logs</h3><p class="muted">Recent output from evechain-node.</p></div><button id="logs-refresh" class="button quiet">↻ Reload</button></div><pre id="node-logs" class="log-output">No logs available.</pre></div>
+            <div class="panel manifest-panel"><div class="panel-heading"><div><h3>Register this RPC provider</h3><p class="muted">Install a manifest only after the signer quorum has approved your exact node identity.</p></div><span id="manifest-status" class="pill warning">NOT REGISTERED</span></div>
+              <label for="manifest-file">Quorum-signed NetworkManifest v2</label><input id="manifest-file" type="file" accept=".json,application/json">
+              <p class="muted small">Core verifies the signatures against the canonical genesis. The manifest must list this exact HTTPS URL, operator ID, node ID and Peer ID.</p>
+              <button id="manifest-button" class="button secondary">Verify and install manifest</button>
+              <p id="manifest-result" class="form-error"></p>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-network" class="view">
+          <div class="page-heading compact"><div><p class="eyebrow">TRUST AND IDENTITY</p><h1>Network identity</h1><p class="muted">Inspect the verified network and your public node record.</p></div></div>
+          <div id="network-empty" class="panel empty-small"><h3>No node identity yet</h3><p class="muted">Your public node identity will appear after provisioning.</p></div>
+          <div id="network-content" class="hidden">
+            <div class="panel info-panel"><div class="panel-heading"><div><h3>Canonical Beta identity</h3><p class="muted">Values read from the verified genesis and local runtime configuration.</p></div><span class="profile-pill">BETA</span></div><dl class="detail-list large-details"><div><dt>Network ID</dt><dd id="network-id">—</dd></div><div><dt>Genesis commitment</dt><dd class="mono" id="network-commitment">—</dd></div><div><dt>Latest state root</dt><dd class="mono" id="network-state-root">—</dd></div><div><dt>Signer-set hash</dt><dd class="mono" id="network-signer-hash">—</dd></div><div><dt>Protocol version</dt><dd id="network-protocol">—</dd></div><div><dt>Quorum threshold</dt><dd id="network-quorum">—</dd></div><div><dt>Initial active signers</dt><dd id="network-signers">—</dd></div></dl></div>
+            <div class="panel info-panel"><div class="panel-heading"><div><h3>Public provider record</h3><p class="muted">This record is safe to share with the network coordinator.</p></div><button id="copy-provider" class="button quiet">Copy public record</button></div><pre id="provider-json" class="json-output"></pre></div>
+            <div class="secure-note"><span class="secure-icon">⌑</span><div><strong>Key custody boundary</strong><p>Only the encrypted node key and passphrase file exist in the private identity directory. The public provider record contains no signing secret and does not grant consensus authority.</p></div></div>
+          </div>
+        </section>
+
+        <footer class="footer"><span>EVECHAIN NODE CONSOLE <span class="footer-dot">·</span> OPERATOR BUILD</span><span>Self-hosted control plane <span class="footer-dot">·</span> Keys remain local</span></footer>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,22 @@
+# Configure this site in the host's Caddy instance.
+# Replace the hostname with the HTTPS RPC origin entered in the Node Console.
+rpc.yourdomain.tld {
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        X-Frame-Options DENY
+        -Server
+    }
+
+    reverse_proxy 127.0.0.1:8080 {
+        health_uri /readyz
+        health_interval 10s
+    }
+
+    log {
+        output file /var/log/caddy/evechain-rpc-access.log
+        format json
+    }
+}

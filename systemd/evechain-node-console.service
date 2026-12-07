@@ -1,0 +1,36 @@
+[Unit]
+Description=Evechain Node Operator Console
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=evechain
+Group=evechain
+WorkingDirectory=/opt/evechain/node
+Environment=NODE_ENV=production
+Environment=EVECHAIN_CORE_PATH=/opt/evechain/core
+Environment=EVECHAIN_NODE_DATA_DIR=/var/lib/evechain-node-console
+Environment=EVECHAIN_NODE_DASHBOARD_HOST=127.0.0.1
+Environment=EVECHAIN_NODE_DASHBOARD_PORT=8787
+ExecStart=/usr/bin/node /opt/evechain/node/server.mjs
+Restart=on-failure
+RestartSec=3
+KillMode=process
+StateDirectory=evechain-node-console
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/opt/evechain/core /opt/evechain/node
+ReadWritePaths=/var/lib/evechain-node-console
+LockPersonality=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
