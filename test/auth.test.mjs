@@ -166,6 +166,13 @@ test('administrator recovery replaces the password with a single-use server toke
     );
 
     const reloaded = await createAuth(dir);
+    await assert.rejects(
+      () => reloaded.recover(request(), response(), {
+        token: recoveryToken,
+        password: 'another-secure-password-with-enough-length'
+      }),
+      /already been used/
+    );
     const loginResponse = response();
     await reloaded.login(request(), loginResponse, newPassword);
     assert.match(loginResponse.headers['Set-Cookie'], /HttpOnly/);
