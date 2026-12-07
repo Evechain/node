@@ -326,4 +326,4 @@ npm run check
 npm test
 ~~~~
 
-The console uses Node.js built-ins and has no runtime npm dependencies. CI checks the syntax and unit tests on Ubuntu, Windows and macOS. The node manager itself currently targets Linux, which is where the actual node must run.
+The console uses Node.js built-ins and has no runtime npm dependencies. CI checks syntax and unit tests on Ubuntu, Windows and macOS, plus a Linux HTTP integration test for first-run admin creation, login, API authorization and logout. The node manager itself currently targets Linux, which is where the actual node must run.
