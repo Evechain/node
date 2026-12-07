@@ -150,6 +150,8 @@ After cloning the repositories and creating the \`evechain\` service account, ru
 sudo bash /opt/evechain/node/scripts/setup-first-run.sh node.evechain.org
 ~~~~
 
+For an existing installation that stored its admin record under a non-default data directory, pass that exact directory as the second argument, for example `/opt/evechain/node/data`. The helper checks that directory before issuing a setup token. If an admin record already exists there, it preserves the record, configures the dashboard environment and does not create another first-run token. Use the same directory argument with the recovery helper when resetting that administrator.
+
 The helper creates \`/etc/evechain/node-console.env\` with mode \`0600\`, generates a 256-bit random setup token, and prints the token once. It also configures the dashboard's public HTTPS URL and secure-cookie setting. It does not create an administrator password.
 
 Do not share or commit the token. The systemd service reads this protected environment file. On the first visit to \`https://node.evechain.org\`, the UI presents **Create your administrator**. Paste the one-time token, choose an administrator password of at least 20 characters, and confirm it.

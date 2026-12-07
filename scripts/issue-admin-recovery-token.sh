@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-if [[ "$#" -ne 0 ]]; then
-  echo "Usage: sudo bash scripts/issue-admin-recovery-token.sh" >&2
+if [[ "$#" -gt 1 ]]; then
+  echo "Usage: sudo bash scripts/issue-admin-recovery-token.sh [existing-data-directory]" >&2
   exit 2
 fi
 [[ "$EUID" -eq 0 ]] || { echo "Run this helper with sudo." >&2; exit 1; }
 
 env_file="${EVECHAIN_NODE_CONSOLE_ENV_FILE:-/etc/evechain/node-console.env}"
-data_dir="${EVECHAIN_NODE_DATA_DIR:-/var/lib/evechain-node-console}"
+data_dir="${1:-${EVECHAIN_NODE_DATA_DIR:-/var/lib/evechain-node-console}}"
 admin_file="$data_dir/admin.json"
 
 [[ -f "$env_file" && ! -L "$env_file" ]] || { echo "Node Console environment file not found: $env_file" >&2; exit 1; }
