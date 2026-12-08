@@ -112,7 +112,7 @@ test("Gcore connection lists projects, KVM regions and project instance flavours
     assert.equal(result.plans[0].memoryMb, 4096);
     assert.equal(result.plans[0].diskGb, null);
     assert.equal(result.plans[0].priceMonthly, null);
-    assert.equal(calls.length, 5);
+    assert.equal(calls.length, 4);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -473,7 +473,7 @@ test("Oracle Cloud API request signing lists availability domains and compute sh
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("Azure service principal reads subscription regions and VM sizes", async () => {
+test("Azure service principal reads subscription regions and Resource SKUs", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
     if (String(url).includes("login.microsoftonline.com")) {
