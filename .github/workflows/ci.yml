@@ -61,5 +61,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22
+          package-manager-cache: false
       - name: Compile Worker and static assets without deploying
         run: npx --yes wrangler@latest deploy --dry-run --outdir /tmp/evechain-node-worker-build
