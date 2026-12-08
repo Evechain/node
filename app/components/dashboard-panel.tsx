@@ -7,7 +7,6 @@ import {
   Search, ShieldCheck, Sparkles, TerminalSquare
 } from "lucide-react";
 import HomeAvailability from "./home-availability";
-import ProviderLogo from "./provider-logo";
 import EvechainLoader from "./evechain-loader";
 
 type Provider = { id: string; name: string; accountInspection?: boolean; serverProvisioning?: boolean };
@@ -80,20 +79,13 @@ export default function DashboardPanel() {
       </section>
 
       <div className="mt-8 grid items-start gap-9 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,.65fr)]">
-        <section className="min-w-0">
-          <div className="mb-4 flex items-end justify-between gap-3">
-            <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-blue-700">Infrastructure</p><h2 className="mt-1 font-display text-xl font-semibold tracking-tight text-slate-950">Cloud provider catalogue</h2></div>
-            <Link href="/deploy" className="inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-900">View all <ArrowRight size={14}/></Link>
-          </div>
-          <div className="divide-y divide-slate-200 border-y border-slate-200">
-            {loading ? <p className="px-2 py-6 text-xs text-slate-500">Loading supported providers…</p> :
-              providers.map(provider => <Link href="/deploy" key={provider.id} className="group flex min-h-[68px] items-center gap-4 px-2 py-3 transition hover:bg-slate-50">
-                <ProviderLogo id={provider.id} name={provider.name} size={24}/>
-                <span className="min-w-0 flex-1"><strong className="block text-sm font-semibold text-slate-900">{provider.name}</strong><small className="mt-1 block text-[10px] text-slate-500">{provider.accountInspection ? "Account inspection available" : "Not currently available"}</small></span>
-                <ArrowRight size={15} className="text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-blue-700"/>
-              </Link>)}
-          </div>
-          {!loading && providers.length === 0 ? <p className="py-5 text-xs text-slate-500">No provider catalogue is available from the service right now.</p> : null}
+        <section className="min-w-0 border-y border-slate-200 py-6">
+          <p className="text-[10px] font-bold uppercase tracking-[.16em] text-blue-700">Infrastructure</p>
+          <h2 className="mt-1 font-display text-xl font-semibold tracking-tight text-slate-950">Choose where your node can run.</h2>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">Browse the single connected-provider directory, compare verified free tiers and trial offers, and connect a cloud account you control.</p>
+          <Link href="/providers" className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-950 px-4 text-xs font-semibold text-white transition hover:bg-slate-800">
+            Browse VPS providers <ArrowRight size={15}/>
+          </Link>
         </section>
 
         <aside className="min-w-0 space-y-7">
