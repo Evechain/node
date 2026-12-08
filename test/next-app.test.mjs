@@ -88,7 +88,7 @@ test("branded loading states and the VPS directory are wired into the app", asyn
 test("Cloudflare Worker uses OpenNext and keeps preview database isolated", async () => {
   const config = await fs.readFile(path.join(root, "wrangler.jsonc"), "utf8");
   const pkg = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
-  assert.match(config, /"main":\s*"\\.open-next\\/worker\\.js"/);
+  assert.ok(config.includes('"main": ".open-next/worker.js"'));
   assert.match(config, /"binding":\s*"DB"/);
   assert.match(config, /"evechain-node-deployments-preview"/);
   assert.equal(pkg.dependencies.next, "16.5.1");
