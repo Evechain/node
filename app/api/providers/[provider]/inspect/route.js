@@ -1,13 +1,14 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { inspectProvider } from "../../../../../lib/cloud-providers.mjs";
 import { enforceRateLimit } from "../../../../../lib/deployment-runtime.mjs";
+import { accountSchemaReady, getAccountFromRequest } from "../../../../../lib/account-auth.mjs";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+export const runtime="nodejs";
+export const dynamic="force-dynamic";
 
 async function readLimitedJson(request,limit) {
-  const contentLength=Number(request.headers.get("content-length") || 0);
-  if(Number.isFinite(contentLength) && contentLength>limit) throw Object.assign(new Error("Request body is too large."),{status:413});
+  const contentLength=Number(request.headers.get("content-length")||0);
+  if(Number.isFinite(contentLength)&&contentLength>limit) throw Object.assign(new Error("Request body is too large."),{status:413});
   if(!request.body) throw Object.assign(new Error("Request body is required."),{status:400});
   const reader=request.body.getReader();
   const chunks=[];
@@ -17,36 +18,32 @@ async function readLimitedJson(request,limit) {
       const {done,value}=await reader.read();
       if(done) break;
       total+=value.byteLength;
-      if(total>limit) {
-        await reader.cancel();
-        throw Object.assign(new Error("Request body is too large."),{status:413});
-      }
+      if(total>limit) { await reader.cancel(); throw Object.assign(new Error("Request body is too large."),{status:413}); }
       chunks.push(value);
     }
-  } finally {
-    reader.releaseLock();
-  }
+  } finally { reader.releaseLock(); }
   const bytes=new Uint8Array(total);
   let offset=0;
   for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
-  try { return JSON.parse(new TextDecoder().decode(bytes)); }
-  catch { throw Object.assign(new Error("Request body must be valid JSON."),{status:400}); }
+  try{return JSON.parse(new TextDecoder().decode(bytes));}
+  catch{throw Object.assign(new Error("Request body must be valid JSON."),{status:400});}
 }
 
 export async function POST(request,{params}) {
   try {
     const {provider}=await params;
     const {env}=getCloudflareContext();
+    if(!await accountSchemaReady(env.DB)) return Response.json({error:"Account service is unavailable."},{status:503});
+    if(!await getAccountFromRequest(env.DB,request)) return Response.json({error:"Sign in to Evechain to inspect a provider account."},{status:401});
     await enforceRateLimit(request,env.DB,"provider-inspect",8);
     const body=await readLimitedJson(request,8192);
-    if(typeof body.token!=="string" || body.token.length<12 || body.token.length>4096) {
-      return Response.json({error:"Enter a valid provider API token (12–4096 characters)."}, {status:400});
-    }
+    if(typeof body.token!=="string"||body.token.length<12||body.token.length>4096)
+      return Response.json({error:"Enter a valid provider API token (12–4096 characters)."},{status:400});
     const result=await inspectProvider(provider,body.token);
     return Response.json(result,{headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
   } catch(error) {
-    const message=error.message || "Could not verify the cloud account.";
-    const status=error.status || (/Too many requests/i.test(message)?429:/database.*unavailable/i.test(message)?503:/not supported/i.test(message)?400:422);
+    const message=error.message||"Could not verify the cloud account.";
+    const status=error.status||(/Too many requests/i.test(message)?429:/database.*unavailable/i.test(message)?503:/not supported/i.test(message)?400:422);
     return Response.json({error:message},{status,headers:{"Cache-Control":"no-store"}});
   }
 }

@@ -681,7 +681,7 @@ async function initialize() {
   if (!savedAddress && !agentConnectAttempted) {
     apiBaseUrl = window.location.origin;
     sessionToken = null;
-    if (window.location.pathname.endsWith('/console.html')) {
+    if (window.location.pathname.endsWith('/console.html') || window.location.pathname === '/console') {
       showConnect();
     } else {
       showDeployment();

@@ -6,7 +6,6 @@ import { NodeManager } from './lib/node-manager.mjs';
 import { createAuth } from './lib/auth.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const webRoot = path.join(root, 'web');
 const dataDir = path.resolve(process.env.EVECHAIN_NODE_DATA_DIR || path.join(root, 'data'));
 const bindHost = process.env.EVECHAIN_NODE_DASHBOARD_HOST || '127.0.0.1';
 const port = Number(process.env.EVECHAIN_NODE_DASHBOARD_PORT || 8787);
@@ -48,14 +47,6 @@ await manager.initialize();
 const secureCookies = process.env.EVECHAIN_NODE_DASHBOARD_COOKIE_SECURE === 'true' || publicUrl.startsWith('https://') || !isLoopback;
 const auth = await createAuth(dataDir, { secureCookies: secureCookies || allowedOrigins.size > 0, allowedOrigins: [...allowedOrigins], sameOriginOrigin: dashboardOrigin });
 
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon'
-};
-
 function sendJson(response, status, payload) {
   response.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
@@ -78,31 +69,6 @@ async function readJson(request, maxBytes = 8 * 1024 * 1024) {
   const raw = Buffer.concat(chunks).toString('utf8');
   if (!raw) return {};
   try { return JSON.parse(raw); } catch { throw new Error('Request body must be valid JSON.'); }
-}
-
-async function serveStatic(urlPath, response) {
-  const requested = urlPath === '/' ? '/index.html' : urlPath;
-  const decoded = decodeURIComponent(requested);
-  const file = path.resolve(webRoot, '.' + decoded);
-  if (!file.startsWith(webRoot + path.sep)) {
-    response.writeHead(403);
-    response.end('Forbidden');
-    return;
-  }
-  let body;
-  try { body = await fs.readFile(file); } catch {
-    response.writeHead(404);
-    response.end('Not found');
-    return;
-  }
-  response.writeHead(200, {
-    'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
-    'Cache-Control': path.extname(file) === '.html' ? 'no-cache' : 'public, max-age=300',
-    'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'no-referrer',
-    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
-  });
-  response.end(body);
 }
 
 function applyCors(request, response) {
@@ -175,7 +141,7 @@ const server = http.createServer(async (request, response) => {
       return sendJson(response, 200, { authenticated: false });
     }
 
-    if (!route.startsWith('/api/')) return serveStatic(route, response);
+    if (!route.startsWith('/api/')) return sendJson(response, 404, { error: 'This host exposes the Evechain Node Agent API only. Open the Evechain Node Services portal to use the React operator interface.' });
     if (!auth.authenticated(request)) return sendJson(response, 401, { error: 'Authentication required.' });
     if (request.method !== 'GET') auth.requireSameOrigin(request);
 

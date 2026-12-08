@@ -951,3 +951,15 @@ input:focus, textarea:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgb(3
   .login-main { background: #f8fafc; }
   .sidebar { background: rgba(255,255,255,.98); }
 }
+
+/* Route-level refinements: preserve the established controls with the new site typography. */
+.legacy-console-root{font-family:"Inter Variable",Inter,ui-sans-serif,system-ui,sans-serif;color:#172033}
+.legacy-console-root h1,.legacy-console-root h2,.legacy-console-root h3{font-family:"DM Sans Variable","Inter Variable",sans-serif;letter-spacing:-.035em}
+.legacy-console-root .sidebar{background:#fff;border-right-color:#e2e8f0}
+.legacy-console-root .nav-item.active{color:#1d4ed8;background:#eff6ff;border-color:#dbeafe}
+.legacy-console-root .topbar{background:#fff;border-bottom-color:#e2e8f0}
+.legacy-console-root .panel{box-shadow:0 1px 2px rgb(15 23 42 / 4%)}
+.legacy-console-root .button.primary{background:#2563eb;border-color:#2563eb;box-shadow:none}
+.legacy-console-root .button.primary:hover:not(:disabled){background:#1d4ed8;border-color:#1d4ed8}
+.legacy-console-root .login-aside{background:#0f172a}
+.legacy-console-root .login-main{background:#f8fafc}

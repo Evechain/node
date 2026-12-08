@@ -4,10 +4,11 @@ The public Node Services site uses React through the Next.js App Router. Tailwin
 
 ## Frontend stack
 
-- React 19 and Next.js 16 App Router for server and client components.
+- React 19, TypeScript TSX and Next.js 16 App Router for server and client components.
 - Tailwind CSS 4 with the official PostCSS integration.
 - Radix Slot for composable button rendering.
-- Lucide React for consistent, tree-shakeable icons.
+- Lucide React for interface icons and Simple Icons React for recognizable cloud-provider logos.
+- Inter Variable and DM Sans Variable, self-hosted through Fontsource.
 - Class Variance Authority for component variants.
 - clsx and tailwind-merge for predictable conditional utility classes.
 - Reusable primitives live in `app/components/ui`; app-specific React components live in `app/components`.
@@ -20,7 +21,7 @@ The visual language is deliberately restrained: neutral surfaces, clear hierarch
 - `/deploy` — account inspection and provider server catalogue for currently implemented providers.
 - `/guide` — plain-language onboarding and billing explanation.
 - `/status` — live database, Beta bootstrap and VM provisioning state.
-- `/console.html` — preserved Node Agent operator console for already-installed agents.
+- `/console` — React operator console for connecting to an existing Node Agent.
 
 ## Development
 
@@ -40,11 +41,17 @@ npm run build:worker
 npm run preview
 ```
 
-The Worker uses the production D1 database through `DB`; Workers Builds previews use the isolated `evechain-node-deployments-preview` database. Do not point preview builds at production records.
+The Worker uses D1 through `DB`; Workers Builds previews use the isolated `evechain-node-deployments-preview` database. Do not point preview builds at production records. Apply `migrations/0002_accounts.sql` to the target database before enabling account access.
+
+## Evechain portal accounts
+
+All portal pages render only after the server verifies the signed-in account session. Registration and login use PBKDF2 password hashes, random server-side sessions stored as token hashes in D1, HttpOnly / SameSite=Strict cookies, same-origin request checks and D1-backed rate limits. Every protected provider, deployment and live-status API checks that session again. Email ownership verification and account recovery are not enabled in this portal release; this account is currently scoped to Node Services and is not yet shared single sign-on for all Evechain products.
+
+The Node Agent retains its separate administrator authentication.
 
 ## Live updates
 
-The browser opens `GET /api/live`, a Server-Sent Events stream. The server sends current deployment capabilities immediately and refreshes the state every five seconds. The browser reconnects if the stream is interrupted.
+An authenticated browser session opens `GET /api/live`, a Server-Sent Events stream. The server sends current deployment capabilities immediately and refreshes the state every five seconds. The browser reconnects if the stream is interrupted.
 
 ## Provider account checks
 

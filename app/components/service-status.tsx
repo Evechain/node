@@ -61,24 +61,24 @@ export default function ServiceStatus() {
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <section className="min-w-0">
+        <div className="flex flex-col gap-3 border-y border-slate-200 px-2 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div><p className="text-sm font-semibold text-slate-950">Deployment readiness</p><p className="mt-1 text-xs text-slate-500">Last update: {last || "Waiting for the first status event"}</p></div>
           <LiveIndicator />
         </div>
-        <div className="divide-y divide-slate-100 px-5 sm:px-6">{rows.map(row => <ReadinessRow key={row.label} {...row} />)}</div>
-        <div className="border-t border-slate-100 bg-slate-50 px-5 py-4 sm:px-6">
+        <div className="divide-y divide-slate-200 px-2">{rows.map(row => <ReadinessRow key={row.label} {...row} />)}</div>
+        <div className="border-b border-slate-200 px-2 py-4">
           {error ? <p className="text-sm text-rose-700" role="alert">{error}</p> : <p className="text-xs leading-6 text-slate-500" role="status" aria-live="polite">{data?.reason || "Connecting to the live deployment controller…"}</p>}
         </div>
       </section>
 
       <aside className="space-y-4">
-        <section className="rounded-2xl bg-slate-950 p-6 text-white">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Realtime connection</p>
+        <section className="border-y border-slate-200 py-5">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Realtime connection</p>
           <div className="mt-4 flex items-center gap-3"><span className={"size-2.5 rounded-full " + (connected ? "bg-emerald-400" : "bg-amber-300")} /><strong className="text-lg font-semibold">{connected ? "Stream connected" : "Reconnecting"}</strong></div>
-          <p className="mt-3 text-xs leading-6 text-slate-300">This page listens to server-sent events and refreshes automatically. You do not need to reload it.</p>
+          <p className="mt-3 text-xs leading-6 text-slate-600">This page listens to server-sent events and refreshes automatically. You do not need to reload it.</p>
         </section>
-        <section className="rounded-2xl border border-slate-200 bg-white p-6">
+        <section className="border-t border-slate-200 pt-5">
           <div className="flex items-center gap-2 text-blue-700"><CircleAlert size={16} /><p className="text-[10px] font-bold uppercase tracking-[0.16em]">Provisioning safety</p></div>
           <h2 className="mt-3 text-lg font-semibold tracking-tight text-slate-950">No unexpected cloud charges.</h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">Account checks do not create servers. VM creation remains fail-closed until the verified shared Beta launch package and provider lifecycle pass acceptance.</p>

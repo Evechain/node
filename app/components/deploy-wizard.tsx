@@ -6,6 +6,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, Cloud, ExternalLink, Info, LockK
 import LiveIndicator from "./live-indicator";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
+import ProviderLogo from "./provider-logo";
 
 function formatMemory(plan) {
   if (plan.memoryMb) return Math.round(plan.memoryMb / 1024) + " GB RAM";
@@ -19,8 +20,8 @@ function formatPlan(plan) {
 
 function DataRows({ items, kind }) {
   if (!items?.length) return <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500">The provider returned no {kind}.</p>;
-  return <div className="mt-3 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200">
-    {items.map(item => <div key={item.id} className="flex flex-col gap-1 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+  return <div className="mt-3 divide-y divide-slate-100 overflow-hidden border-y border-slate-200">
+    {items.map(item => <div key={item.id} className="flex flex-col gap-1 bg-white px-3 py-4 sm:flex-row sm:items-center sm:justify-between">
       <span className="text-sm font-semibold text-slate-900">{item.name}</span>
       <span className="break-words text-xs text-slate-500 sm:text-right">{kind === "regions" ? item.id : formatPlan(item)}</span>
     </div>)}
@@ -106,7 +107,7 @@ export default function DeployWizard() {
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <section className="min-w-0">
         <div className="border-b border-slate-100 px-5 py-6 sm:px-7">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -116,7 +117,7 @@ export default function DeployWizard() {
             </div>
             <LiveIndicator />
           </div>
-          <div className="mt-5 grid grid-cols-3 divide-x divide-slate-200 rounded-xl bg-slate-50 py-3 text-center">
+          <div className="mt-5 grid grid-cols-3 divide-x divide-slate-200 border-y border-slate-200 py-4 text-center">
             <div><p className="text-lg font-bold text-slate-950">{providerCount}</p><p className="mt-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-500">Integrated</p></div>
             <div><p className="text-lg font-bold text-slate-950">1</p><p className="mt-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-500">Account needed</p></div>
             <div><p className="text-lg font-bold text-slate-950">0</p><p className="mt-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-500">VMs created</p></div>
@@ -124,13 +125,13 @@ export default function DeployWizard() {
         </div>
 
         <div className="p-5 sm:p-7">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="divide-y divide-slate-200 border-y border-slate-200">
             {providers.map(provider => {
               const active = selected?.id === provider.id;
               return (
                 <button type="button" key={provider.id} aria-pressed={active} onClick={() => connect(provider)} disabled={!provider.accountInspection}
-                  className={"group flex min-h-20 items-center gap-4 rounded-xl border p-4 text-left transition focus-visible:ring-4 focus-visible:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-50 " + (active ? "border-blue-500 bg-blue-50/60" : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50")}>
-                  <ProviderMark name={provider.name} />
+                  className={"group flex min-h-20 items-center gap-4 w-full border-0 px-2 py-5 text-left transition focus-visible:ring-4 focus-visible:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-50 " + (active ? "border-blue-500 bg-blue-50/60" : "border-slate-200 bg-transparent hover:bg-slate-50")}>
+                  <ProviderMark id={provider.id} name={provider.name} />
                   <span className="min-w-0 flex-1">
                     <strong className="block text-sm font-semibold text-slate-900">{provider.name}</strong>
                     <small className="mt-1 block text-xs text-slate-500">{provider.accountInspection ? "Account inspection available" : "Not integrated yet"}</small>
@@ -141,7 +142,7 @@ export default function DeployWizard() {
             })}
           </div>
 
-          {!providers.length && <div className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Loading the provider list…</div>}
+          {!providers.length && <div className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">Loading the provider list…</div>}
 
           {selected && (
             <section className="mt-7 border-t border-slate-100 pt-6" aria-labelledby="provider-connect-title">
@@ -191,7 +192,7 @@ export default function DeployWizard() {
       </section>
 
       <aside className="space-y-4">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="border-t border-slate-200 pt-5">
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Billing and ownership</p>
           <h3 className="mt-2 text-lg font-semibold tracking-tight text-slate-950">Your cloud account stays yours.</h3>
           <p className="mt-2 text-sm leading-6 text-slate-600">Your provider bills for compute, storage, public IP addresses, bandwidth, backups and applicable taxes. Evechain does not resell your server.</p>
