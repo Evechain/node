@@ -631,7 +631,7 @@ export default function SearchPanel() {
                 </div>
               ) : null}
             </section>
-          ) : null}
+          )}
         </div>
       </div>
 
