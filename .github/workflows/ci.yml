@@ -2,7 +2,7 @@ name: Node Console CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'beta/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
