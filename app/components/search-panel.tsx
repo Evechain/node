@@ -397,7 +397,7 @@ export default function SearchPanel() {
                   <span>{webResearchError}</span>
                 </section>
               ) : null}
-              {webResearch ? (
+              {webResearch && webResearch.sources.length > 0 && webResearch.keyPoints.length > 0 ? (
                 <section className="eve-intelligence-web-research" aria-label="Web research answer">
                   <div className="eve-intelligence-web-header">
                     <div>
@@ -424,9 +424,7 @@ export default function SearchPanel() {
                         </p>
                       ))}
                     </div>
-                  ) : (
-                    <p className="eve-intelligence-web-muted">There was not enough matching source text to draft an answer. Try a more specific question.</p>
-                  )}
+                  ) : null}
 
                   <div className={"eve-intelligence-relation is-" + webResearch.relationship.level}>
                     <div className="eve-intelligence-relation-heading">
@@ -467,6 +465,11 @@ export default function SearchPanel() {
                     {" " + webResearch.coverage.scope}
                   </p>
                 </section>
+              ) : null}
+              {webResearch && (webResearch.sources.length === 0 || webResearch.keyPoints.length === 0) ? (
+                <p className="eve-intelligence-web-empty" role="status">
+                  No relevant public sources matched this question.
+                </p>
               ) : null}
 
               {matchingResults.length ? (
