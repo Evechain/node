@@ -50,6 +50,22 @@ test("React frontend uses Tailwind, local variable fonts and real provider brand
   assert.match(logos, /SiVultr/);
 });
 
+test("Settings are organized into accessible profile, security, display and privacy tabs", async () => {
+  const settings = await fs.readFile(path.join(root, "app/components/settings-panel.tsx"), "utf8");
+  for (const label of ["Profile", "Sign-in & Security", "Display & Layout", "Data & Privacy"]) {
+    assert.ok(settings.includes(label), "settings must include " + label);
+  }
+  assert.match(settings, /role="tablist"/);
+  assert.match(settings, /role="tab"/);
+  assert.match(settings, /role="tabpanel"/);
+  assert.match(settings, /ArrowRight/);
+  assert.match(settings, /ArrowLeft/);
+  assert.match(settings, /aria-selected/);
+  assert.match(settings, /resetPreferences/);
+  assert.match(settings, /signOutThisDevice/);
+  assert.match(settings, /exportAccountSummary/);
+});
+
 test("Cloudflare Worker uses OpenNext and keeps preview database isolated", async () => {
   const config = await fs.readFile(path.join(root, "wrangler.jsonc"), "utf8");
   const pkg = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
