@@ -31,11 +31,21 @@
     ],
     "vars": {
       "APP_ENV": "preview",
-      "PUBLIC_APP_URL": "https://beta-updates-node.judeibor234.workers.dev"
+      "PUBLIC_APP_URL": "https://beta-updates-node.judeibor234.workers.dev",
+      "GITHUB_OAUTH_CLIENT_ID": "Ov23li75aTf739yJ2zwW",
+      "GOOGLE_OAUTH_CLIENT_ID": "991720977370-i3efrfkujgem0ibf0g538db61krnmdgh.apps.googleusercontent.com",
+      "TELEGRAM_BOT_USERNAME": "EvechainNodeVerificationBot"
     }
   },
   "observability": {
     "enabled": true
   },
-  "preview_urls": true
+  "preview_urls": true,
+  "vars": {
+    "APP_ENV": "production",
+    "PUBLIC_APP_URL": "https://node.evechain.org",
+    "GITHUB_OAUTH_CLIENT_ID": "Ov23li75aTf739yJ2zwW",
+    "GOOGLE_OAUTH_CLIENT_ID": "991720977370-i3efrfkujgem0ibf0g538db61krnmdgh.apps.googleusercontent.com",
+    "TELEGRAM_BOT_USERNAME": "EvechainNodeVerificationBot"
+  }
 }
