@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 export const metadata = {
   metadataBase: new URL("https://node.evechain.org"),
   title: { default: "Evechain Node Services", template: "%s | Evechain Node" },
-  description: "Join the Evechain network with cloud infrastructure you control. Explore provider options, deployment readiness and node operations.",
+  description: "Manage Evechain node infrastructure, cloud providers, deployment readiness and network operations from one workspace.",
   icons: { icon: "/evechain-mark.svg" }
 };
 
@@ -42,10 +42,12 @@ export default async function RootLayout({ children }) {
       <body className="min-h-screen bg-white font-sans text-slate-950 antialiased">
         <ThemeProvider>
           {account ? <>
-            <a href="#main-content" className="sr-only z-50 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 shadow-xl focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
+            <a href="#main-content" className="sr-only z-[100] rounded-xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 shadow-xl focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
             <SiteHeader account={account} />
-            {children}
-            <SiteFooter />
+            <div className="app-main-content">
+              {children}
+              <SiteFooter />
+            </div>
           </> : <AccountAccess serviceAvailable={available} />}
         </ThemeProvider>
       </body>

@@ -4,153 +4,156 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
-const required=[
- "app/layout.tsx","app/globals.css","app/page.tsx","app/deploy/page.tsx","app/guide/page.tsx","app/status/page.tsx",
- "app/console/page.tsx","app/console/operator-console.tsx","app/console/operator-console-markup.tsx",
- "app/components/site-header.tsx","app/components/site-footer.tsx","app/components/account-access.tsx",
- "app/components/provider-logo.tsx","app/components/deploy-wizard.tsx","app/components/service-status.tsx",
- "app/components/ui/button.tsx","app/components/ui/badge.tsx",
- "app/api/account/register/route.js","app/api/account/login/route.js","app/api/account/session/route.js",
- "app/api/account/verify/email/route.js","app/api/account/verify/phone/route.js","app/api/account/verify/complete/route.js",
- "app/api/account/telegram/webhook/route.js","app/api/account/oauth/[provider]/route.js","app/api/account/oauth/[provider]/callback/route.js",
- "app/api/deployment/capabilities/route.js","app/api/deployments/route.js","app/api/providers/route.js",
- "app/api/providers/[provider]/inspect/route.js","app/api/live/route.js",
- "lib/account-auth.mjs","lib/account-integrations.mjs","migrations/0002_accounts.sql",
- "migrations/0003_account_identity_verification.sql","public/evechain-mark.svg","tsconfig.json"
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const required = [
+  "app/layout.tsx", "app/globals.css", "app/page.tsx", "app/dashboard/page.tsx", "app/deployments/page.tsx",
+  "app/deploy/page.tsx", "app/guide/page.tsx", "app/status/page.tsx", "app/search/page.tsx", "app/settings/page.tsx",
+  "app/console/page.tsx", "app/console/operator-console.tsx", "app/console/operator-console-markup.tsx",
+  "app/components/site-header.tsx", "app/components/site-footer.tsx", "app/components/account-access.tsx",
+  "app/components/provider-logo.tsx", "app/components/deploy-wizard.tsx", "app/components/service-status.tsx",
+  "app/components/dashboard-panel.tsx", "app/components/deployment-center.tsx", "app/components/search-panel.tsx",
+  "app/components/ui/button.tsx", "app/components/ui/badge.tsx",
+  "app/api/account/register/route.js", "app/api/account/login/route.js", "app/api/account/session/route.js",
+  "app/api/account/verify/email/route.js", "app/api/account/verify/phone/route.js", "app/api/account/verify/complete/route.js",
+  "app/api/account/telegram/webhook/route.js", "app/api/account/oauth/[provider]/route.js", "app/api/account/oauth/[provider]/callback/route.js",
+  "app/api/deployment/capabilities/route.js", "app/api/deployments/route.js", "app/api/providers/route.js",
+  "app/api/providers/[provider]/inspect/route.js", "app/api/live/route.js",
+  "lib/account-auth.mjs", "lib/account-integrations.mjs", "migrations/0002_accounts.sql",
+  "migrations/0003_account_identity_verification.sql", "public/evechain-mark.svg", "tsconfig.json"
 ];
 
-test("Next.js TSX app, account gate, API handlers and preserved Node Agent console are present",async()=>{
- for(const file of required) await fs.access(path.join(root,file));
- await assert.rejects(fs.access(path.join(root,"web")));
- await assert.rejects(fs.access(path.join(root,"public/console.html")));
- await assert.rejects(fs.access(path.join(root,"public/app.js")));
- await assert.rejects(fs.access(path.join(root,"public/styles.css")));
+test("Next.js app, account gate, operational dashboard and workspace routes are present", async () => {
+  for (const file of required) await fs.access(path.join(root, file));
+  await assert.rejects(fs.access(path.join(root, "web")));
+  await assert.rejects(fs.access(path.join(root, "public/console.html")));
+  await assert.rejects(fs.access(path.join(root, "public/app.js")));
+  await assert.rejects(fs.access(path.join(root, "public/styles.css")));
 });
 
-test("React frontend uses Tailwind, local variable fonts and real provider brand logos",async()=>{
- const config=await fs.readFile(path.join(root,"postcss.config.mjs"),"utf8");
- const css=await fs.readFile(path.join(root,"app/globals.css"),"utf8");
- const pkg=JSON.parse(await fs.readFile(path.join(root,"package.json"),"utf8"));
- const logos=await fs.readFile(path.join(root,"app/components/provider-logo.tsx"),"utf8");
- assert.match(config,/@tailwindcss\/postcss/);
- assert.match(css,/@import "tailwindcss"/);
- assert.match(css,/@fontsource-variable\/inter/);
- assert.match(css,/@fontsource-variable\/dm-sans/);
- assert.equal(pkg.devDependencies.tailwindcss,"4.3.5");
- assert.ok(pkg.dependencies["@icons-pack/react-simple-icons"]);
- assert.ok(pkg.dependencies["@fontsource-variable/inter"]);
- assert.ok(pkg.devDependencies.typescript);
- assert.match(logos,/SiDigitalocean/);
- assert.match(logos,/SiHetzner/);
- assert.match(logos,/SiVultr/);
+test("React frontend uses Tailwind, local variable fonts and real provider brand logos", async () => {
+  const config = await fs.readFile(path.join(root, "postcss.config.mjs"), "utf8");
+  const css = await fs.readFile(path.join(root, "app/globals.css"), "utf8");
+  const pkg = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
+  const logos = await fs.readFile(path.join(root, "app/components/provider-logo.tsx"), "utf8");
+  assert.match(config, /@tailwindcss\/postcss/);
+  assert.match(css, /@import "tailwindcss"/);
+  assert.match(css, /@fontsource-variable\/inter/);
+  assert.match(css, /@fontsource-variable\/dm-sans/);
+  assert.match(css, /input:hover,textarea:hover,select:hover/);
+  assert.match(css, /app-sidebar/);
+  assert.equal(pkg.devDependencies.tailwindcss, "4.3.5");
+  assert.ok(pkg.dependencies["@icons-pack/react-simple-icons"]);
+  assert.ok(pkg.dependencies["@fontsource-variable/inter"]);
+  assert.ok(pkg.devDependencies.typescript);
+  assert.match(logos, /SiDigitalocean/);
+  assert.match(logos, /SiHetzner/);
+  assert.match(logos, /SiVultr/);
 });
 
-test("Cloudflare Worker uses OpenNext and keeps preview database isolated",async()=>{
- const config=await fs.readFile(path.join(root,"wrangler.jsonc"),"utf8");
- const pkg=JSON.parse(await fs.readFile(path.join(root,"package.json"),"utf8"));
- assert.match(config,/"main":\s*"\.open-next\/worker\.js"/);
- assert.match(config,/"binding":\s*"DB"/);
- assert.match(config,/"evechain-node-deployments-preview"/);
- assert.equal(pkg.dependencies.next,"16.5.1");
- assert.equal(pkg.devDependencies["@opennextjs/cloudflare"],"1.20.20");
- assert.equal(pkg.scripts.build,"next build");
- assert.match(pkg.scripts["build:worker"],/opennextjs-cloudflare build/);
+test("Cloudflare Worker uses OpenNext and keeps preview database isolated", async () => {
+  const config = await fs.readFile(path.join(root, "wrangler.jsonc"), "utf8");
+  const pkg = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
+  assert.match(config, /"main":\s*"\\.open-next\\/worker\\.js"/);
+  assert.match(config, /"binding":\s*"DB"/);
+  assert.match(config, /"evechain-node-deployments-preview"/);
+  assert.equal(pkg.dependencies.next, "16.5.1");
+  assert.equal(pkg.devDependencies["@opennextjs/cloudflare"], "1.20.20");
+  assert.equal(pkg.scripts.build, "next build");
+  assert.match(pkg.scripts["build:worker"], /opennextjs-cloudflare build/);
 });
 
-test("Evechain account authentication hashes passwords and stores only session token hashes",async()=>{
- const auth=await fs.readFile(path.join(root,"lib/account-auth.mjs"),"utf8");
- const schema=await fs.readFile(path.join(root,"migrations/0002_accounts.sql"),"utf8");
- assert.match(auth,/PBKDF2/);
- assert.match(auth,/const PASSWORD_ITERATIONS = 100_000;/);
- assert.match(auth,/HttpOnly; SameSite=Strict/);
- assert.match(auth,/token_hash/);
- assert.match(schema,/CREATE TABLE IF NOT EXISTS evechain_accounts/);
- assert.match(schema,/CREATE TABLE IF NOT EXISTS evechain_account_sessions/);
+test("Evechain account authentication hashes passwords and stores only session token hashes", async () => {
+  const auth = await fs.readFile(path.join(root, "lib/account-auth.mjs"), "utf8");
+  const schema = await fs.readFile(path.join(root, "migrations/0002_accounts.sql"), "utf8");
+  assert.match(auth, /PBKDF2/);
+  assert.match(auth, /const PASSWORD_ITERATIONS = 100_000;/);
+  assert.match(auth, /HttpOnly; SameSite=Strict/);
+  assert.match(auth, /token_hash/);
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS evechain_accounts/);
+  assert.match(schema, /CREATE TABLE IF NOT EXISTS evechain_account_sessions/);
 });
 
-test("all protected portal APIs re-check the server account session",async()=>{
- const paths=[
- "app/api/deployment/capabilities/route.js","app/api/deployments/route.js",
- "app/api/providers/route.js","app/api/providers/[provider]/inspect/route.js","app/api/live/route.js"
- ];
- for(const file of paths){
-  const route=await fs.readFile(path.join(root,file),"utf8");
-  assert.match(route,/getAccountFromRequest/);
- }
+test("all protected portal APIs re-check the server account session", async () => {
+  const paths = [
+    "app/api/deployment/capabilities/route.js", "app/api/deployments/route.js",
+    "app/api/providers/route.js", "app/api/providers/[provider]/inspect/route.js", "app/api/live/route.js"
+  ];
+  for (const file of paths) {
+    const route = await fs.readFile(path.join(root, file), "utf8");
+    assert.match(route, /getAccountFromRequest/);
+  }
 });
 
-test("provider-token input is size-limited and provider tokens are not persisted",async()=>{
- const route=await fs.readFile(path.join(root,"app/api/providers/[provider]/inspect/route.js"),"utf8");
- assert.match(route,/readLimitedJson\(request,8192\)/);
- assert.match(route,/body\.token\.length>4096/);
- assert.match(route,/inspectProvider\(provider,body\.token\)/);
- assert.doesNotMatch(route,/INSERT INTO.*token|UPDATE.*token/i);
+test("provider-token input is size-limited and provider tokens are not persisted", async () => {
+  const route = await fs.readFile(path.join(root, "app/api/providers/[provider]/inspect/route.js"), "utf8");
+  assert.match(route, /readLimitedJson\(request,8192\)/);
+  assert.match(route, /body\.token\.length>4096/);
+  assert.match(route, /inspectProvider\(provider,body\.token\)/);
+  assert.doesNotMatch(route, /INSERT INTO.*token|UPDATE.*token/i);
 });
 
-test("live readiness remains event-driven and VM provisioning remains fail-closed",async()=>{
- const live=await fs.readFile(path.join(root,"app/api/live/route.js"),"utf8");
- const create=await fs.readFile(path.join(root,"app/api/deployments/route.js"),"utf8");
- assert.match(live,/text\/event-stream/);
- assert.match(live,/deploymentCapabilities/);
- assert.match(create,/VM_PROVISIONING_NOT_ACCEPTED/);
+test("live readiness remains event-driven and VM provisioning remains fail-closed", async () => {
+  const live = await fs.readFile(path.join(root, "app/api/live/route.js"), "utf8");
+  const create = await fs.readFile(path.join(root, "app/api/deployments/route.js"), "utf8");
+  assert.match(live, /text\/event-stream/);
+  assert.match(live, /deploymentCapabilities/);
+  assert.match(create, /VM_PROVISIONING_NOT_ACCEPTED/);
 });
 
-test("account access presents email/password signup and optional Telegram phone verification",async()=>{
- const page=await fs.readFile(path.join(root,"app/components/account-access.tsx"),"utf8");
- for(const phrase of ["Log in","Sign up","GitHub","Google","email and password","/api/account/register","/api/account/login","/api/account/verify/phone","/api/account/verify/complete","Use Telegram instead (optional)","You can create an account without Telegram"])
-  assert.ok(page.includes(phrase),`account access must include ${phrase}`);
+test("account access presents email/password signup and optional Telegram phone verification", async () => {
+  const page = await fs.readFile(path.join(root, "app/components/account-access.tsx"), "utf8");
+  for (const phrase of ["Log in", "Sign up", "GitHub", "Google", "email and password", "/api/account/register", "/api/account/login", "/api/account/verify/phone", "/api/account/verify/complete", "Use Telegram instead (optional)", "You can create an account without Telegram"])
+    assert.ok(page.includes(phrase), "account access must include " + phrase);
 });
 
-test("OAuth and contact verification use verified providers and Cloudflare Email Sending",async()=>{
- const integration=await fs.readFile(path.join(root,"lib/account-integrations.mjs"),"utf8");
- const migration=await fs.readFile(path.join(root,"migrations/0003_account_identity_verification.sql"),"utf8");
- const webhook=await fs.readFile(path.join(root,"app/api/account/telegram/webhook/route.js"),"utf8");
- assert.match(integration,/GITHUB_OAUTH_CLIENT_ID/);
- assert.match(integration,/GOOGLE_OAUTH_CLIENT_ID/);
- assert.match(integration,/code_challenge_method/);
- assert.match(integration,/email_verified !== true/);
- assert.match(integration,/env\.EMAIL\.send/);
- assert.match(integration,/ACCOUNT_EMAIL_VERIFICATION_ENABLED/);
- assert.doesNotMatch(integration,/GMAIL_REFRESH_TOKEN|GMAIL_CLIENT_ID|gmail\.googleapis\.com/);
- assert.match(integration,/request_contact:true/);
- assert.match(integration,/ACCOUNT_VERIFICATION_PEPPER/);
- assert.match(integration,/name:"HMAC"/);
- assert.match(integration,/contact\.user_id/);
- assert.match(integration,/TELEGRAM_WEBHOOK_SECRET/);
- assert.match(webhook,/verifyTelegramWebhookSecret/);
- assert.match(migration,/evechain_account_identities/);
- assert.match(migration,/evechain_oauth_states/);
- assert.match(migration,/evechain_verifications/);
- assert.doesNotMatch(integration,/api\.twilio\.com|graph\.facebook\.com|api\.whatsapp\.com/i);
+test("OAuth and contact verification use verified providers and Cloudflare Email Sending", async () => {
+  const integration = await fs.readFile(path.join(root, "lib/account-integrations.mjs"), "utf8");
+  const migration = await fs.readFile(path.join(root, "migrations/0003_account_identity_verification.sql"), "utf8");
+  const webhook = await fs.readFile(path.join(root, "app/api/account/telegram/webhook/route.js"), "utf8");
+  assert.match(integration, /GITHUB_OAUTH_CLIENT_ID/);
+  assert.match(integration, /GOOGLE_OAUTH_CLIENT_ID/);
+  assert.match(integration, /code_challenge_method/);
+  assert.match(integration, /email_verified !== true/);
+  assert.match(integration, /env\.EMAIL\.send/);
+  assert.match(integration, /ACCOUNT_EMAIL_VERIFICATION_ENABLED/);
+  assert.doesNotMatch(integration, /GMAIL_REFRESH_TOKEN|GMAIL_CLIENT_ID|gmail\.googleapis\.com/);
+  assert.match(integration, /request_contact:true/);
+  assert.match(integration, /ACCOUNT_VERIFICATION_PEPPER/);
+  assert.match(integration, /name:"HMAC"/);
+  assert.match(integration, /contact\.user_id/);
+  assert.match(integration, /TELEGRAM_WEBHOOK_SECRET/);
+  assert.match(webhook, /verifyTelegramWebhookSecret/);
+  assert.match(migration, /evechain_account_identities/);
+  assert.match(migration, /evechain_oauth_states/);
+  assert.match(migration, /evechain_verifications/);
+  assert.doesNotMatch(integration, /api\.twilio\.com|graph\.facebook\.com|api\.whatsapp\.com/i);
 });
 
-test("manual email/password registration is independent of email and Telegram verification",async()=>{
- const auth=await fs.readFile(path.join(root,"lib/account-auth.mjs"),"utf8");
- const register=await fs.readFile(path.join(root,"app/api/account/register/route.js"),"utf8");
- const ui=await fs.readFile(path.join(root,"app/components/account-access.tsx"),"utf8");
- assert.match(auth,/export async function registerAccount/);
- assert.match(auth,/PBKDF2/);
- assert.match(auth,/emailVerified:false/);
- assert.doesNotMatch(auth,/Verify this email address with a one-time code/);
- assert.match(register,/registerAccount/);
- assert.doesNotMatch(register,/beginEmailVerification/);
- assert.match(ui,/Telegram phone verification is optional/);
- assert.match(ui,/You can create an account without Telegram/);
- assert.match(ui,/useState<Method>\("email"\)/);
- assert.match(ui,/Use Telegram instead \(optional\)/);
- assert.match(ui,/\/api\/account\/register/);
- assert.match(ui,/\/api\/account\/login/);
+test("manual email/password registration is independent of email and Telegram verification", async () => {
+  const auth = await fs.readFile(path.join(root, "lib/account-auth.mjs"), "utf8");
+  const register = await fs.readFile(path.join(root, "app/api/account/register/route.js"), "utf8");
+  const ui = await fs.readFile(path.join(root, "app/components/account-access.tsx"), "utf8");
+  assert.match(auth, /export async function registerAccount/);
+  assert.match(auth, /PBKDF2/);
+  assert.match(auth, /emailVerified:false/);
+  assert.doesNotMatch(auth, /Verify this email address with a one-time code/);
+  assert.match(register, /registerAccount/);
+  assert.doesNotMatch(register, /beginEmailVerification/);
+  assert.match(ui, /Telegram phone verification is optional/);
+  assert.match(ui, /You can create an account without Telegram/);
+  assert.match(ui, /useState<Method>\("email"\)/);
+  assert.match(ui, /Use Telegram instead \(optional\)/);
+  assert.match(ui, /\/api\/account\/register/);
+  assert.match(ui, /\/api\/account\/login/);
 });
 
-
-test("OAuth redirect handlers tolerate missing or non-array cookie values",async()=>{
- const start=await fs.readFile(path.join(root,"app/api/account/oauth/[provider]/route.js"),"utf8");
- const callback=await fs.readFile(path.join(root,"app/api/account/oauth/[provider]/callback/route.js"),"utf8");
- for (const source of [start,callback]) {
-  assert.match(source,/Array\.isArray\(cookies\)/);
-  assert.match(source,/cookieValues\.length/);
-  assert.doesNotMatch(source,/for \(const cookie of cookies\)/);
-  assert.doesNotMatch(source,/Response\.redirect/);
- }
+test("OAuth redirect handlers tolerate missing or non-array cookie values", async () => {
+  const start = await fs.readFile(path.join(root, "app/api/account/oauth/[provider]/route.js"), "utf8");
+  const callback = await fs.readFile(path.join(root, "app/api/account/oauth/[provider]/callback/route.js"), "utf8");
+  for (const source of [start, callback]) {
+    assert.match(source, /Array\.isArray\(cookies\)/);
+    assert.match(source, /cookieValues\.length/);
+    assert.doesNotMatch(source, /for \(const cookie of cookies\)/);
+    assert.doesNotMatch(source, /Response\.redirect/);
+  }
 });
