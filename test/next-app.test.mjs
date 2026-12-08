@@ -78,10 +78,8 @@ test("branded loading states and the VPS directory are wired into the app", asyn
   assert.match(loader, /evechain-mark\.svg/);
   assert.match(css, /backdrop-filter: blur/);
   assert.match(css, /evechain-loader-spin/);
-  assert.match(directory, /CONNECTABLE_PROVIDER_IDS/);
-  assert.match(directory, /item\.integrated === true/);
-  for (const id of ["digitalocean", "hetzner", "vultr", "linode", "upcloud", "scaleway"])
-    assert.ok(directory.includes('"'+id+'"'), "directory must expose the supported provider " + id);
+  assert.match(directory, /item\.group === "providers" && item\.integrated === true/);
+  assert.doesNotMatch(directory, /CONNECTABLE_PROVIDER_IDS/);
   assert.match(directory, /Connect to Evechain/);
   assert.match(directory, /no server or charge is created by connecting/i);
   assert.doesNotMatch(directory, /Start without a payment card|Free trials and cloud credits|More VPS and cloud server providers/);
