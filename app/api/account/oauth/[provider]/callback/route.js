@@ -30,7 +30,8 @@ export async function GET(request,{params}) {
     const origin=String(env.PUBLIC_APP_URL||new URL(request.url).origin);
     return redirectResponse(new URL("/",origin).toString(), [result.clearCookie, result.cookie]);
   } catch(error) {
-    const message=error.message||"Sign-in could not be completed.";
+    const message=String(error?.message || "Sign-in could not be completed.").slice(0, 240);
+    console.error("Evechain OAuth callback failed", { provider, message });
     const origin=new URL(request.url).origin;
     const destination=new URL("/",origin);
     destination.searchParams.set("auth_error",message);
