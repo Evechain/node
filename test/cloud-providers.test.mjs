@@ -480,7 +480,16 @@ test("Azure service principal reads subscription regions and VM sizes", async ()
     }
     assert.equal(options.headers.authorization, "Bearer azure-read-token");
     if (String(url).includes("/locations?")) return Response.json({ value: [{ name: "eastus", displayName: "East US", metadata: { regionType: "Physical" } }] });
-    if (String(url).includes("/vmSizes?")) return Response.json({ value: [{ name: "Standard_B1s", numberOfCores: 1, memoryInMB: 1024, osDiskSizeInMB: 30 * 1024 }] });
+    if (String(url).includes("/providers/Microsoft.Compute/skus?")) return Response.json({ value: [{
+      name: "Standard_B1s",
+      resourceType: "virtualMachines",
+      locations: ["eastus"],
+      restrictions: [],
+      capabilities: [
+        { name: "vCPUs", value: "1" },
+        { name: "MemoryGB", value: "1" }
+      ]
+    }] });
     return Response.json({}, { status: 404 });
   };
   try {
@@ -488,6 +497,7 @@ test("Azure service principal reads subscription regions and VM sizes", async ()
       tenantId: "tenant-id", clientId: "client-id", clientSecret: "client-secret", subscriptionId: "subscription-id"
     }));
     assert.equal(result.regions[0].id, "eastus");
-    assert.equal(result.plans[0].id, "Standard_B1s");
+    assert.equal(result.plans[0].id, "Standard_B1s@eastus");
+    assert.equal(result.plans[0].memoryMb, 1024);
   } finally { globalThis.fetch = originalFetch; }
 });
