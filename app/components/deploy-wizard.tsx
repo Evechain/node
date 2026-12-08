@@ -52,7 +52,7 @@ function DataRows({ items, kind }: { items: any[]; kind: "regions" | "plans" }) 
 }
 
 function normalize(value: string) {
-  return value.toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  return value.toLocaleLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 const providerKeywords: Record<string, string> = {
@@ -87,7 +87,15 @@ export default function DeployWizard() {
         if (!providerResponse.ok) throw new Error(providerData.error || "The provider catalogue could not be loaded.");
         if (!active) return;
         setCanProvision(Boolean(caps?.provisioningEnabled));
-        setProviders(Array.isArray(providerData.providers) ? providerData.providers : []);
+        const available = Array.isArray(providerData.providers) ? providerData.providers : [];
+        setProviders(available);
+
+        // Directory links can open this page with a supported provider preselected.
+        const requestedId = new URLSearchParams(window.location.search).get("provider");
+        const requestedProvider = available.find((provider: Provider) =>
+          provider.id === requestedId && provider.accountInspection === true
+        );
+        if (requestedProvider) setSelected(requestedProvider);
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "The provider catalogue could not be loaded.");
       } finally {
@@ -98,10 +106,21 @@ export default function DeployWizard() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    if (!selected || window.location.hash !== "#provider-connection") return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById("provider-connection")?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "start"
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [selected]);
+
   const filteredProviders = useMemo(() => {
     const query = normalize(providerSearch);
     if (!query) return providers;
-    const terms = query.split(/\s+/).filter(Boolean);
+    const terms = query.split(/\\s+/).filter(Boolean);
     return providers.filter(provider => {
       const text = normalize(provider.name + " " + provider.id + " " + (providerKeywords[provider.id] || ""));
       return terms.every(term => text.includes(term) || text.split(" ").some(word => word.startsWith(term)));
@@ -150,12 +169,12 @@ export default function DeployWizard() {
     <>
       {catalogLoading ? <EvechainLoader fullScreen label="Loading VPS providers…"/> : loading ? <EvechainLoader fullScreen label="Checking your cloud account…"/> : null}
       <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <section className="min-w-0">
+      <section id="provider-connection" className="min-w-0 scroll-mt-24">
         <div className="border-b border-slate-100 px-4 py-6 sm:px-6">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-blue-700">Infrastructure</p>
             <h2 className="mt-2 text-xl font-semibold tracking-tight text-slate-950">Select your cloud provider</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Choose a provider to browse its available VPS options.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Choose a supported provider, then verify your API token to inspect its live VPS options.</p>
           </div>
 
           <div className="relative mt-5 max-w-2xl">
@@ -189,7 +208,7 @@ export default function DeployWizard() {
                 <ProviderLogo id={provider.id} name={provider.name} size={26}/>
                 <span className="min-w-0 flex-1">
                   <strong className="block text-sm font-semibold text-slate-900">{provider.name}</strong>
-                  <small className="mt-1 block text-xs text-slate-500">{provider.accountInspection ? "View VPS options" : "Unavailable"}</small>
+                  <small className="mt-1 block text-xs text-slate-500">{provider.accountInspection ? "Connect account" : "Unavailable"}</small>
                 </span>
                 {active ? <CheckCircle2 size={18} className="text-blue-700"/> : <ArrowRight size={16} className="text-slate-400 transition group-hover:translate-x-0.5"/>}
               </button>;
@@ -208,14 +227,14 @@ export default function DeployWizard() {
             <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-blue-700">Provider account</p>
-                <h3 id="provider-connect-title" className="mt-1 text-lg font-semibold text-slate-950">{selected.name}</h3>
+                <h3 id="provider-connect-title" className="mt-1 text-lg font-semibold text-slate-950">Connect {selected.name} to Evechain</h3>
               </div>
               <Button type="button" variant="ghost" size="sm" onClick={resetSelection}>Choose another</Button>
             </div>
 
             <div className="mb-5 flex items-start gap-3 rounded-xl bg-blue-50/70 p-4">
               <LockKeyhole size={17} className="mt-0.5 shrink-0 text-blue-700"/>
-              <p className="text-xs leading-6 text-slate-600">Use an API token from your provider. Never enter your account password. Your token is used for this request and is not saved.</p>
+              <p className="text-xs leading-6 text-slate-600">Use an API token from your provider. Never enter your account password. Evechain uses the token to verify access and read available regions and plans. The token is not saved.</p>
             </div>
 
             <form className="grid gap-4" onSubmit={verify}>
@@ -233,10 +252,10 @@ export default function DeployWizard() {
                   className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-base text-slate-950 outline-none placeholder:text-slate-400 hover:outline-none focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
                   placeholder="Paste your provider API token"
                 />
-                <p className="text-xs leading-5 text-slate-500">The token is sent securely and cleared after the request completes.</p>
+                <p className="text-xs leading-5 text-slate-500">The token is sent for verification and cleared when the request completes.</p>
               </div>
               <div className="flex flex-col gap-2 sm:flex-row">
-                <Button type="submit" disabled={loading || !token.trim()}>{loading ? "Checking account…" : "Continue"}</Button>
+                <Button type="submit" disabled={loading || !token.trim()}>{loading ? "Checking account…" : "Verify connection"}</Button>
                 <Button type="button" variant="secondary" onClick={resetSelection}>Cancel</Button>
               </div>
               {error ? <p className="text-sm text-rose-700" role="alert">{error}</p> : null}
@@ -246,10 +265,10 @@ export default function DeployWizard() {
           {result ? <section className="mt-8 border-t border-slate-100 pt-6" aria-live="polite">
             <div className="flex flex-wrap items-center gap-3">
               <CheckCircle2 size={20} className="text-emerald-600"/>
-              <h3 className="text-lg font-semibold text-slate-950">{result.name} connected</h3>
+              <h3 className="text-lg font-semibold text-slate-950">{result.name} connection verified</h3>
               <Badge tone="success">Verified</Badge>
             </div>
-            <p className="mt-2 text-sm text-slate-500">{result.account?.email || result.account?.account || "Provider account authorized"} · Your token has been cleared.</p>
+            <p className="mt-2 text-sm text-slate-500">{result.account?.email || result.account?.account || "Provider account authorized"} · Token cleared. Re-enter it next time; Evechain has not saved a persistent provider credential.</p>
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
               <div><h4 className="text-sm font-semibold text-slate-900">Available regions</h4><DataRows items={result.regions || []} kind="regions"/></div>
               <div><h4 className="text-sm font-semibold text-slate-900">VPS options</h4><DataRows items={result.plans || []} kind="plans"/></div>
@@ -274,7 +293,7 @@ export default function DeployWizard() {
 
         {!canProvision ? <div className="flex items-start gap-3 rounded-xl bg-amber-50 p-4" role="status">
           <AlertCircle size={17} className="mt-0.5 shrink-0 text-amber-700"/>
-          <p className="text-xs leading-6 text-amber-900">Node deployment is not available yet. You can still browse provider options and check that your cloud account is accessible.</p>
+          <p className="text-xs leading-6 text-amber-900">Node deployment is not available yet. You can connect and inspect a provider account, but Evechain will not create a server or start a billable deployment.</p>
         </div> : null}
       </aside>
       </div>
