@@ -168,7 +168,7 @@ export default function SettingsPanel({ account }: { account: AccountSummary }) 
               type="button"
               role="tab"
               aria-selected={selected}
-              aria-controls={"settings-panel-" + tab.id}
+              aria-controls="settings-tab-panel"
               tabIndex={selected ? 0 : -1}
               onClick={() => { setActiveTab(tab.id); setMessage(""); }}
               className={"inline-flex min-h-12 shrink-0 items-center gap-2 border-b-2 px-3 text-xs font-semibold transition sm:px-4 " + (selected ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800")}
@@ -182,7 +182,7 @@ export default function SettingsPanel({ account }: { account: AccountSummary }) 
 
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
-          <section id={"settings-panel-" + activeTab} role="tabpanel" aria-labelledby={"settings-tab-" + activeTab} tabIndex={0} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+          <section id="settings-tab-panel" role="tabpanel" aria-labelledby={"settings-tab-" + activeTab} tabIndex={0} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
             <div className="mb-6 flex items-center gap-3 border-b border-slate-100 pb-5">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700"><SelectedIcon size={18}/></span>
               <div>
