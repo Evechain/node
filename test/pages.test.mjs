@@ -34,7 +34,7 @@ test("Ever Intelligent shows the full index by default and ranks natural-languag
   assert.match(search, /editDistance/);
   assert.match(search, /Results update as you type/);
   assert.match(search, /Explore the whole workspace/);
-  assert.match(search, /No hosted AI model/);
+  assert.match(search, /does not query the public internet or use a hosted AI model/);
 });
 
 test("the retired static HTML website and public console files are absent", async () => {
