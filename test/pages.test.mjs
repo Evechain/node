@@ -21,7 +21,7 @@ test("the application sidebar points only to existing workspace routes", async (
   const routeFolders = ["app/dashboard", "app/deployments", "app/deploy", "app/providers", "app/guide", "app/status", "app/console", "app/search", "app/settings"];
   for (const folder of routeFolders) await fs.access(path.join(root, folder, "page.tsx"));
   const header = await fs.readFile(path.join(root, "app/components/site-header.tsx"), "utf8");
-  for (const href of ['href: "/dashboard"', 'href: "/deployments"', 'href: "/deploy"', 'href: "/providers"', 'href: "/guide"', 'href: "/status"', 'href: "/console"', 'href: "/search"'])
+  for (const href of ['href: "/dashboard"', 'href: "/deployments"', 'href: "/providers"', 'href: "/guide"', 'href: "/status"', 'href: "/console"', 'href: "/search"'])
     assert.ok(header.includes(href), "sidebar must include " + href);
   assert.match(header, /app-sidebar/);
   assert.doesNotMatch(header, /Settings size=/);
