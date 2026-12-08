@@ -13,7 +13,8 @@ test('public website is split into independent pages with a shared shell', async
     assert.match(html, /data-site-header/, page + ' must mount the shared header');
     assert.match(html, /data-site-footer/, page + ' must mount the shared footer');
     assert.match(html, /assets\/css\/site\.css/, page + ' must use the public site stylesheet');
-    assert.match(html, /type="module"/, page + ' must use modular page scripts');
+    assert.match(html, /<script type="module" src="\/assets\/js\//, page + ' must load a page module');
+    assert.doesNotMatch(html, /<script type="module">/, page + ' must not embed page logic inline');
     assert.match(html, /id="main-content"/, page + ' must provide a main content landmark');
   }
 });
@@ -33,6 +34,7 @@ test('shared components and page modules are present', async () => {
     'components/site-footer.js',
     'components/provider-card.js',
     'assets/js/site-shell.js',
+    'assets/js/home.js',
     'assets/js/deploy.js',
     'assets/js/status.js',
     'assets/css/site.css'

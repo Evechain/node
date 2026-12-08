@@ -58,16 +58,6 @@
     </div>
   </main>
   <div data-site-footer></div>
-  <script type="module">
-    const box = document.querySelector("#home-service-state");
-    try {
-      const response = await fetch("/api/deployment/capabilities", {cache:"no-store"});
-      const data = await response.json();
-      box.textContent = data.provisioningEnabled ? "Cloud node creation is enabled." : "Provider checks are available. Automated VM creation is not enabled yet; this site will not charge your cloud account.";
-      box.className = "status-box " + (data.provisioningEnabled ? "success" : "warning");
-    } catch {
-      box.textContent = "Deployment availability could not be checked. No cloud account action has been taken.";
-    }
-  </script>
+  <script type="module" src="/assets/js/home.js"></script>
 </body>
 </html>
