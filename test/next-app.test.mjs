@@ -18,7 +18,7 @@ const required = [
   "app/api/account/verify/email/route.js", "app/api/account/verify/phone/route.js", "app/api/account/verify/complete/route.js",
   "app/api/account/telegram/webhook/route.js", "app/api/account/oauth/[provider]/route.js", "app/api/account/oauth/[provider]/callback/route.js",
   "app/api/deployment/capabilities/route.js", "app/api/deployments/route.js", "app/api/providers/route.js",
-  "app/api/providers/[provider]/inspect/route.js", "app/api/live/route.js",
+  "app/api/providers/[provider]/inspect/route.js", "app/api/providers/kaggle/session/route.js", "app/api/live/route.js",
   "lib/account-auth.mjs", "lib/account-integrations.mjs", "lib/vps-recommendations.mjs", "lib/free-compute-catalog.mjs",
   "lib/cloud-provider-helpers.mjs", "lib/cloud-providers-extra.mjs", "migrations/0002_accounts.sql",
   "migrations/0003_account_identity_verification.sql", "public/evechain-mark.svg", "tsconfig.json"
@@ -70,7 +70,7 @@ test("Settings are organized into accessible profile, security, display and priv
   assert.doesNotMatch(settings, /rounded-2xl border-slate-200 bg-white p-5/);
 });
 
-test("the twenty-provider VPS showcase is progressive and appears in one place", async () => {
+test("the twenty-one-provider compute showcase is progressive and appears in one place", async () => {
   const loader = await fs.readFile(path.join(root, "app/components/evechain-loader.tsx"), "utf8");
   const css = await fs.readFile(path.join(root, "app/globals.css"), "utf8");
   const directory = await fs.readFile(path.join(root, "app/components/free-vps-directory.tsx"), "utf8");
@@ -96,7 +96,7 @@ test("the twenty-provider VPS showcase is progressive and appears in one place",
   assert.ok(wizard.includes("JSON credentials"));
   assert.ok(wizard.includes("credentials: credentials.trim()"));
   assert.ok(!wizard.includes("filteredProviders"));
-  for (const id of ["gcore", "cherry", "leaseweb", "hostinger", "kamatera", "contabo", "exoscale", "atlantic", "ovhcloud", "ionos", "aws", "google-cloud", "oracle", "azure"])
+  for (const id of ["gcore", "cherry", "leaseweb", "hostinger", "kamatera", "contabo", "exoscale", "atlantic", "ovhcloud", "ionos", "aws", "google-cloud", "oracle", "azure", "kaggle"])
     assert.ok(adapters.includes(id + ":") || adapters.includes('"' + id + '":'), "Missing additional provider adapter " + id);
   const intelligence = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
   assert.ok(intelligence.includes('entry.group === "providers" && entry.integrated === true'));
@@ -130,7 +130,7 @@ test("Evechain account authentication hashes passwords and stores only session t
 test("all protected portal APIs re-check the server account session", async () => {
   const paths = [
     "app/api/deployment/capabilities/route.js", "app/api/deployments/route.js",
-    "app/api/providers/route.js", "app/api/providers/[provider]/inspect/route.js", "app/api/live/route.js"
+    "app/api/providers/route.js", "app/api/providers/[provider]/inspect/route.js", "app/api/providers/kaggle/session/route.js", "app/api/live/route.js"
   ];
   for (const file of paths) {
     const route = await fs.readFile(path.join(root, file), "utf8");
@@ -210,4 +210,15 @@ test("OAuth redirect handlers tolerate missing or non-array cookie values", asyn
     assert.doesNotMatch(source, /for \(const cookie of cookies\)/);
     assert.doesNotMatch(source, /Response\.redirect/);
   }
+});
+
+test("Kaggle session actions require an Evechain account and do not persist API credentials", async () => {
+  const route = await fs.readFile(path.join(root, "app/api/providers/kaggle/session/route.js"), "utf8");
+  assert.match(route, /getAccountFromRequest/);
+  assert.match(route, /accountSchemaReady/);
+  assert.match(route, /enforceRateLimit/);
+  assert.match(route, /runProviderSessionAction\("kaggle", credentials, action, notebook\)/);
+  assert.match(route, /readLimitedJson\(request, 24576\)/);
+  assert.match(route, /Cache-Control.*no-store/);
+  assert.doesNotMatch(route, /INSERT INTO.*credential|UPDATE.*credential|INSERT INTO.*token|UPDATE.*token/i);
 });
