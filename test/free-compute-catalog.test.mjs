@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FREE_COMPUTE_CATALOG } from "../lib/free-compute-catalog.mjs";
+import { listProviders } from "../lib/cloud-providers.mjs";
 
 test("no-card listings distinguish persistent VPS options from temporary and managed compute", () => {
   const noCard = FREE_COMPUTE_CATALOG.filter(item => item.tags.includes("No card"));
@@ -38,5 +39,23 @@ test("wide VPS catalogue has official sites and no unsupported speed/security cl
     assert.ok(item.officialUrl.startsWith("https://"), item.id + " missing official URL");
     assert.ok(!item.tags.includes("Fast"), item.id + " has unverified speed tag");
     assert.ok(!item.tags.includes("Secure"), item.id + " has unverified security tag");
+  }
+});
+
+
+test("Evechain VPS directory and intelligence catalogue follow the real provider adapter registry", () => {
+  const adapterIds = new Set(listProviders().map(provider => provider.id));
+  const integratedIds = new Set(
+    FREE_COMPUTE_CATALOG
+      .filter(item => item.group === "providers" && item.integrated === true)
+      .map(item => item.providerId)
+  );
+
+  assert.ok(adapterIds.size >= 1, "at least one provider adapter should be available");
+  for (const id of adapterIds) {
+    assert.ok(integratedIds.has(id), "Adapter " + id + " must have a connectable VPS directory entry");
+  }
+  for (const id of integratedIds) {
+    assert.ok(adapterIds.has(id), "Catalogue entry " + id + " must have a real provider adapter");
   }
 });
