@@ -29,7 +29,8 @@ export async function GET(request,{params}) {
     const result=await beginOAuth(env.DB,request,env,provider);
     return redirectResponse(result.url, [result.cookie]);
   } catch(error) {
-    const message=error.message||"Could not start sign in.";
+    const message=String(error?.message || "Could not start sign in.").slice(0, 240);
+    console.error("Evechain OAuth start failed", { provider: request.url.split("/").at(-1), message });
     const destination=new URL("/",request.url);
     destination.searchParams.set("auth_error",message);
     return redirectResponse(destination.toString());
