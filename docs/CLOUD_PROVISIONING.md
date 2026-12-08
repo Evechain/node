@@ -62,7 +62,7 @@ Cloudflare Worker is the control plane, not the node host. Workers can execute A
 - Provider credentials are sent only to the deployment controller over HTTPS and are used only for the requested provider operation.
 - Never write provider secrets to console logs, analytics, a URL, browser local storage, build artifacts or Git.
 - Prefer a provider's delegated authorization or narrowly scoped token. Never request root-account passwords.
-- Do not persist provider credentials just to display deployment progress. The node's health should be reported by the Node Agent; provider resource changes that require renewed authorization should ask the user to reconnect.
+- Never store provider credentials in plaintext. When a user explicitly connects a provider account, store its credential only as authenticated ciphertext (AES-GCM) scoped to that Evechain account and provider, keep the encryption key in a Worker secret, and provide an explicit disconnect/credential-rotation control. Do not expose credentials in API responses, logs, analytics or browser storage. The node's health should be reported by the Node Agent; provider resource changes that require renewed authorization should ask the user to reconnect.
 - Return a provider resource ID and region to the user. The cloud provider remains the billing authority.
 - Show that provider usage, bandwidth, disks, public IPv4, backups, taxes and price changes may be billed separately where applicable.
 - The user must confirm the plan and estimated price before any billable VM creation.
@@ -151,7 +151,7 @@ A deployment has explicit states:
 - `cleanup_required`
 - `deleted`
 
-The browser can close and return without losing the deployment. Persist only deployment metadata and non-secret status. Provider credentials must not be persisted in plaintext. The controller must reconcile uncertain provider API outcomes before retrying a create request so a timeout cannot create duplicate billable VMs.
+The browser can close and return without losing the deployment. Persist deployment metadata and non-secret status. A provider credential is retained only after the user explicitly completes account verification, encrypted at rest with a per-record random IV and account/provider-bound authenticated data; never store or transmit a plaintext copy beyond the request that verifies it. The controller must reconcile uncertain provider API outcomes before retrying a create request so a timeout cannot create duplicate billable VMs.
 
 If bootstrap fails after the VM is created, display the exact failed stage, safe diagnostic output, provider resource ID and a one-click cleanup action. Do not report a node as ready merely because a VM exists or its Node Agent responds. Ready requires verified Beta configuration, a running node, live peer connectivity and an explicit synchronization/health result. Provider approval remains a separate governance step.
 
