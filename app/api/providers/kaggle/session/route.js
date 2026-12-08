@@ -53,7 +53,7 @@ export async function POST(request) {
     if (!await getAccountFromRequest(env.DB, request)) {
       return Response.json({ error: "Sign in to Evechain to use Kaggle Compute." }, { status: 401 });
     }
-    await enforceRateLimit(request, env.DB, "kaggle-session", 4);
+    await enforceRateLimit(request, env.DB, "kaggle-session", 12);
     const body = await readLimitedJson(request, 24576);
     const action = body.action;
     const notebook = body.notebook;
