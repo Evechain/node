@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const required = [
   "app/layout.tsx", "app/globals.css", "app/page.tsx", "app/dashboard/page.tsx", "app/deployments/page.tsx",
-  "app/deploy/page.tsx", "app/guide/page.tsx", "app/status/page.tsx", "app/search/page.tsx", "app/settings/page.tsx",
+  "app/deploy/page.tsx", "app/providers/page.tsx", "app/guide/page.tsx", "app/status/page.tsx", "app/search/page.tsx", "app/settings/page.tsx",
   "app/console/page.tsx", "app/console/operator-console.tsx", "app/console/operator-console-markup.tsx",
   "app/loading.tsx", "app/components/evechain-loader.tsx", "app/components/free-vps-directory.tsx",
   "app/components/site-header.tsx", "app/components/site-footer.tsx", "app/components/account-access.tsx",
@@ -19,7 +19,8 @@ const required = [
   "app/api/account/telegram/webhook/route.js", "app/api/account/oauth/[provider]/route.js", "app/api/account/oauth/[provider]/callback/route.js",
   "app/api/deployment/capabilities/route.js", "app/api/deployments/route.js", "app/api/providers/route.js",
   "app/api/providers/[provider]/inspect/route.js", "app/api/live/route.js",
-  "lib/account-auth.mjs", "lib/account-integrations.mjs", "lib/vps-recommendations.mjs", "lib/free-compute-catalog.mjs", "migrations/0002_accounts.sql",
+  "lib/account-auth.mjs", "lib/account-integrations.mjs", "lib/vps-recommendations.mjs", "lib/free-compute-catalog.mjs",
+  "lib/cloud-provider-helpers.mjs", "lib/cloud-providers-extra.mjs", "migrations/0002_accounts.sql",
   "migrations/0003_account_identity_verification.sql", "public/evechain-mark.svg", "tsconfig.json"
 ];
 
@@ -69,32 +70,38 @@ test("Settings are organized into accessible profile, security, display and priv
   assert.doesNotMatch(settings, /rounded-2xl border-slate-200 bg-white p-5/);
 });
 
-test("branded loading states and the VPS directory are wired into the app", async () => {
+test("the twenty-provider VPS showcase is progressive and appears in one place", async () => {
   const loader = await fs.readFile(path.join(root, "app/components/evechain-loader.tsx"), "utf8");
   const css = await fs.readFile(path.join(root, "app/globals.css"), "utf8");
   const directory = await fs.readFile(path.join(root, "app/components/free-vps-directory.tsx"), "utf8");
+  const providersPage = await fs.readFile(path.join(root, "app/providers/page.tsx"), "utf8");
   const deploy = await fs.readFile(path.join(root, "app/deploy/page.tsx"), "utf8");
   const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
-  assert.match(loader, /evechain-mark\.svg/);
+  const dashboard = await fs.readFile(path.join(root, "app/components/dashboard-panel.tsx"), "utf8");
+  const adapters = await fs.readFile(path.join(root, "lib/cloud-providers-extra.mjs"), "utf8");
+  assert.match(loader, /evechain-mark\\.svg/);
   assert.match(css, /backdrop-filter: blur/);
   assert.match(css, /evechain-loader-spin/);
-  assert.match(directory, /item\.group === "providers" && item\.integrated === true/);
-  assert.doesNotMatch(directory, /CONNECTABLE_PROVIDER_IDS/);
+  assert.match(directory, /item\\.group === "providers" && item\\.integrated === true/);
   assert.match(directory, /Connect to Evechain/);
-  assert.match(directory, /no server or charge is created by connecting/i);
-  assert.doesNotMatch(directory, /Start without a payment card|Free trials and cloud credits|More VPS and cloud server providers/);
-  assert.match(deploy, /FreeVpsDirectory/);
-  assert.match(wizard, /Loading VPS providers/);
-  assert.match(wizard, /new URLSearchParams\(window\.location\.search\)/);
-  assert.match(wizard, /if \(requestedProvider\) setSelected\(requestedProvider\)/);
-  assert.match(wizard, /Verify connection/);
-  assert.match(wizard, /connection verified/);
+  assert.match(directory, /View more providers/);
+  assert.match(directory, /item\\.tags\\.map/);
+  assert.match(directory, /"Free"/);
+  assert.match(providersPage, /FreeVpsDirectory/);
+  assert.doesNotMatch(deploy, /FreeVpsDirectory/);
+  assert.match(dashboard, /Browse VPS providers/);
+  assert.doesNotMatch(dashboard, /providers\\.map/);
+  assert.match(wizard, /new URLSearchParams\\(window\\.location\\.search\\)/);
+  assert.match(wizard, /credentialFormat === "json"/);
+  assert.match(wizard, /JSON credentials/);
+  assert.match(wizard, /credentials: credentials\\.trim\\(\\)/);
+  assert.doesNotMatch(wizard, /filteredProviders/);
+  for (const id of ["gcore", "cherry", "leaseweb", "hostinger", "kamatera", "contabo", "exoscale", "atlantic", "ovhcloud", "ionos", "aws", "google-cloud", "oracle", "azure"])
+    assert.ok(adapters.includes(id + ":"), "Missing additional provider adapter " + id);
   const intelligence = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
-  assert.match(intelligence, /const DIRECTORY =/);
-  assert.match(intelligence, /entry.group === "providers" && entry.integrated === true/);
-  assert.match(intelligence, /FREE_COMPUTE_CATALOG/);
-  assert.match(intelligence, /encodeURIComponent\(entry.providerId\)/);
-  assert.doesNotMatch(intelligence, /Free VPS without a card|AWS trial/);
+  assert.match(intelligence, /entry\\.group === "providers" && entry\\.integrated === true/);
+  assert.match(intelligence, /href: "\/providers"/);
+  assert.match(intelligence, /encodeURIComponent\\(entry\\.providerId\\)/);
 });
 
 test("Cloudflare Worker uses OpenNext and keeps preview database isolated", async () => {
