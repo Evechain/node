@@ -415,7 +415,7 @@ test("AWS signed Query API reads account identity, regions and EC2 instance type
     if (host.startsWith("sts.")) return new Response("<GetCallerIdentityResponse><Account>123456789012</Account><Arn>arn:aws:iam::123456789012:user/eve</Arn></GetCallerIdentityResponse>", { status: 200 });
     const body = String(options.body);
     if (body.includes("Action=DescribeRegions")) return new Response("<DescribeRegionsResponse><regionName>us-east-1</regionName><regionName>eu-west-1</regionName></DescribeRegionsResponse>", { status: 200 });
-    return new Response("<DescribeInstanceTypesResponse><item><instanceType>t3.micro</instanceType><defaultVCpus>2</defaultVCpus><sizeInMiB>1024</sizeInMiB></item></DescribeInstanceTypesResponse>", { status: 200 });
+    return new Response("<DescribeInstanceTypesResponse><instanceTypeSet><item><instanceType>t3.micro</instanceType><supportedUsageClasses><item>on-demand</item></supportedUsageClasses><supportedRootDeviceTypes><item>ebs</item></supportedRootDeviceTypes><vcpuInfo><defaultVCpus>2</defaultVCpus></vcpuInfo><memoryInfo><sizeInMiB>1024</sizeInMiB></memoryInfo></item></instanceTypeSet></DescribeInstanceTypesResponse>", { status: 200 });
   };
   try {
     const result = await inspectProvider("aws", JSON.stringify({ accessKeyId: "AKIATEST", secretAccessKey: "aws-test-secret", region: "us-east-1" }));
