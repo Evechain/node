@@ -25,8 +25,11 @@ const allowedOrigins = new Set((process.env.EVECHAIN_NODE_ALLOWED_ORIGINS || '')
   .split(',').map(value => value.trim()).filter(Boolean).map(value => {
     let parsed;
     try { parsed = new URL(value); } catch { throw new Error('EVECHAIN_NODE_ALLOWED_ORIGINS must contain comma-separated HTTPS origins.'); }
-    if (parsed.protocol !== 'https:' || parsed.origin !== value || parsed.username || parsed.password) {
-      throw new Error('EVECHAIN_NODE_ALLOWED_ORIGINS entries must be exact HTTPS origins without paths or credentials.');
+    const localHttpOrigin = parsed.protocol === 'http:' &&
+      ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
+    if ((!localHttpOrigin && parsed.protocol !== 'https:') ||
+        parsed.origin !== value || parsed.username || parsed.password) {
+      throw new Error('EVECHAIN_NODE_ALLOWED_ORIGINS entries must be exact HTTPS origins; HTTP is allowed only for localhost development origins.');
     }
     return parsed.origin;
   }));
