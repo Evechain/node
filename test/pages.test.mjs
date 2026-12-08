@@ -27,17 +27,28 @@ test("the application sidebar points only to existing workspace routes", async (
   assert.doesNotMatch(header, /Settings size=/);
 });
 
-test("EVE Intelligence hides results until typing and progressively summarizes live matches", async () => {
+test("EVE Intelligence uses a bottom composer and ranks local workspace and provider matches", async () => {
   const search = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
+  const css = await fs.readFile(path.join(root, "app/globals.css"), "utf8");
   const header = await fs.readFile(path.join(root, "app/components/site-header.tsx"), "utf8");
   assert.match(search, /const INDEX:/);
+  assert.match(search, /FREE_COMPUTE_CATALOG/);
+  assert.match(search, /const DIRECTORY_INDEX/);
   assert.match(search, /EXPANSIONS/);
   assert.match(search, /editDistance/);
+  assert.match(search, /function scoreItem/);
   assert.match(search, /if \(!query\.trim\(\)\) return \[\]/);
-  assert.match(search, /progressiveLimit/);
-  assert.match(search, /Quick summary/);
+  assert.match(search, /activeCategory/);
+  assert.match(search, /aria-live="polite"/);
+  assert.match(search, /eve-intelligence-scroll/);
+  assert.match(search, /eve-intelligence-composer/);
+  assert.ok(
+    search.indexOf('className="eve-intelligence-composer"') > search.indexOf('className="eve-intelligence-scroll"'),
+    "the search composer must follow the scrollable results in the layout"
+  );
+  assert.match(css, /\.eve-intelligence-composer\s*\{[^}]*position:\s*fixed;[^}]*bottom:\s*0;/s);
+  assert.match(css, /\.eve-intelligence-scroll\s*\{[^}]*overflow-y:\s*auto;/s);
   assert.match(search, /EVE Intelligence/);
-  assert.match(search, /evechain-mark\.svg/);
   assert.match(search, /evechain-mark\.svg/);
   assert.doesNotMatch(search, /eve-intelligence-ai\.svg/);
   assert.doesNotMatch(search, /Evechain discovery|Ever Intelligent|Tell Ever/);
