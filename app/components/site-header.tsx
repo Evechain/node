@@ -68,12 +68,73 @@ export default function SiteHeader({ account }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
+  const [connectedProviders, setConnectedProviders] = useState<{id:string;name:string}[]>([]);
   const pageTitle = useMemo(() => {
     const match = Object.entries(pageNames).find(([href]) => isActive(pathname, href));
     return match?.[1] || "Evechain workspace";
   }, [pathname]);
 
   useEffect(() => { setMenuOpen(false); }, [pathname]);
+
+  useEffect(() => {
+    let active = true;
+    let providerRequestRunning = false;
+    let sessionRequestRunning = false;
+
+    async function refreshProviders() {
+      if (providerRequestRunning) return;
+      providerRequestRunning = true;
+      try {
+        const response = await fetch("/api/providers", { cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!active) return;
+        const connected = (Array.isArray(data.providers) ? data.providers : [])
+          .filter(provider => provider && provider.connected === true)
+          .map(provider => ({ id: String(provider.id), name: String(provider.name) }));
+        setConnectedProviders(connected);
+      } catch {
+        // A temporary provider-directory failure must not sign the account out.
+      } finally {
+        providerRequestRunning = false;
+      }
+    }
+
+    async function refreshAccountSession() {
+      if (sessionRequestRunning) return;
+      sessionRequestRunning = true;
+      try {
+        // The server renews the HttpOnly cookie while the account remains active.
+        // 503/network failures are deliberately not treated as a logout.
+        await fetch("/api/account/session", { cache: "no-store" });
+      } catch {
+        // Preserve the existing session cookie and retry on the next activity.
+      } finally {
+        sessionRequestRunning = false;
+      }
+    }
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refreshProviders();
+        refreshAccountSession();
+      }
+    };
+
+    refreshProviders();
+    refreshAccountSession();
+    const providerTimer = window.setInterval(refreshProviders, 10 * 60 * 1000);
+    const sessionTimer = window.setInterval(refreshAccountSession, 10 * 60 * 1000);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      active = false;
+      window.clearInterval(providerTimer);
+      window.clearInterval(sessionTimer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, []);
+
+
 
   useEffect(() => {
     const onKey = event => {
@@ -150,6 +211,15 @@ export default function SiteHeader({ account }) {
       </div>
 
       <div className="app-sidebar-bottom">
+        <Link href="/providers" onClick={() => setMenuOpen(false)} className="mb-3 block rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 transition hover:border-slate-300">
+          <span className="flex items-center justify-between gap-2">
+            <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-slate-800"><Cloud size={15} className="shrink-0 text-slate-500"/> Provider connections</span>
+            <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold tabular-nums text-slate-600">{connectedProviders.length}</span>
+          </span>
+          <span className="mt-1 block truncate text-[10px] text-slate-500">
+            {connectedProviders.length ? connectedProviders.map(provider => provider.name).join(" · ") : "Connect a cloud account"}
+          </span>
+        </Link>
         <Link href="/settings" onClick={() => setMenuOpen(false)} className="app-settings-link">Workspace settings</Link>
         <div className="app-account-row">
           <span className="app-account-avatar" aria-hidden="true">{(account?.displayName || "E").trim().charAt(0).toUpperCase()}</span>
