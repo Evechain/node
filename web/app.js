@@ -6,6 +6,7 @@ let toastTimer = null;
 let nodeSnapshot = null;
 let networkReady = false;
 let networkBootstrap = null;
+let agentConnectAttempted = false;
 const API_STORAGE_KEY = 'evechain-node-agent-url';
 let apiBaseUrl = window.location.origin;
 let sessionToken = null;
@@ -564,6 +565,7 @@ $('#backend-connect-form').addEventListener('submit', async event => {
   $('#backend-connect-error').textContent = '';
   try {
     const selected = normalizeAgentUrl($('#backend-url').value);
+    agentConnectAttempted = true;
     apiBaseUrl = selected;
     sessionToken = null;
     try { localStorage.setItem(API_STORAGE_KEY, selected); } catch {
@@ -599,7 +601,7 @@ async function initialize() {
   } catch (error) {
     let savedAddress = false;
     try { savedAddress = Boolean(localStorage.getItem(API_STORAGE_KEY)); } catch {}
-    if (savedAddress) {
+    if (savedAddress || agentConnectAttempted) {
       showConnect(error.message || 'The server could not be reached. Check its address and HTTPS setup.');
     } else {
       showWelcome();
