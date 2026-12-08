@@ -175,8 +175,8 @@ test("Evechain account sessions renew while active and retain a bounded absolute
   const auth = await fs.readFile(path.join(root, "lib/account-auth.mjs"), "utf8");
   const migration = await fs.readFile(path.join(root, "migrations/0004_persistent_provider_connections.sql"), "utf8");
   const sessionRoute = await fs.readFile(path.join(root, "app/api/account/session/route.js"), "utf8");
-  assert.match(auth, /SESSION_DURATION_MS = 30 \\* 24 \\* 60 \\* 60 \\* 1000/);
-  assert.match(auth, /SESSION_ABSOLUTE_DURATION_MS = 180 \\* 24 \\* 60 \\* 60 \\* 1000/);
+  assert.match(auth, /SESSION_DURATION_MS = 30 \* 24 \* 60 \* 60 \* 1000/);
+  assert.match(auth, /SESSION_ABSOLUTE_DURATION_MS = 180 \* 24 \* 60 \* 60 \* 1000/);
   assert.match(auth, /SESSION_TOUCH_INTERVAL_MS/);
   assert.match(auth, /getAccountSessionFromRequest/);
   assert.match(auth, /absolute_expires_at/);
