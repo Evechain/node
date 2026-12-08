@@ -28,9 +28,8 @@ function DataRows({ items, kind }) {
   </div>;
 }
 
-function ProviderMark({ name }) {
-  const letter = name === "DigitalOcean" ? "D" : name === "Hetzner Cloud" ? "H" : "V";
-  return <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-sm font-extrabold text-slate-800">{letter}</span>;
+function ProviderMark({ id, name }) {
+  return <ProviderLogo id={id} name={name} />;
 }
 
 export default function DeployWizard() {
