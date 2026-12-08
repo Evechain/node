@@ -356,6 +356,8 @@ test("Atlantic.Net authenticates signed requests and normalizes documented VM an
     assert.equal(result.plans[0].vcpus, 1);
     assert.equal(result.plans[1].memoryMb, 4096);
     assert.equal(result.plans[1].diskGb, 100);
+    assert.equal(result.plans[0].priceHourly, "0.0341");
+    assert.equal(result.plans[0].priceMonthly, null);
     assert.equal(result.regions[0].id, "USCENTRAL1");
     assert.equal(result.regions[1].name, "Ashburn, VA");
     assert.deepEqual(calls, ["list-instances", "list-locations", "list-instances"]);
