@@ -61,7 +61,7 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
   assert.match(css, /backdrop-filter: blur\(30px\) saturate\(180%\)/);
   assert.match(css, /border-radius: 25px/);
   assert.match(css, /EVE Intelligence result summaries/);
-  assert.match(css, /\\.eve-intelligence-summary-body/);
+  assert.match(css, /\.eve-intelligence-summary-body/);
   assert.match(search, /evechain-mark\.svg/);
   assert.doesNotMatch(search, /eve-intelligence-ai\.svg/);
   assert.doesNotMatch(search, /Evechain discovery|Ever Intelligent|Tell Ever/);
