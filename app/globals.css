@@ -295,3 +295,44 @@ html.reduce-motion .app-sidebar-backdrop {
   transition: none !important;
 }
 
+
+
+/* EVE Intelligence: a restrained search surface with no active-field outline. */
+.eve-intelligence-search {
+  border: 1px solid rgb(148 163 184 / .28);
+  border-radius: 1.35rem;
+  background: linear-gradient(135deg, rgb(255 255 255 / .98), rgb(248 250 252 / .94));
+  box-shadow: 0 12px 36px rgb(15 23 42 / .07), inset 0 1px 0 rgb(255 255 255 / .8);
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.eve-intelligence-search:focus-within {
+  outline: none !important;
+  border-color: rgb(148 163 184 / .28);
+  box-shadow: 0 12px 36px rgb(15 23 42 / .07), inset 0 1px 0 rgb(255 255 255 / .8);
+}
+.app-main-content input.eve-intelligence-input,
+.app-main-content input.eve-intelligence-input:hover,
+.app-main-content input.eve-intelligence-input:focus,
+.app-main-content input.eve-intelligence-input:focus-visible {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.eve-intelligence-input::-webkit-search-cancel-button,
+.eve-intelligence-input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+html[data-text-size="large"] { font-size: 112.5%; }
+html.dark .eve-intelligence-search {
+  border-color: rgb(71 85 105 / .48);
+  background: linear-gradient(135deg, #121d2b, #101925);
+  box-shadow: 0 18px 48px rgb(0 0 0 / .22), inset 0 1px 0 rgb(255 255 255 / .025);
+}
+html.dark .eve-intelligence-search:focus-within {
+  border-color: rgb(71 85 105 / .48);
+  box-shadow: 0 18px 48px rgb(0 0 0 / .22), inset 0 1px 0 rgb(255 255 255 / .025);
+}

@@ -27,14 +27,23 @@ test("the application sidebar points only to existing workspace routes", async (
   assert.doesNotMatch(header, /Settings size=/);
 });
 
-test("Ever Intelligent shows the full index by default and ranks natural-language queries", async () => {
+test("EVE Intelligence hides results until typing and progressively summarizes live matches", async () => {
   const search = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
+  const header = await fs.readFile(path.join(root, "app/components/site-header.tsx"), "utf8");
   assert.match(search, /const INDEX:/);
   assert.match(search, /EXPANSIONS/);
   assert.match(search, /editDistance/);
-  assert.match(search, /Results update as you type/);
-  assert.match(search, /Explore the whole workspace/);
-  assert.match(search, /does not query the public internet or use a hosted AI model/);
+  assert.match(search, /if \(!query\.trim\(\)\) return \[\]/);
+  assert.match(search, /progressiveLimit/);
+  assert.match(search, /Quick summary/);
+  assert.match(search, /EVE Intelligence/);
+  assert.match(search, /evechain-mark\.svg/);
+  assert.match(search, /eve-intelligence-ai\.svg/);
+  assert.doesNotMatch(search, /Evechain discovery|Ever Intelligent|Tell Ever/);
+  assert.doesNotMatch(search, /Search naturally\. Find the right provider/);
+  assert.doesNotMatch(search, /CATEGORIES|Explore the whole workspace/);
+  assert.match(header, /EVE Intelligence/);
+  assert.doesNotMatch(header, /Ever Intelligent/);
 });
 
 test("the retired static HTML website and public console files are absent", async () => {

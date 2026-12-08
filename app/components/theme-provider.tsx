@@ -5,15 +5,17 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 export type Appearance = "system" | "light" | "dark";
 export type LayoutDensity = "comfortable" | "compact";
 export type MotionPreference = "system" | "reduce";
+export type TextSize = "standard" | "large";
 
 export type UserPreferences = {
   appearance: Appearance;
   density: LayoutDensity;
   motion: MotionPreference;
+  textSize: TextSize;
 };
 
 const STORAGE_KEY = "evechain:preferences";
-const DEFAULTS: UserPreferences = { appearance: "system", density: "comfortable", motion: "system" };
+const DEFAULTS: UserPreferences = { appearance: "system", density: "comfortable", motion: "system", textSize: "standard" };
 
 type ThemeContextValue = {
   preferences: UserPreferences;
@@ -24,7 +26,8 @@ function normalise(value: Partial<UserPreferences> | null): UserPreferences {
   return {
     appearance: ["system", "light", "dark"].includes(value?.appearance || "") ? value!.appearance as Appearance : "system",
     density: ["comfortable", "compact"].includes(value?.density || "") ? value!.density as LayoutDensity : "comfortable",
-    motion: ["system", "reduce"].includes(value?.motion || "") ? value!.motion as MotionPreference : "system"
+    motion: ["system", "reduce"].includes(value?.motion || "") ? value!.motion as MotionPreference : "system",
+    textSize: ["standard", "large"].includes(value?.textSize || "") ? value!.textSize as TextSize : "standard"
   };
 }
 
@@ -64,6 +67,7 @@ export default function ThemeProvider({ children }: { children: ReactNode }) {
       document.documentElement.classList.toggle("reduce-motion", reduce);
       document.documentElement.dataset.theme = dark ? "dark" : "light";
       document.documentElement.dataset.density = preferences.density;
+      document.documentElement.dataset.textSize = preferences.textSize;
       document.documentElement.style.colorScheme = dark ? "dark" : "light";
     };
 

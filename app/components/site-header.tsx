@@ -28,7 +28,7 @@ const groups = [
     label: "Resources",
     links: [
       { href: "/guide", label: "Guides & documentation", icon: BookOpen },
-      { href: "/search", label: "Ever Intelligent", icon: Sparkles }
+      { href: "/search", label: "EVE Intelligence", icon: Sparkles }
     ]
   }
 ];
@@ -40,7 +40,7 @@ const pageNames = {
   "/status": "Network status",
   "/console": "Operator console",
   "/guide": "Guides & documentation",
-  "/search": "Ever Intelligent",
+  "/search": "EVE Intelligence",
   "/settings": "Workspace settings"
 };
 
@@ -140,7 +140,6 @@ export default function SiteHeader({ account }) {
               >
                 <Icon size={17} strokeWidth={1.9} />
                 <span>{item.label}</span>
-                {item.href === "/search" ? <span className="app-nav-new">SMART</span> : null}
               </Link>;
             })}
           </nav>
@@ -172,7 +171,7 @@ export default function SiteHeader({ account }) {
           <strong>{pageTitle}</strong>
         </div>
       </div>
-      <Link href="/search" className="app-global-search" aria-label="Open Ever Intelligent search">
+      <Link href="/search" className="app-global-search" aria-label="Open EVE Intelligence search">
         <Search size={16}/>
         <span>Search anything in Evechain…</span>
         <kbd>⌘ K</kbd>
