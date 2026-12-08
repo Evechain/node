@@ -52,16 +52,14 @@
           </div>
 
           <div id="provider-grid" class="provider-grid">
-            <div class="provider-option"><span class="provider-monogram aws">a</span><span><strong>Amazon Web Services</strong><small>AWS EC2</small></span><span class="provider-status">Connect account</span></div>
-            <div class="provider-option"><span class="provider-monogram azure">A</span><span><strong>Microsoft Azure</strong><small>Azure Virtual Machines</small></span><span class="provider-status">Not enabled</span></div>
-            <div class="provider-option"><span class="provider-monogram google">G</span><span><strong>Google Cloud</strong><small>Compute Engine</small></span><span class="provider-status">Not enabled</span></div>
-            <div class="provider-option"><span class="provider-monogram oracle">O</span><span><strong>Oracle Cloud</strong><small>Compute Instances</small></span><span class="provider-status">Not enabled</span></div>
-            <div class="provider-option"><span class="provider-monogram digitalocean">D</span><span><strong>DigitalOcean</strong><small>Droplets</small></span><span class="provider-status">Not enabled</span></div>
-            <div class="provider-option"><span class="provider-monogram hetzner">H</span><span><strong>Hetzner Cloud</strong><small>Cloud Servers</small></span><span class="provider-status">Not enabled</span></div>
-            <div class="provider-option"><span class="provider-monogram vultr">V</span><span><strong>Vultr</strong><small>Cloud Compute</small></span><span class="provider-status">Not enabled</span></div>
-          </div>
-
-          <section id="provider-connect-panel" class="provider-connect-panel hidden" aria-labelledby="provider-connect-title">
+            <button type="button" class="provider-option" data-provider="aws" disabled><span class="provider-monogram aws">a</span><span><strong>Amazon Web Services</strong><small>AWS EC2</small></span><span class="provider-status">Coming soon</span></button>
+            <button type="button" class="provider-option" data-provider="azure" disabled><span class="provider-monogram azure">A</span><span><strong>Microsoft Azure</strong><small>Azure Virtual Machines</small></span><span class="provider-status">Coming soon</span></button>
+            <button type="button" class="provider-option" data-provider="google-cloud" disabled><span class="provider-monogram google">G</span><span><strong>Google Cloud</strong><small>Compute Engine</small></span><span class="provider-status">Coming soon</span></button>
+            <button type="button" class="provider-option" data-provider="oracle-cloud" disabled><span class="provider-monogram oracle">O</span><span><strong>Oracle Cloud</strong><small>Compute Instances</small></span><span class="provider-status">Coming soon</span></button>
+            <button type="button" class="provider-option" data-provider="digitalocean"><span class="provider-monogram digitalocean">D</span><span><strong>DigitalOcean</strong><small>Droplets</small></span><span class="provider-status">Connect account</span></button>
+            <button type="button" class="provider-option" data-provider="hetzner"><span class="provider-monogram hetzner">H</span><span><strong>Hetzner Cloud</strong><small>Cloud Servers</small></span><span class="provider-status">Connect account</span></button>
+            <button type="button" class="provider-option" data-provider="vultr"><span class="provider-monogram vultr">V</span><span><strong>Vultr</strong><small>Cloud Compute</small></span><span class="provider-status">Connect account</span></button>
+          </div>          <section id="provider-connect-panel" class="provider-connect-panel hidden" aria-labelledby="provider-connect-title">
             <button id="provider-connect-back" class="button quiet back-link" type="button">Back to providers</button>
             <h3 id="provider-connect-title">Connect your cloud account</h3>
             <p id="provider-connect-description" class="muted small">Your token is sent securely to Evechain to check your account and available server options. It is not saved.</p>
