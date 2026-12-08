@@ -130,7 +130,7 @@ test("Evechain account authentication hashes passwords and stores only session t
 test("all protected portal APIs re-check the server account session", async () => {
   const paths = [
     "app/api/deployment/capabilities/route.js", "app/api/deployments/route.js",
-    "app/api/providers/route.js", "app/api/providers/[provider]/inspect/route.js", "app/api/providers/kaggle/session/route.js", "app/api/live/route.js"
+    "app/api/providers/route.js", "app/api/providers/[provider]/inspect/route.js", "app/api/providers/[provider]/connection/route.js", "app/api/providers/kaggle/session/route.js", "app/api/live/route.js"
   ];
   for (const file of paths) {
     const route = await fs.readFile(path.join(root, file), "utf8");
@@ -250,13 +250,15 @@ test("OAuth redirect handlers tolerate missing or non-array cookie values", asyn
   }
 });
 
-test("Kaggle session actions require an Evechain account and do not persist API credentials", async () => {
+test("Kaggle session actions use the saved account credential and remain account protected", async () => {
   const route = await fs.readFile(path.join(root, "app/api/providers/kaggle/session/route.js"), "utf8");
   assert.match(route, /getAccountFromRequest/);
   assert.match(route, /accountSchemaReady/);
   assert.match(route, /enforceRateLimit/);
+  assert.match(route, /getProviderConnectionCredential\(env\.DB, env, account\.id, "kaggle"\)/);
   assert.match(route, /runProviderSessionAction\("kaggle", credentials, action, notebook\)/);
   assert.match(route, /readLimitedJson\(request, 24576\)/);
   assert.match(route, /Cache-Control.*no-store/);
-  assert.doesNotMatch(route, /INSERT INTO.*credential|UPDATE.*credential|INSERT INTO.*token|UPDATE.*token/i);
+  assert.match(route, /requireSameOrigin\(request\)/);
+  assert.doesNotMatch(route, /body\.credentials/);
 });
