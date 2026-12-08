@@ -1,10 +1,16 @@
 # Evechain Node
 
-The self-hosted operator console and local control plane for creating and operating Evechain Beta Full Nodes.
+The primary product experience is **one-click cloud deployment of an Evechain Beta Full Node**. A new operator should be able to choose a supported provider, authorize their own cloud account, choose a server size and region, and let Evechain provision and configure the node on a VM billed directly to that operator by the selected provider.
 
-The browser UI is only the operator interface. The backend must run on the Linux host that runs the Evechain Core binary and the node process. Core remains the source of truth for identity generation, genesis verification, peer networking, ledger storage, and consensus.
+Evechain should not require the visitor to already own a Linux server or install the Node Agent manually. The intended serverless deployment controller is the Cloudflare Worker; the actual Node Agent, Evechain Core binary, node identity, persistent ledger and P2P runtime run on the customer's VM.
 
-The initial operator experience is designed for one **non-signing Beta Full Node / RPC provider per host**. It does not create a new network, genesis or signer set.
+**Implementation status:** the one-click cloud provisioning controller and provider adapters are not implemented yet. The Worker currently reports cloud deployment as unavailable and will not request provider credentials or create billable resources. Do not advertise AWS, Azure, Google Cloud, Oracle Cloud, DigitalOcean, Hetzner or Vultr as currently deployable until their adapters and end-to-end tests pass.
+
+See [docs/CLOUD_PROVISIONING.md](docs/CLOUD_PROVISIONING.md) for the product architecture, provider adapter contract, trust boundaries and implementation sequence.
+
+## Existing Node Agent
+
+This repository also contains the Linux Node Agent and local node manager. These are the node-side components that the future cloud deployment flow will install automatically. They can still be run directly by an operator for development, testing or manual self-hosting, but connecting an already-running Agent is not the intended first-time public onboarding flow.
 
 ## What the console does
 
@@ -54,7 +60,7 @@ Persistent host storage:
   /opt/evechain/core/
 ~~~~
 
-A static host cannot run the control API, invoke the Core CLI or start a node process. It **can** serve the operator portal independently. The portal now accepts a separately hosted, compatible Node Agent URL. Each operator can run the Agent and node on their own Linux VPS, dedicated server or Linux Docker host.
+A static host cannot run the node process or maintain its ledger. The target deployment flow uses the Cloudflare Worker as a serverless control plane to create the user's VM through that provider's API, then the VM runs the Node Agent and node runtime. Manual self-hosting of the Agent remains available for maintainers and operators who explicitly choose that route; it is not the primary newcomer onboarding path.
 
 For the remote portal model, deploy the contents of `web/` to an HTTPS static host, then configure the Agent's protected environment file with the exact portal origin:
 

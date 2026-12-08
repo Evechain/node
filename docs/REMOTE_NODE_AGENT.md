@@ -1,8 +1,10 @@
-# Bring Your Own Infrastructure (BYOI)
+# Manual Node Agent Hosting (Advanced)
 
-Evechain's operator portal can be hosted separately from the node backend. Each operator runs a compatible **Node Agent** on infrastructure they control and connects the portal to that agent.
+This guide documents the **manual self-hosting path** for maintainers and experienced operators who intentionally want to install and run the Node Agent on a Linux server themselves.
 
-This is provider-neutral, not provider-managed: the operator chooses and pays for their own VPS, dedicated server or Linux Docker host. Evechain does not need to run a shared VM for every node operator.
+This is not the intended first-time public onboarding journey. The primary product direction is for a new operator to choose a supported cloud provider in the Evechain portal and let the serverless deployment controller create and configure a VM in that user's own cloud account. The provider bills the user directly. See [CLOUD_PROVISIONING.md](CLOUD_PROVISIONING.md) for that product architecture and its current implementation status.
+
+Use this manual guide only when you specifically want to prepare the Linux host and Node Agent yourself, or need to troubleshoot an already deployed agent. Visitors who came to create a node should not be sent here as a prerequisite.
 
 ## Architecture
 

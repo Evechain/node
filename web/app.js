@@ -72,28 +72,52 @@ function toast(message) {
 }
 
 function hideStartPanels() {
-  ['welcome-panel', 'setup-guide-panel', 'connect-panel'].forEach(id => $('#' + id).classList.add('hidden'));
+  ['deploy-panel', 'connect-panel'].forEach(id => $('#' + id).classList.add('hidden'));
   $('#backend-connect-form').classList.add('hidden');
 }
 
-function showWelcome() {
+function showDeployment() {
   $('#app-shell').classList.add('hidden');
   $('#login-screen').classList.remove('hidden');
   hideStartPanels();
-  $('#welcome-panel').classList.remove('hidden');
+  $('#deploy-panel').classList.remove('hidden');
   $('#setup-form').classList.add('hidden');
   $('#login-form').classList.add('hidden');
   $('#recovery-form').classList.add('hidden');
   $('#show-recovery').classList.add('hidden');
   $('#change-server').classList.add('hidden');
-  $('#backend-message').classList.add('hidden');
   clearInterval(refreshTimer);
 }
 
-function showSetupGuide() {
-  showWelcome();
-  $('#welcome-panel').classList.add('hidden');
-  $('#setup-guide-panel').classList.remove('hidden');
+async function loadDeploymentCapabilities() {
+  const title = $('#deployment-status-title');
+  const message = $('#deployment-status-message');
+  title.textContent = 'Checking deployment availability';
+  message.textContent = 'Checking which cloud providers can be connected from this deployment service.';
+  try {
+    const response = await fetch('/api/deployment/capabilities', {
+      method: 'GET',
+      headers: { accept: 'application/json' },
+      cache: 'no-store'
+    });
+    const result = await response.json();
+    if (result.ready === true && Array.isArray(result.providers) && result.providers.length > 0) {
+      title.textContent = 'Cloud deployment is available';
+      message.textContent = 'Supported provider integrations are ready. The deployment wizard will show the options enabled for this network.';
+      $('#deployment-status').classList.add('ready');
+      return result;
+    }
+    title.textContent = 'Cloud deployment is not enabled yet';
+    message.textContent = result.reason ||
+      'Provider integrations and verified Beta bootstrap configuration must be enabled before a paid server can be created. Do not enter cloud credentials yet.';
+    $('#deployment-status').classList.remove('ready');
+    return result;
+  } catch {
+    title.textContent = 'Deployment service unavailable';
+    message.textContent = 'The deployment controller could not be reached. No cloud credentials are requested and no server has been created.';
+    $('#deployment-status').classList.remove('ready');
+    return null;
+  }
 }
 
 function showConnect(message = '') {
@@ -552,12 +576,8 @@ $('#logout-button').addEventListener('click', async () => {
   showLogin();
 });
 
-$('#open-setup-guide').addEventListener('click', showSetupGuide);
-$('#guide-back-to-welcome').addEventListener('click', showWelcome);
-$('#back-to-welcome').addEventListener('click', showWelcome);
-$('#connect-back-to-welcome').addEventListener('click', showWelcome);
-$('#open-connect').addEventListener('click', () => showConnect());
-$('#guide-open-connect').addEventListener('click', () => showConnect());
+$('#manage-existing-node').addEventListener('click', () => showConnect());
+$('#connect-back-to-welcome').addEventListener('click', showDeployment);
 $('#change-server').addEventListener('click', () => showConnect());
 
 $('#backend-connect-form').addEventListener('submit', async event => {
@@ -578,6 +598,17 @@ $('#backend-connect-form').addEventListener('submit', async event => {
 });
 
 async function initialize() {
+  let savedAddress = false;
+  try { savedAddress = Boolean(localStorage.getItem(API_STORAGE_KEY)); } catch {}
+
+  if (!savedAddress && !agentConnectAttempted) {
+    apiBaseUrl = window.location.origin;
+    sessionToken = null;
+    showDeployment();
+    await loadDeploymentCapabilities();
+    return;
+  }
+
   $('#backend-url').value = apiBaseUrl;
   try {
     const agent = await api('/api/healthz');
@@ -595,17 +626,11 @@ async function initialize() {
       showSetup();
     } else {
       showSetupUnavailable(
-        'The server is online, but first-time administrator setup has not been enabled. Ask the person who installed the Node Agent to complete the one-time setup step.'
+        'The node server is online, but administrator setup has not been enabled. Contact the person who deployed this server.'
       );
     }
   } catch (error) {
-    let savedAddress = false;
-    try { savedAddress = Boolean(localStorage.getItem(API_STORAGE_KEY)); } catch {}
-    if (savedAddress || agentConnectAttempted) {
-      showConnect(error.message || 'The server could not be reached. Check its address and HTTPS setup.');
-    } else {
-      showWelcome();
-    }
+    showConnect(error.message || 'The node server could not be reached. Check the address and HTTPS connection.');
   }
 }
 initialize();
