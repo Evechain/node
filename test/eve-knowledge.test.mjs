@@ -18,6 +18,7 @@ test("Eve recognizes common definition phrasings without confusing provider sear
   assert.equal(getKnowledgeAnswer("Define VPS")?.key, "vps");
   assert.equal(getKnowledgeAnswer("What does VPS stand for?")?.key, "vps");
   assert.equal(getKnowledgeAnswer("Can you explain what a virtual private server is?")?.key, "vps");
+  assert.equal(getKnowledgeAnswer("Can you explain what is a VPS?")?.key, "vps");
   assert.equal(isDefinitionQuestion("What is Kubernetes?"), true);
   assert.equal(getKnowledgeAnswer("VPS providers") , null);
   assert.equal(isDefinitionQuestion("Connect a VPS provider"), false);
