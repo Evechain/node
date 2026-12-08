@@ -45,9 +45,59 @@ The Worker uses D1 through `DB`; Workers Builds previews use the isolated `evech
 
 ## Evechain portal accounts
 
-All portal pages render only after the server verifies the signed-in account session. Registration and login use PBKDF2-SHA-256 password hashes at 100,000 iterations (the Cloudflare Workers Web Crypto runtime limit), random server-side sessions stored as token hashes in D1, HttpOnly / SameSite=Strict cookies, same-origin request checks and D1-backed rate limits. Every protected provider, deployment and live-status API checks that session again. Email ownership verification and account recovery are not enabled in this portal release; this account is currently scoped to Node Services and is not yet shared single sign-on for all Evechain products.
+All portal pages render only after the server verifies the signed-in account session. Users can sign in with GitHub OAuth, Google OpenID Connect, an email one-time code, a Telegram-verified phone number, or an existing verified email/password credential. GitHub and Google identities are stored separately and linked to an existing Evechain account only when the provider returns that account's verified email address.
 
-The Node Agent retains its separate administrator authentication.
+Email and phone codes expire after 10 minutes. They have a five-attempt limit, per-IP and per-destination rate limits, and HMAC-SHA-256 hashes using a private Worker secret. Used and locked-out code hashes are cleared. Server-side sessions are random opaque values stored only as SHA-256 hashes in D1 and issued through HttpOnly / SameSite cookies. Password hashes use PBKDF2-SHA-256 at 100,000 iterations because that is the Cloudflare Workers Web Crypto runtime limit. Email-code and phone-code registrations create a passwordless account; the password option remains for existing verified password accounts.
+
+### Cloudflare Worker variables and secrets
+
+Set these in the Cloudflare Worker settings for each environment. Use secrets for credentials and never commit their values to Git.
+
+| Name | Purpose |
+|---|---|
+| `PUBLIC_APP_URL` | Canonical HTTPS origin, such as `https://node.evechain.org` |
+| `GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET` | GitHub OAuth App credentials |
+| `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` | Google sign-in OAuth client credentials |
+| `GMAIL_CLIENT_ID` / `GMAIL_CLIENT_SECRET` / `GMAIL_REFRESH_TOKEN` | Gmail API sender credentials for `eveschain@gmail.com` |
+| `TELEGRAM_BOT_TOKEN` | Token created with Telegram BotFather |
+| `TELEGRAM_BOT_USERNAME` | Public bot username, without the leading `@` |
+| `TELEGRAM_WEBHOOK_SECRET` | Random secret Telegram sends in its webhook request header |
+| `ACCOUNT_VERIFICATION_PEPPER` | Random secret with at least 32 characters, used to HMAC one-time codes |
+
+### GitHub and Google sign-in setup
+
+Create a GitHub OAuth App and a Google OAuth client. Register these exact production callback URLs:
+
+- GitHub: `https://node.evechain.org/api/account/oauth/github/callback`
+- Google: `https://node.evechain.org/api/account/oauth/google/callback`
+
+For Beta preview testing, register the equivalent callback URLs on the stable branch-preview hostname and set that same origin as the preview Worker’s `PUBLIC_APP_URL`. OAuth redirect URIs must match exactly, including HTTPS and the path. GitHub requests profile and email access; Google requests only `openid email profile`.
+
+### Email verification from eveschain@gmail.com
+
+Enable the Gmail API in a Google Cloud project. Authorize the `eveschain@gmail.com` mailbox with these scopes:
+
+- `openid`
+- `email`
+- `https://www.googleapis.com/auth/gmail.send`
+
+Obtain an OAuth refresh token while signed in as `eveschain@gmail.com`, then save it as `GMAIL_REFRESH_TOKEN` with the matching OAuth client ID and secret. The Worker checks the verified Google account email before sending. The Gmail API uses the send-only scope; it does not need permission to read the mailbox. Google classifies `gmail.send` as a sensitive scope, so public release may require OAuth app verification; testing-mode apps can be restricted to listed test users.
+
+Creating the Gmail mailbox alone does not grant the Worker permission to send from it. Until the Gmail API credentials and refresh token are added, the email-code endpoint will return a clear not-configured response.
+
+### Telegram phone verification without SMS charges
+
+Create an Evechain verification bot with Telegram's BotFather. Add the bot token and username as Worker secrets, then register this webhook URL with Telegram's `setWebhook` method:
+
+`https://node.evechain.org/api/account/telegram/webhook`
+
+Set the webhook's `secret_token` to the same value as `TELEGRAM_WEBHOOK_SECRET`. Telegram sends that value in `X-Telegram-Bot-Api-Secret-Token`, which the Worker checks. See the [Telegram Bot API](https://core.telegram.org/bots/api).
+
+A visitor enters their phone number in international E.164 format, opens a one-time link to the bot, and explicitly shares their own Telegram contact. The bot checks that the shared contact belongs to the Telegram user who opened the link and matches the number entered on Evechain, then sends a six-digit code in that chat.
+
+Telegram does not offer a safe public lookup to determine whether an arbitrary phone number has a Telegram account. The website therefore cannot automatically discover whether a number is on Telegram or WhatsApp; the user confirms by opening the bot and sharing their own contact. This implementation uses Telegram only. It does not send paid SMS or WhatsApp messages and has no paid fallback.
+
+These sign-in methods are for Evechain Node Services; they are not yet shared single sign-on for all Evechain products. Password reset is not provided, but users can sign in using a fresh verified email code. The Node Agent retains its separate administrator authentication.
 
 ## Live updates
 
