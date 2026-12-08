@@ -68,12 +68,12 @@ export default function FreeVpsDirectory() {
     [query, filter]
   );
   const visibleItems = items.slice(0, visibleCount);
-  const filterOptions = [
+  const filterOptions = ([
     { id: "all", label: "All providers" },
     { id: "free", label: "Free tiers" },
     { id: "trial", label: "Trials" },
     { id: "no-card", label: "No card" }
-  ].filter(option => option.id !== "no-card" || catalog.some(item => item.tags.includes("No card")));
+  ] as const).filter(option => option.id !== "no-card" || catalog.some(item => item.tags.includes("No card")));
 
   return (
     <section className="mt-14 border-t border-slate-200 pt-9 dark:border-slate-700" aria-labelledby="connectable-vps-title">
