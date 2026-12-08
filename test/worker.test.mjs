@@ -22,7 +22,7 @@ test('deployment capabilities clearly report that cloud provisioning is not enab
   assert.deepEqual(body.providers.map(provider => provider.id), [
     'digitalocean', 'hetzner', 'vultr', 'linode', 'upcloud', 'scaleway',
     'gcore', 'cherry', 'leaseweb', 'hostinger', 'kamatera', 'contabo',
-    'exoscale', 'atlantic', 'ovhcloud', 'ionos', 'aws', 'google-cloud', 'oracle', 'azure'
+    'exoscale', 'atlantic', 'ovhcloud', 'ionos', 'aws', 'google-cloud', 'oracle', 'azure', 'kaggle'
   ]);
   assert.ok(body.providers.every(provider => provider.enabled === true));
 });
