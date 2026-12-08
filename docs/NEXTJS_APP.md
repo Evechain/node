@@ -41,7 +41,7 @@ npm run build:worker
 npm run preview
 ```
 
-The Worker uses D1 through `DB`; Workers Builds previews use the isolated `evechain-node-deployments-preview` database. Do not point preview builds at production records. Apply `migrations/0002_accounts.sql` to the target database before enabling account access.
+The Worker uses D1 through `DB`; Workers Builds previews use the isolated `evechain-node-deployments-preview` database. Do not point preview builds at production records. Apply `migrations/0002_accounts.sql` and `migrations/0003_account_identity_verification.sql` to the target database before enabling account access.
 
 ## Evechain portal accounts
 
