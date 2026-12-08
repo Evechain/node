@@ -673,7 +673,8 @@ $('#provider-inspect-form').addEventListener('submit', async event => {
     submit.textContent = 'Verify account and load server options';
   }
 });
-\nasync function initialize() {
+
+async function initialize() {
   let savedAddress = false;
   try { savedAddress = Boolean(localStorage.getItem(API_STORAGE_KEY)); } catch {}
 
