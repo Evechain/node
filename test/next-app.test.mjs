@@ -91,6 +91,11 @@ test("branded loading states and the VPS directory are wired into the app", asyn
   assert.match(wizard, /if \(requestedProvider\) setSelected\(requestedProvider\)/);
   assert.match(wizard, /Verify connection/);
   assert.match(wizard, /connection verified/);
+  const intelligence = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
+  assert.match(intelligence, /CONNECTABLE_PROVIDER_IDS/);
+  assert.match(intelligence, /entry.group === "providers" && entry.integrated === true/);
+  assert.match(intelligence, /encodeURIComponent\(entry.providerId\)/);
+  assert.doesNotMatch(intelligence, /Free VPS without a card|AWS trial/);
 });
 
 test("Cloudflare Worker uses OpenNext and keeps preview database isolated", async () => {
