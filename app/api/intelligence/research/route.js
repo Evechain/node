@@ -25,7 +25,11 @@ export async function POST(request) {
 
     let body;
     try {
-      body = await request.json();
+      const rawBody = await request.text();
+      if (new TextEncoder().encode(rawBody).byteLength > MAX_BODY_BYTES) {
+        return Response.json({ error: "Research request is too large." }, { status: 413 });
+      }
+      body = JSON.parse(rawBody);
     } catch {
       return Response.json({ error: "The research question could not be read." }, { status: 400 });
     }

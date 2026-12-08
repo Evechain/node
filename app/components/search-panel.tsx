@@ -5,13 +5,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   Activity, ArrowUpRight, BookOpen, Boxes, CheckCircle2, Cloud,
-  FileText, LayoutDashboard, LockKeyhole, Network, Search,
+  ExternalLink, FileText, Globe, LayoutDashboard, LoaderCircle, LockKeyhole, Network, Search,
   Server, ShieldCheck, SlidersHorizontal, TerminalSquare, X
 } from "lucide-react";
 import { FREE_COMPUTE_CATALOG } from "../../lib/free-compute-catalog.mjs";
 import { buildIntelligenceSummary } from "../../lib/eve-intelligence-summary.mjs";
 
 type Category = "Workspace" | "Infrastructure" | "Operations" | "Knowledge" | "Account";
+type ResearchResult = {
+  answer: string;
+  keyPoints: Array<{ text: string; sourceIds: string[] }>;
+  relationship: { level: "direct" | "indirect" | "unrelated" | "unknown"; label: string; explanation: string; components: string[] };
+  sources: Array<{ id: string; title: string; publisher: string; domain: string; url: string; publishedAt: string | null; excerpt: string }>;
+  coverage: { sourceCount: number; feedsChecked: number; sitemapsChecked: number; pagesRead: number; fetchedAt: string; scope: string };
+};
 type SearchItem = {
   title: string;
   category: Category;
@@ -223,6 +230,44 @@ export default function SearchPanel() {
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<"All" | Category>("All");
   const inputRef = useRef<HTMLInputElement>(null);
+  const researchControllerRef = useRef<AbortController | null>(null);
+  const [webResearch, setWebResearch] = useState<ResearchResult | null>(null);
+  const [webResearchError, setWebResearchError] = useState("");
+  const [webResearchBusy, setWebResearchBusy] = useState(false);
+
+  const runWebResearch = async () => {
+    const question = query.trim();
+    if (question.length < 3) {
+      inputRef.current?.focus();
+      return;
+    }
+    researchControllerRef.current?.abort();
+    const controller = new AbortController();
+    researchControllerRef.current = controller;
+    setWebResearch(null);
+    setWebResearchError("");
+    setWebResearchBusy(true);
+    try {
+      const response = await fetch("/api/intelligence/research", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: question }),
+        signal: controller.signal
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.error || "EVE could not complete web research.");
+      if (inputRef.current?.value.trim() === question) setWebResearch(payload as ResearchResult);
+    } catch (error) {
+      if ((error as Error)?.name !== "AbortError" && inputRef.current?.value.trim() === question) {
+        setWebResearchError((error as Error)?.message || "EVE could not complete web research.");
+      }
+    } finally {
+      if (researchControllerRef.current === controller) {
+        researchControllerRef.current = null;
+        setWebResearchBusy(false);
+      }
+    }
+  };
 
   useEffect(() => {
     const initial = new URLSearchParams(window.location.search).get("q") || "";
@@ -340,6 +385,90 @@ export default function SearchPanel() {
                 </section>
               ) : null}
 
+              {webResearchBusy ? (
+                <section className="eve-intelligence-web-status" role="status" aria-live="polite">
+                  <LoaderCircle size={16} className="animate-spin"/>
+                  <span>Researching public sources and checking their connection to Evechain infrastructure…</span>
+                </section>
+              ) : null}
+              {webResearchError ? (
+                <section className="eve-intelligence-web-error" role="alert">
+                  <strong>Web research could not be completed.</strong>
+                  <span>{webResearchError}</span>
+                </section>
+              ) : null}
+              {webResearch ? (
+                <section className="eve-intelligence-web-research" aria-label="Web research answer">
+                  <div className="eve-intelligence-web-header">
+                    <div>
+                      <span className="eve-intelligence-summary-label">WEB RESEARCH · MODEL-FREE</span>
+                      <h3 className="eve-intelligence-web-title">EVE draft answer</h3>
+                    </div>
+                    <span className="eve-intelligence-web-count">{webResearch.coverage.sourceCount} sources</span>
+                  </div>
+                  {webResearch.keyPoints.length ? (
+                    <div className="eve-intelligence-web-points">
+                      {webResearch.keyPoints.map((point, index) => (
+                        <p key={index} className="eve-intelligence-web-point">
+                          <span>{point.text}</span>
+                          <span className="eve-intelligence-web-citations">
+                            {point.sourceIds.map(sourceId => {
+                              const sourceIndex = webResearch.sources.findIndex(source => source.id === sourceId);
+                              return sourceIndex >= 0 ? (
+                                <a key={sourceId} href={"#eve-web-source-" + sourceId} aria-label={"Open source " + (sourceIndex + 1)}>
+                                  [{sourceIndex + 1}]
+                                </a>
+                              ) : null;
+                            })}
+                          </span>
+                        </p>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="eve-intelligence-web-muted">There was not enough matching source text to draft an answer. Try a more specific question.</p>
+                  )}
+
+                  <div className={"eve-intelligence-relation is-" + webResearch.relationship.level}>
+                    <div className="eve-intelligence-relation-heading">
+                      <span className="eve-intelligence-summary-label">RELATION TO EVECHAIN INFRASTRUCTURE</span>
+                      <strong>{webResearch.relationship.label}</strong>
+                    </div>
+                    <p>{webResearch.relationship.explanation}</p>
+                    {webResearch.relationship.components.length ? (
+                      <div className="eve-intelligence-relation-tags">
+                        {webResearch.relationship.components.map(item => <span key={item}>{item}</span>)}
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {webResearch.sources.length ? (
+                    <div className="eve-intelligence-web-sources">
+                      <div className="eve-intelligence-web-sources-heading">Sources</div>
+                      <ol>
+                        {webResearch.sources.map((source, index) => (
+                          <li key={source.id} id={"eve-web-source-" + source.id}>
+                            <div className="eve-intelligence-web-source-title">
+                              <span>{index + 1}.</span>
+                              <a href={source.url} target="_blank" rel="noopener noreferrer">
+                                {source.title}<ExternalLink size={12}/>
+                              </a>
+                            </div>
+                            <div className="eve-intelligence-web-source-meta">
+                              {source.publisher} · {source.publishedAt ? "Published " + new Date(source.publishedAt).toLocaleDateString() : "Publication date not supplied"}
+                            </div>
+                            {source.excerpt ? <p>{source.excerpt}</p> : null}
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  ) : null}
+                  <p className="eve-intelligence-web-footnote">
+                    {webResearch.coverage.pagesRead} pages read · {webResearch.coverage.feedsChecked} public feeds checked · Retrieved {new Date(webResearch.coverage.fetchedAt).toLocaleString()}.
+                    {" " + webResearch.coverage.scope}
+                  </p>
+                </section>
+              ) : null}
+
               {matchingResults.length ? (
                 <>
                   <div className="eve-intelligence-filters" aria-label="Filter results by category">
@@ -421,8 +550,22 @@ export default function SearchPanel() {
               id="eve-intelligence-search"
               type="search"
               value={query}
-              onChange={event => { setQuery(event.target.value); setActiveCategory("All"); }}
-              placeholder="Search Evechain…"
+              onChange={event => {
+                researchControllerRef.current?.abort();
+                researchControllerRef.current = null;
+                setWebResearch(null);
+                setWebResearchError("");
+                setWebResearchBusy(false);
+                setQuery(event.target.value);
+                setActiveCategory("All");
+              }}
+              onKeyDown={event => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  void runWebResearch();
+                }
+              }}
+              placeholder="Ask a question or search Evechain…"
               autoComplete="off"
               autoCorrect="on"
               spellCheck={true}
@@ -430,10 +573,29 @@ export default function SearchPanel() {
               className="eve-intelligence-input"
             />
             {query ? (
-              <button type="button" onClick={() => { setQuery(""); setActiveCategory("All"); inputRef.current?.focus(); }}
+              <button type="button" onClick={() => {
+                researchControllerRef.current?.abort();
+                researchControllerRef.current = null;
+                setWebResearch(null);
+                setWebResearchError("");
+                setWebResearchBusy(false);
+                setQuery("");
+                setActiveCategory("All");
+                inputRef.current?.focus();
+              }}
                 className="eve-intelligence-clear"
                 aria-label="Clear search"><X size={17}/></button>
             ) : null}
+            <button
+              type="button"
+              onClick={() => void runWebResearch()}
+              disabled={query.trim().length < 3 || webResearchBusy}
+              className="eve-intelligence-web-button"
+              aria-label="Research this question on the public web"
+            >
+              {webResearchBusy ? <LoaderCircle size={16} className="animate-spin"/> : <Globe size={16}/>}
+              <span>Research web</span>
+            </button>
           </div>
         </div>
       </div>

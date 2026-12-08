@@ -127,6 +127,7 @@ test("draft answer points cite the public sources they were extracted from", () 
 test("states that web research uses a limited public source set", () => {
   const result = buildResearchDraft("a broad question", [], { feedsChecked: 6, sitemapsChecked: 4 });
   assert.equal(result.sources.length, 0);
+  assert.equal(result.relationship.level, "unknown");
   assert.match(result.coverage.scope, /does not crawl the entire internet/);
   assert.match(result.answer, /could not find enough matching detail/);
 });
