@@ -549,7 +549,7 @@ test("Kaggle authenticates the supplied API key and lists the connected user's n
     assert.equal(result.notebooks[0].ref, "judeibor/notebook4cbeae0222");
     assert.equal(result.notebooks[0].url, "https://www.kaggle.com/code/judeibor/notebook4cbeae0222");
     assert.equal(result.notebooks[0].isPrivate, true);
-    assert.equal(calls.length, 3);
+    assert.equal(calls.length, 2);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -576,7 +576,7 @@ test("Kaggle also accepts the current bearer API access-token format", async () 
     }));
     assert.equal(result.account.username, "judeibor");
     assert.equal(result.notebooks.length, 1);
-    assert.equal(calls.length, 3);
+    assert.equal(calls.length, 2);
   } finally {
     globalThis.fetch = originalFetch;
   }
