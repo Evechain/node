@@ -25,6 +25,9 @@ test('deployment capabilities clearly report that cloud provisioning is not enab
     'exoscale', 'atlantic', 'ovhcloud', 'ionos', 'aws', 'google-cloud', 'oracle', 'azure', 'kaggle'
   ]);
   assert.ok(body.providers.every(provider => provider.enabled === true));
+  assert.ok(body.providers.every(provider => provider.accountInspection === true));
+  assert.ok(body.providers.every(provider => provider.serverProvisioning === false),
+    "No provider may be advertised as deployable before create/bootstrap acceptance passes");
 });
 
 test('deployment requests fail closed before accepting or using provider credentials', async () => {
