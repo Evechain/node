@@ -401,10 +401,8 @@ export default function SearchPanel() {
                 <section className="eve-intelligence-web-research" aria-label="Web research answer">
                   <div className="eve-intelligence-web-header">
                     <div>
-                      <span className="eve-intelligence-summary-label">WEB RESEARCH · MODEL-FREE</span>
-                      <h3 className="eve-intelligence-web-title">EVE draft answer</h3>
+                      <h3 className="eve-intelligence-web-title">Research findings</h3>
                     </div>
-                    <span className="eve-intelligence-web-count">{webResearch.coverage.sourceCount} sources</span>
                   </div>
                   {webResearch.keyPoints.length ? (
                     <div className="eve-intelligence-web-points">
