@@ -40,6 +40,14 @@ test("Cloudflare Worker is configured to run the Next.js OpenNext output",async(
   assert.match(pkg.scripts["build:worker"],/opennextjs-cloudflare build/);
 });
 
+test("provider endpoint bounds request bodies and never persists provider tokens",async()=>{
+  const route=await fs.readFile(path.join(root,"app/api/providers/[provider]/inspect/route.js"),"utf8");
+  assert.match(route,/readLimitedJson\(request,8192\)/);
+  assert.match(route,/body\.token\.length>4096/);
+  assert.match(route,/inspectProvider\(provider,body\.token\)/);
+  assert.doesNotMatch(route,/INSERT INTO.*token|UPDATE.*token/i);
+});
+
 test("provider portal has a real-time event stream and fail-closed create route",async()=>{
   const live=await fs.readFile(path.join(root,"app/api/live/route.js"),"utf8");
   const create=await fs.readFile(path.join(root,"app/api/deployments/route.js"),"utf8");
