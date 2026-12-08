@@ -506,7 +506,9 @@ $('#backend-connect-form').addEventListener('submit', async event => {
     const selected = normalizeAgentUrl($('#backend-url').value);
     apiBaseUrl = selected;
     sessionToken = null;
-    localStorage.setItem(API_STORAGE_KEY, selected);
+    try { localStorage.setItem(API_STORAGE_KEY, selected); } catch {
+      // The selected Agent still works for this page session without browser storage.
+    }
     await initialize();
   } catch (error) {
     $('#backend-connect-error').textContent = error.message;
