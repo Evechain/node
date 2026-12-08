@@ -121,7 +121,7 @@ test("Evechain account authentication hashes passwords and stores only session t
   const schema = await fs.readFile(path.join(root, "migrations/0002_accounts.sql"), "utf8");
   assert.match(auth, /PBKDF2/);
   assert.match(auth, /const PASSWORD_ITERATIONS = 100_000;/);
-  assert.match(auth, /HttpOnly; SameSite=Strict/);
+  assert.match(auth, /HttpOnly; SameSite=Lax/);
   assert.match(auth, /token_hash/);
   assert.match(schema, /CREATE TABLE IF NOT EXISTS evechain_accounts/);
   assert.match(schema, /CREATE TABLE IF NOT EXISTS evechain_account_sessions/);
