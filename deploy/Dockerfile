@@ -20,5 +20,5 @@ RUN chmod -R a=rX /opt/evechain/node \
     && install -d -o evechain -g evechain -m 0700 /var/lib/evechain-node-console
 
 USER evechain
-EXPOSE 8787
+EXPOSE 8787 8080 9000
 CMD ["node", "server.mjs"]
