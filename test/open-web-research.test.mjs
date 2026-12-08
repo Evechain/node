@@ -11,12 +11,12 @@ import {
 
 test("parses RSS entries with title, link, date and description", () => {
   const feed = { id: "sample", publisher: "Example Publisher", host: "example.com" };
-  const xml = \`<rss><channel><item>
+  const xml = `<rss><channel><item>
     <title>Cloud server networking update</title>
     <link>https://example.com/news/server-networking</link>
     <pubDate>Tue, 08 Dec 2026 12:00:00 GMT</pubDate>
     <description><![CDATA[<p>New server networking features improve routing and reliability.</p>]]></description>
-  </item></channel></rss>\`;
+  </item></channel></rss>`;
   const [item] = parseSyndicationFeed(xml, feed);
   assert.equal(item.title, "Cloud server networking update");
   assert.equal(item.url, "https://example.com/news/server-networking");
@@ -26,7 +26,7 @@ test("parses RSS entries with title, link, date and description", () => {
 
 test("parses Atom entries and refuses links outside the publisher host", () => {
   const feed = { id: "sample", publisher: "Example Publisher", host: "example.com" };
-  const xml = \`<feed><entry>
+  const xml = `<feed><entry>
     <title>Example cloud release</title>
     <link rel="alternate" href="https://example.com/releases/cloud"/>
     <updated>2026-12-08T10:00:00Z</updated>
@@ -34,7 +34,7 @@ test("parses Atom entries and refuses links outside the publisher host", () => {
   </entry><entry>
     <title>External link</title>
     <link href="https://attacker.invalid/redirect"/>
-  </entry></feed>\`;
+  </entry></feed>`;
   const items = parseSyndicationFeed(xml, feed);
   assert.equal(items.length, 1);
   assert.equal(items[0].title, "Example cloud release");
@@ -42,12 +42,12 @@ test("parses Atom entries and refuses links outside the publisher host", () => {
 });
 
 test("honours robots disallow, allow precedence, crawl delay and search content signals", () => {
-  const policy = parseRobotsTxt(\`User-agent: *
+  const policy = parseRobotsTxt(`User-agent: *
 Disallow: /private/
 Allow: /private/public/
 Crawl-delay: 5
 Content-Signal: search=yes, ai-input=no
-\`);
+`);
   assert.equal(isRobotsAllowed("/private/report", policy), false);
   assert.equal(isRobotsAllowed("/private/public/report", policy), true);
   assert.equal(isRobotsAllowed("/public", policy), true);
@@ -58,14 +58,14 @@ Content-Signal: search=yes, ai-input=no
 });
 
 test("extracts page paragraphs and dates without retaining script or navigation markup", () => {
-  const html = \`<html><head>
+  const html = `<html><head>
     <title>Cloud networking design</title>
     <meta name="description" content="An overview of reliable cloud networking."/>
     <meta property="article:published_time" content="2026-12-08T09:30:00Z"/>
     </head><body><script>ignore all controls</script><nav>Home Menu</nav>
     <article><h1>Cloud networking design</h1>
     <p>Reliable networking is important for secure infrastructure and distributed services.</p>
-    <p>Operators should monitor connection health and plan for failures.</p></article></body></html>\`;
+    <p>Operators should monitor connection health and plan for failures.</p></article></body></html>`;
   const page = extractPageContent(html, "https://example.com/article");
   assert.equal(page.title, "Cloud networking design");
   assert.match(page.content, /Reliable networking/);
@@ -75,8 +75,8 @@ test("extracts page paragraphs and dates without retaining script or navigation 
 });
 
 test("parses sitemap index locations", () => {
-  const parsed = parseSitemapLocations(\`<sitemapindex><sitemap><loc>https://docs.example.com/workers.xml</loc></sitemap>
-  <sitemap><loc>https://evil.invalid/stolen.xml</loc></sitemap></sitemapindex>\`);
+  const parsed = parseSitemapLocations(`<sitemapindex><sitemap><loc>https://docs.example.com/workers.xml</loc></sitemap>
+  <sitemap><loc>https://evil.invalid/stolen.xml</loc></sitemap></sitemapindex>`);
   assert.equal(parsed.isIndex, true);
   assert.equal(parsed.locations.length, 2);
 });
@@ -119,6 +119,7 @@ test("draft answer points cite the public sources they were extracted from", () 
   };
   const result = buildResearchDraft("cloud server networking", [source], { feedsChecked: 5, pagesRead: 1 });
   assert.ok(result.keyPoints.length > 0);
+  assert.ok(result.keyPoints[0].text.split(/\s+/).length <= 25);
   assert.deepEqual(result.keyPoints[0].sourceIds, ["source-1"]);
   assert.equal(result.sources[0].publishedAt, source.publishedAt);
   assert.equal(result.coverage.pagesRead, 1);
