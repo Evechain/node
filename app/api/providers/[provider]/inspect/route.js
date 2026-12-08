@@ -36,10 +36,11 @@ export async function POST(request,{params}) {
     if(!await accountSchemaReady(env.DB)) return Response.json({error:"Account service is unavailable."},{status:503});
     if(!await getAccountFromRequest(env.DB,request)) return Response.json({error:"Sign in to Evechain to inspect a provider account."},{status:401});
     await enforceRateLimit(request,env.DB,"provider-inspect",8);
-    const body=await readLimitedJson(request,8192);
-    if(typeof body.token!=="string"||body.token.length<12||body.token.length>4096)
-      return Response.json({error:"Enter a valid provider API token (12–4096 characters)."},{status:400});
-    const result=await inspectProvider(provider,body.token);
+    const body=await readLimitedJson(request,24576);
+    const credentials=body.credentials??body.token;
+    if(typeof credentials!=="string"||credentials.length<8||credentials.length>16384)
+      return Response.json({error:"Enter the provider credentials shown in the connection instructions."},{status:400});
+    const result=await inspectProvider(provider,credentials);
     return Response.json(result,{headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
   } catch(error) {
     const message=error.message||"Could not verify the cloud account.";
