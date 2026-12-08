@@ -65,6 +65,7 @@ export default function DeployWizard() {
   const [loading, setLoading] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [canProvision, setCanProvision] = useState(false);
+  const [editingCredential, setEditingCredential] = useState(false);
   const [kaggleSessions, setKaggleSessions] = useState<Record<string, any>>({});
   const [kaggleBusy, setKaggleBusy] = useState<Record<string, boolean>>({});
   const [kaggleErrors, setKaggleErrors] = useState<Record<string, string>>({});
@@ -116,6 +117,7 @@ export default function DeployWizard() {
 
   function resetConnection() {
     setSelected(null);
+    setEditingCredential(false);
     setKaggleSessions({});
     setKaggleBusy({});
     setKaggleErrors({});
@@ -140,6 +142,7 @@ export default function DeployWizard() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Provider account verification failed.");
       setResult(data);
+      setEditingCredential(false);
       setSelected(previous => previous ? { ...previous, connected: true, connection: data.connection || null } : previous);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Provider verification failed.");
@@ -226,9 +229,13 @@ export default function DeployWizard() {
                 <p className="text-sm font-semibold text-emerald-900">{selected.name} is connected to this Evechain account</p>
                 <p className="mt-1 text-xs leading-5 text-emerald-800">Its verified credential is encrypted in your account vault and remains available throughout this workspace, including after you sign out and return.</p>
               </div>
-              <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={disconnectProvider}>{loading ? "Working…" : "Disconnect"}</Button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => { setEditingCredential(true); setError(""); setCredentials(""); }}>{editingCredential ? "Updating…" : "Update credentials"}</Button>
+                <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={disconnectProvider}>{loading ? "Working…" : "Disconnect"}</Button>
+              </div>
             </div> : null}
-            <div hidden={Boolean(selected.connected)} className="px-4 py-6 sm:px-6">
+            {selected.connected && error ? <p className="mx-4 mt-2 text-xs text-rose-700 sm:mx-6" role="alert">{error}</p> : null}
+            <div hidden={Boolean(selected.connected) && !editingCredential} className="px-4 py-6 sm:px-6">
               <div className="mb-5 flex items-start gap-3 rounded-xl bg-blue-50/70 p-4">
                 <LockKeyhole size={17} className="mt-0.5 shrink-0 text-blue-700"/>
                 <div className="min-w-0">
@@ -268,7 +275,13 @@ export default function DeployWizard() {
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Button type="submit" disabled={loading || !credentials.trim()}>{loading ? "Verifying…" : "Verify connection"}</Button>
-                  <Button type="button" variant="secondary" onClick={resetConnection}>Cancel</Button>
+                  <Button type="button" variant="secondary" onClick={() => {
+                    if (selected.connected) {
+                      setEditingCredential(false);
+                      setCredentials("");
+                      setError("");
+                    } else resetConnection();
+                  }}>Cancel</Button>
                 </div>
                 {error ? <p className="text-sm text-rose-700" role="alert">{error}</p> : null}
               </form>
