@@ -531,7 +531,7 @@ async function initialize() {
     }
   } catch (error) {
     showSetupUnavailable(
-      'The Node Agent could not be reached. Check the URL, HTTPS certificate, network access and the operator's EVECHAIN_NODE_ALLOWED_ORIGINS setting. The portal can be hosted separately from the agent.'
+      'The Node Agent could not be reached. Check the URL, HTTPS certificate, network access and the configured EVECHAIN_NODE_ALLOWED_ORIGINS setting. The portal can be hosted separately from the agent.'
     );
   }
 }
