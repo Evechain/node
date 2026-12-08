@@ -1,6 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { enforceRateLimit } from "../../../../lib/deployment-runtime.mjs";
-import { accountSchemaReady, registerAccount } from "../../../../lib/account-auth.mjs";
+import { accountSchemaReady } from "../../../../lib/account-auth.mjs";
+import { beginEmailVerification } from "../../../../lib/account-integrations.mjs";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -14,9 +15,9 @@ export async function POST(request) {
     const {env}=getCloudflareContext();
     if(!await accountSchemaReady(env.DB)) return Response.json({error:"Evechain account service is not initialized on this environment."},{status:503});
     await enforceRateLimit(request,env.DB,"account-register",5);
-    const result=await registerAccount(env.DB,request,await readBody(request));
-    const response=Response.json({authenticated:true,account:result.account},{status:201,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
-    response.headers.set("Set-Cookie",result.cookie);
+    const body=await readBody(request);
+    const result=await beginEmailVerification(env.DB,request,env,body);
+    const response=Response.json({verificationRequired:true,...result},{status:202,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
     return response;
   } catch(error) {
     const message=error.message||"Account registration failed.";
