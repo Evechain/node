@@ -201,7 +201,7 @@ export default function DeployWizard() {
               <div className="mb-5 flex items-start gap-3 rounded-xl bg-blue-50/70 p-4">
                 <LockKeyhole size={17} className="mt-0.5 shrink-0 text-blue-700"/>
                 <div className="min-w-0">
-                  <p className="text-xs leading-6 text-slate-700">{selected.credentialFormat === "json" ? "This provider uses a credential bundle. Paste the requested JSON fields exactly as described below." : "Use an API token from your provider. Never enter your account password."} Evechain does not persist these credentials. Kaggle keys remain in this page memory while the connection page is open so you can start or check a notebook session.</p>
+                  <p className="text-xs leading-6 text-slate-700">{selected.credentialFormat === "json" ? "This provider uses a credential bundle. Paste the requested JSON fields exactly as described below." : "Use an API token from your provider. Never enter your account password."} {selected.id === "kaggle" ? "Evechain does not persist your Kaggle key. It stays only in this open page memory for notebook-session actions." : "Evechain uses these credentials only for the current request and does not persist them."}</p>
                   {selected.documentationUrl ? <a href={selected.documentationUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-8 items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-blue-900">Provider API documentation <ExternalLink size={12}/></a> : null}
                 </div>
               </div>
@@ -258,7 +258,7 @@ export default function DeployWizard() {
                 <p className="mt-1 text-xs leading-5 text-slate-600">Your Kaggle account is connected. Choose a notebook you own to start an interactive session or inspect its current session state. Starting a session uses Kaggle's own quota and runtime limits.</p>
                 <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-semibold">
                   <a href="https://www.kaggle.com/code/judeibor/notebook4cbeae0222/edit" target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:text-blue-900">Open the notebook you shared <ExternalLink size={12} className="inline"/></a>
-                  {String(result.account?.username || "").toLowerCase() === "judeibor" ? <Button type="button" size="sm" disabled={Boolean(kaggleBusy["judeibor/notebook4cbeae0222"])} onClick={() => kaggleSessionAction("startSession", "judeibor/notebook4cbeae0222")}>{kaggleBusy["judeibor/notebook4cbeae0222"] ? "Starting…" : "Start your notebook session"}</Button> : null}
+                  {String(result.account?.username || "").toLowerCase() === "judeibor" ? <><Button type="button" size="sm" disabled={Boolean(kaggleBusy["judeibor/notebook4cbeae0222"])} onClick={() => kaggleSessionAction("startSession", "judeibor/notebook4cbeae0222")}>{kaggleBusy["judeibor/notebook4cbeae0222"] ? "Starting…" : "Start your notebook session"}</Button><Button type="button" size="sm" variant="secondary" disabled={Boolean(kaggleBusy["judeibor/notebook4cbeae0222"])} onClick={() => kaggleSessionAction("sessionStatus", "judeibor/notebook4cbeae0222")}>Check status</Button></> : null}
                 </div>
                 {kaggleSessions["judeibor/notebook4cbeae0222"] ? <p className="mt-2 text-xs text-emerald-700">Session: {kaggleSessions["judeibor/notebook4cbeae0222"].status}</p> : null}
                 {kaggleErrors["judeibor/notebook4cbeae0222"] ? <p className="mt-2 text-xs text-rose-700" role="alert">{kaggleErrors["judeibor/notebook4cbeae0222"]}</p> : null}
@@ -294,8 +294,8 @@ export default function DeployWizard() {
         <aside className="min-w-0 space-y-6">
           <section className="border-t border-slate-200 pt-5">
             <p className="text-[10px] font-bold uppercase tracking-[.16em] text-slate-500">Billing and ownership</p>
-            <h3 className="mt-2 text-lg font-semibold tracking-tight text-slate-950">Your cloud account stays yours.</h3>
-            <p className="mt-2 text-sm leading-6 text-slate-600">Your provider bills for compute, storage, public IP addresses, bandwidth, backups and applicable taxes. Evechain does not resell your server.</p>
+            <h3 className="mt-2 text-lg font-semibold tracking-tight text-slate-950">{selected.id === "kaggle" ? "Your Kaggle account stays yours." : "Your cloud account stays yours."}</h3>
+            <p className="mt-2 text-sm leading-6 text-slate-600">{selected.id === "kaggle" ? "Kaggle supplies the notebook runtime under its free usage limits. Availability, accelerators and session duration are controlled by Kaggle; Evechain does not host or resell the runtime." : "Your provider bills for compute, storage, public IP addresses, bandwidth, backups and applicable taxes. Evechain does not resell your server."}</p>
             <div className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-700"/> Credentials are not stored by Evechain.</div>
           </section>
 
@@ -307,7 +307,7 @@ export default function DeployWizard() {
 
           {!canProvision ? <div className="flex items-start gap-3 rounded-xl bg-amber-50 p-4" role="status">
             <AlertCircle size={17} className="mt-0.5 shrink-0 text-amber-700"/>
-            <p className="text-xs leading-6 text-amber-900">Account connection is available, but Evechain VM creation and automatic node bootstrap are not enabled yet. No server or provider charge is created by this check.</p>
+            <p className="text-xs leading-6 text-amber-900">{selected.id === "kaggle" ? "Kaggle notebook sessions can be started from the controls above, but they are temporary hosted runtimes—not persistent Evechain VPS nodes." : "Account connection is available, but Evechain VM creation and automatic node bootstrap are not enabled yet. No server or provider charge is created by this check."}</p>
           </div> : null}
         </aside>
       </div>
