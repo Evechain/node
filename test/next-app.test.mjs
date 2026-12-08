@@ -138,12 +138,12 @@ test("all protected portal APIs re-check the server account session", async () =
   }
 });
 
-test("provider-token input is size-limited and provider tokens are not persisted", async () => {
+test("provider credentials are size-limited, request-only and never persisted", async () => {
   const route = await fs.readFile(path.join(root, "app/api/providers/[provider]/inspect/route.js"), "utf8");
-  assert.match(route, /readLimitedJson\(request,8192\)/);
-  assert.match(route, /body\.token\.length>4096/);
-  assert.match(route, /inspectProvider\(provider,body\.token\)/);
-  assert.doesNotMatch(route, /INSERT INTO.*token|UPDATE.*token/i);
+  assert.match(route, /readLimitedJson\(request,24576\)/);
+  assert.match(route, /credentials\.length>16384/);
+  assert.match(route, /inspectProvider\(provider,credentials\)/);
+  assert.doesNotMatch(route, /INSERT INTO.*credential|UPDATE.*credential|INSERT INTO.*token|UPDATE.*token/i);
 });
 
 test("live readiness remains event-driven and VM provisioning remains fail-closed", async () => {
