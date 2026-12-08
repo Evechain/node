@@ -2,6 +2,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { inspectProvider } from "../../../../../lib/cloud-providers.mjs";
 import { enforceRateLimit } from "../../../../../lib/deployment-runtime.mjs";
 import { accountSchemaReady, getAccountFromRequest } from "../../../../../lib/account-auth.mjs";
+import { saveProviderConnection } from "../../../../../lib/provider-connections.mjs";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -34,14 +35,16 @@ export async function POST(request,{params}) {
     const {provider}=await params;
     const {env}=getCloudflareContext();
     if(!await accountSchemaReady(env.DB)) return Response.json({error:"Account service is unavailable."},{status:503});
-    if(!await getAccountFromRequest(env.DB,request)) return Response.json({error:"Sign in to Evechain to inspect a provider account."},{status:401});
+    const account=await getAccountFromRequest(env.DB,request);
+    if(!account) return Response.json({error:"Sign in to Evechain to inspect a provider account."},{status:401});
     await enforceRateLimit(request,env.DB,"provider-inspect",8);
     const body=await readLimitedJson(request,24576);
     const credentials=body.credentials??body.token;
     if(typeof credentials!=="string"||credentials.length<8||credentials.length>16384)
       return Response.json({error:"Enter the provider credentials shown in the connection instructions."},{status:400});
     const result=await inspectProvider(provider,credentials);
-    return Response.json(result,{headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+    const connection=await saveProviderConnection(env.DB,env,account.id,provider,credentials,result.account,result.catalogMode);
+    return Response.json({...result,connection},{headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
   } catch(error) {
     const message=error.message||"Could not verify the cloud account.";
     const status=error.status||(/Too many requests/i.test(message)?429:/database.*unavailable/i.test(message)?503:/not supported/i.test(message)?400:422);
