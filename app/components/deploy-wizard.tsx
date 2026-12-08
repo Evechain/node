@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowRight, CheckCircle2, ExternalLink, Info, LockKeyhole, Search, ShieldCheck, X } from "lucide-react";
 import { Badge } from "./ui/badge";
@@ -103,7 +103,7 @@ export default function DeployWizard() {
     setError("");
   };
 
-  async function verify(event: React.FormEvent<HTMLFormElement>) {
+  async function verify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected || !token.trim()) return;
     setLoading(true);
