@@ -426,7 +426,7 @@ test("AWS signed Query API reads account identity, regions and EC2 instance type
     assert.equal(result.account.account, "123456789012");
     assert.equal(result.regions[0].id, "us-east-1");
     assert.equal(result.plans[0].id, "t3.micro");
-    assert.equal(calls.length, 3);
+    assert.equal(calls.length, 5);
   } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -555,6 +555,9 @@ test("Kaggle starts a notebook session and returns live session status without p
   globalThis.fetch = async (url, options) => {
     calls.push({ url: String(url), options });
     assert.equal(options.method, "POST");
+    if (String(url).endsWith("/api.v1.DiagnosticsService/Hello")) {
+      return Response.json({ userName: "judeibor" });
+    }
     if (String(url).endsWith("/kernels.KernelsApiService/GetKernel")) {
       assert.deepEqual(JSON.parse(options.body), { userName: "judeibor", kernelSlug: "notebook4cbeae0222" });
       return Response.json({ metadata: {
@@ -593,7 +596,7 @@ test("Kaggle starts a notebook session and returns live session status without p
       runProviderSessionAction("kaggle", credentials, "startSession", "another-user/private-notebook"),
       /For safety/
     );
-    assert.equal(calls.length, 3, "non-owned notebooks must be rejected before calling Kaggle");
+    assert.equal(calls.length, 6, "non-owned notebooks must be rejected before reading or starting the notebook");
   } finally {
     globalThis.fetch = originalFetch;
   }
