@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
-  AlertTriangle, ArrowRight, CheckCircle2, Cloud, Database,
+  AlertTriangle, ArrowRight, Boxes, CheckCircle2, Cloud, Database,
   LockKeyhole, Server, ShieldCheck
 } from "lucide-react";
 import LiveIndicator from "./live-indicator";
