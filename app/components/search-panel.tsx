@@ -436,7 +436,7 @@ export default function SearchPanel() {
                   </span>
                 </div>
 
-                {intelligenceSummary && (
+                {intelligenceSummary && (intelligenceSummary.title !== "No indexed match yet" || (!webResearchBusy && !webResearch)) && (
                   <div className="eve-intelligence-answer-context">
                     <strong className="eve-intelligence-answer-context-title">{intelligenceSummary.title}</strong>
                     <p className="eve-intelligence-summary-body">{intelligenceSummary.body}</p>
