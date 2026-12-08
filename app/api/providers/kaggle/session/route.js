@@ -2,11 +2,12 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { runProviderSessionAction } from "../../../../../lib/cloud-providers.mjs";
 import { enforceRateLimit } from "../../../../../lib/deployment-runtime.mjs";
 import { accountSchemaReady, getAccountFromRequest } from "../../../../../lib/account-auth.mjs";
+import { getProviderConnectionCredential } from "../../../../../lib/provider-connections.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-async function readLimitedJson(request, limit) {
+async function readLimitedJson(request, limit = 4096) {
   const contentLength = Number(request.headers.get("content-length") || 0);
   if (Number.isFinite(contentLength) && contentLength > limit) {
     throw Object.assign(new Error("Request body is too large."), { status: 413 });
@@ -54,16 +55,16 @@ export async function POST(request) {
     await enforceRateLimit(request, env.DB, "kaggle-session", 4);
     const body = await readLimitedJson(request, 24576);
     const action = body.action;
-    const credentials = body.credentials;
     const notebook = body.notebook;
     if (!["startSession", "sessionStatus"].includes(action)) {
       return Response.json({ error: "Choose a supported Kaggle session action." }, { status: 400 });
     }
-    if (typeof credentials !== "string" || credentials.length < 8 || credentials.length > 16384) {
-      return Response.json({ error: "Reconnect Kaggle to continue. Credentials are not stored by Evechain." }, { status: 400 });
-    }
-    if (typeof notebook !== "string" || notebook.length > 512) {
+    if (typeof notebook !== "string" || notebook.length < 3 || notebook.length > 512) {
       return Response.json({ error: "Select a valid Kaggle notebook." }, { status: 400 });
+    }
+    const credentials = await getProviderConnectionCredential(env.DB, env, account.id, "kaggle");
+    if (!credentials) {
+      return Response.json({ error: "Connect Kaggle in the provider directory before starting a notebook session." }, { status: 409 });
     }
     const result = await runProviderSessionAction("kaggle", credentials, action, notebook);
     return Response.json(result, {
