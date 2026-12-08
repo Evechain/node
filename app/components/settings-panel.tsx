@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   ArrowRight, Check, Download, Laptop, LogOut, Moon, Monitor, RotateCcw,
-  ShieldCheck, Smartphone, Sun, UserRound, LockKeyhole, Palette, Database,
+  ShieldCheck, Smartphone, Sun, UserRound, Palette, Database,
   CircleUserRound, Shield, Accessibility, LayoutDashboard, Cloud, Boxes,
-  TerminalSquare, BookOpen, Activity, Text
+  TerminalSquare, BookOpen, Activity
 } from "lucide-react";
 import { useThemePreferences, type Appearance, type MotionPreference, type TextSize } from "./theme-provider";
 
@@ -29,6 +29,15 @@ const tabs: { id: SettingsTab; label: string; description: string; icon: typeof 
   { id: "accessibility", label: "Accessibility", description: "Text size, motion and comfortable navigation", icon: Accessibility },
   { id: "workspace", label: "Workspace", description: "Shortcuts and workspace destinations", icon: LayoutDashboard },
   { id: "privacy", label: "Data & Privacy", description: "Your account data and privacy controls", icon: Database }
+];
+
+const workspaceLinks: { href: string; label: string; description: string; icon: typeof LayoutDashboard }[] = [
+  { href: "/dashboard", label: "Dashboard", description: "Your workspace overview", icon: LayoutDashboard },
+  { href: "/deployments", label: "Deployments", description: "Review the deployment centre", icon: Boxes },
+  { href: "/deploy", label: "Cloud providers", description: "Browse supported VPS providers", icon: Cloud },
+  { href: "/console", label: "Operator console", description: "Manage an existing Node Agent", icon: TerminalSquare },
+  { href: "/status", label: "Network status", description: "Review network readiness", icon: Activity },
+  { href: "/guide", label: "Guides and documentation", description: "Read setup and operating guides", icon: BookOpen }
 ];
 
 const appearanceOptions: { value: Appearance; label: string; icon: typeof Monitor }[] = [
@@ -286,21 +295,11 @@ export default function SettingsPanel({ account }: { account: AccountSummary }) 
         {activeTab === "workspace" ? <div>
           <p className="mb-4 text-xs leading-6 text-slate-500">Jump directly to the main areas of your Evechain workspace.</p>
           <div className="border-y border-slate-200 dark:border-slate-700">
-            {[
-              ["/dashboard", "Dashboard", "Your workspace overview", LayoutDashboard],
-              ["/deployments", "Deployments", "Review the deployment centre", Boxes],
-              ["/deploy", "Cloud providers", "Browse supported VPS providers", Cloud],
-              ["/console", "Operator console", "Manage an existing Node Agent", TerminalSquare],
-              ["/status", "Network status", "Review network readiness", Activity],
-              ["/guide", "Guides and documentation", "Read setup and operating guides", BookOpen]
-            ].map(([href, label, description, Icon]) => {
-              const RouteIcon = Icon as typeof UserRound;
-              return <Link key={href as string} href={href as string} className="flex min-h-[66px] items-center gap-3 border-b border-slate-200 py-3 last:border-b-0 dark:border-slate-700">
-                <RouteIcon size={17} className="shrink-0 text-slate-500"/>
-                <span className="min-w-0 flex-1"><strong className="block text-xs font-semibold text-slate-900 dark:text-slate-100">{label as string}</strong><small className="mt-1 block text-[11px] text-slate-500">{description as string}</small></span>
-                <ArrowRight size={15} className="shrink-0 text-slate-400"/>
-              </Link>;
-            })}
+            {workspaceLinks.map(({ href, label, description, icon: RouteIcon }) => <Link key={href} href={href} className="flex min-h-[66px] items-center gap-3 border-b border-slate-200 py-3 last:border-b-0 dark:border-slate-700">
+              <RouteIcon size={17} className="shrink-0 text-slate-500"/>
+              <span className="min-w-0 flex-1"><strong className="block text-xs font-semibold text-slate-900 dark:text-slate-100">{label}</strong><small className="mt-1 block text-[11px] text-slate-500">{description}</small></span>
+              <ArrowRight size={15} className="shrink-0 text-slate-400"/>
+            </Link>)}
           </div>
           <div className="mt-6 flex items-start gap-3 border-t border-slate-200 pt-5 dark:border-slate-700">
             <Laptop size={17} className="mt-0.5 shrink-0 text-slate-500"/>
