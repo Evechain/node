@@ -62,7 +62,7 @@ test("Settings are organized into accessible profile, security, display and priv
   assert.match(settings, /ArrowRight/);
   assert.match(settings, /ArrowLeft/);
   assert.match(settings, /aria-selected/);
-  assert.match(settings, /resetAppearance/);
+  assert.match(settings, /resetPreferences/);
   assert.match(settings, /signOutThisDevice/);
   assert.match(settings, /exportAccountSummary/);
   assert.match(settings, /textSize/);
