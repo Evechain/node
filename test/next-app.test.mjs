@@ -96,9 +96,9 @@ test("live readiness remains event-driven and VM provisioning remains fail-close
  assert.match(create,/VM_PROVISIONING_NOT_ACCEPTED/);
 });
 
-test("account access exposes GitHub, Google, email OTP, password and Telegram phone methods",async()=>{
+test("account access presents a focused login/signup choice with social and email options",async()=>{
  const page=await fs.readFile(path.join(root,"app/components/account-access.tsx"),"utf8");
- for(const phrase of ["GitHub","Google","Email code","Telegram","/api/account/verify/email","/api/account/verify/phone","/api/account/verify/complete"])
+ for(const phrase of ["Log in","Sign up","GitHub","Google","Continue with email","password","Telegram","/api/account/verify/email","/api/account/verify/phone","/api/account/verify/complete"])
   assert.ok(page.includes(phrase),`account access must include ${phrase}`);
 });
 
@@ -110,7 +110,7 @@ test("OAuth and contact verification use verified providers and the configured G
  assert.match(integration,/GOOGLE_OAUTH_CLIENT_ID/);
  assert.match(integration,/code_challenge_method/);
  assert.match(integration,/email_verified !== true/);
- assert.match(integration,/FROM_EMAIL = "eveschain@gmail.com"/);
+ assert.match(integration,/FROM_EMAIL = "evechainofficial@gmail.com"/);
  assert.match(integration,/gmail\.googleapis\.com\/gmail\/v1\/users\/me\/messages\/send/);
  assert.match(integration,/request_contact:true/);
  assert.match(integration,/ACCOUNT_VERIFICATION_PEPPER/);
