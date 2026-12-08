@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
-  Activity, ArrowRight, Check, Download, Laptop, LogOut, Moon, Monitor,
+  ArrowRight, Check, Download, Laptop, LogOut, Moon, Monitor,
   RotateCcw, ShieldCheck, Smartphone, Sun, UserRound, Zap
 } from "lucide-react";
 import { useThemePreferences, type Appearance, type MotionPreference } from "./theme-provider";
