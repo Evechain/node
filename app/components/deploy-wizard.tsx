@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowRight, CheckCircle2, ExternalLink, Info, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Badge } from "./ui/badge";
@@ -16,7 +16,7 @@ type Provider = {
   credentialFormat?: "token" | "json";
   credentialHint?: string;
   documentationUrl?: string | null;
-  catalogMode?: "plans" | "inventory";
+  catalogMode?: "plans" | "inventory" | "notebooks";
 };
 
 function formatMemory(plan: any) {
@@ -63,6 +63,10 @@ export default function DeployWizard() {
   const [loading, setLoading] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [canProvision, setCanProvision] = useState(false);
+  const kaggleCredentialsRef = useRef("");
+  const [kaggleSessions, setKaggleSessions] = useState<Record<string, any>>({});
+  const [kaggleBusy, setKaggleBusy] = useState<Record<string, boolean>>({});
+  const [kaggleErrors, setKaggleErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;
@@ -105,6 +109,10 @@ export default function DeployWizard() {
 
   function resetConnection() {
     setSelected(null);
+    kaggleCredentialsRef.current = "";
+    setKaggleSessions({});
+    setKaggleBusy({});
+    setKaggleErrors({});
     setCredentials("");
     setResult(null);
     setError("");
@@ -126,11 +134,41 @@ export default function DeployWizard() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Provider account verification failed.");
       setResult(data);
+      if (selected.id === "kaggle") kaggleCredentialsRef.current = credentials.trim();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Provider verification failed.");
     } finally {
       setCredentials("");
       setLoading(false);
+    }
+  }
+
+
+  async function kaggleSessionAction(action: "startSession" | "sessionStatus", notebook: string) {
+    const credentialsForAction = kaggleCredentialsRef.current;
+    if (!credentialsForAction) {
+      setKaggleErrors(previous => ({ ...previous, [notebook]: "Reconnect Kaggle to start or check a session. Your key is not saved." }));
+      return;
+    }
+    setKaggleBusy(previous => ({ ...previous, [notebook]: true }));
+    setKaggleErrors(previous => ({ ...previous, [notebook]: "" }));
+    try {
+      const response = await fetch("/api/providers/kaggle/session", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ action, credentials: credentialsForAction, notebook }),
+        cache: "no-store"
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Kaggle session request failed.");
+      setKaggleSessions(previous => ({ ...previous, [notebook]: data }));
+    } catch (cause) {
+      setKaggleErrors(previous => ({
+        ...previous,
+        [notebook]: cause instanceof Error ? cause.message : "Kaggle session request failed."
+      }));
+    } finally {
+      setKaggleBusy(previous => ({ ...previous, [notebook]: false }));
     }
   }
 
@@ -163,7 +201,7 @@ export default function DeployWizard() {
               <div className="mb-5 flex items-start gap-3 rounded-xl bg-blue-50/70 p-4">
                 <LockKeyhole size={17} className="mt-0.5 shrink-0 text-blue-700"/>
                 <div className="min-w-0">
-                  <p className="text-xs leading-6 text-slate-700">{selected.credentialFormat === "json" ? "This provider uses a credential bundle. Paste the requested JSON fields exactly as described below." : "Use an API token from your provider. Never enter your account password."} Evechain uses these credentials only for this verification request and does not save them.</p>
+                  <p className="text-xs leading-6 text-slate-700">{selected.credentialFormat === "json" ? "This provider uses a credential bundle. Paste the requested JSON fields exactly as described below." : "Use an API token from your provider. Never enter your account password."} Evechain does not persist these credentials. Kaggle keys remain in this page memory while the connection page is open so you can start or check a notebook session.</p>
                   {selected.documentationUrl ? <a href={selected.documentationUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-8 items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-blue-900">Provider API documentation <ExternalLink size={12}/></a> : null}
                 </div>
               </div>
@@ -195,7 +233,7 @@ export default function DeployWizard() {
                     placeholder="Paste your provider API token"
                   />}
                   <p className="text-xs leading-5 text-slate-500">{selected.credentialHint || "Use a scoped credential with the minimum permissions needed for account and resource inspection."}</p>
-                  <p className="text-[11px] leading-5 text-slate-500">Credentials are cleared when the request completes. Re-enter them for a later check; Evechain has not saved a persistent provider credential.</p>
+                  <p className="text-[11px] leading-5 text-slate-500">Credentials are cleared from the input after the request. For Kaggle only, the key remains in this open page memory for session actions and is cleared when you leave this page or choose another provider; it is never stored in Evechain.</p>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Button type="submit" disabled={loading || !credentials.trim()}>{loading ? "Verifying…" : "Verify connection"}</Button>
@@ -214,10 +252,42 @@ export default function DeployWizard() {
             </div>
             <p className="mt-2 text-sm text-slate-500">{result.account?.email || result.account?.account || result.account?.project || "Provider account authorized"}. Credentials cleared; nothing has been stored.</p>
             {result.catalogMode === "inventory" ? <p className="mt-3 text-xs leading-5 text-slate-600">This provider adapter returns existing VPS inventory for your account rather than public plans to purchase.</p> : null}
-            <div className="mt-6 grid gap-6 lg:grid-cols-2">
+            {result.catalogMode === "notebooks" ? <div className="mt-6 space-y-5">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-sm font-semibold text-slate-900">Kaggle notebook compute</p>
+                <p className="mt-1 text-xs leading-5 text-slate-600">Your Kaggle account is connected. Choose a notebook you own to start an interactive session or inspect its current session state. Starting a session uses Kaggle's own quota and runtime limits.</p>
+                <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-semibold">
+                  <a href="https://www.kaggle.com/code/judeibor/notebook4cbeae0222/edit" target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:text-blue-900">Open the notebook you shared <ExternalLink size={12} className="inline"/></a>
+                  {String(result.account?.username || "").toLowerCase() === "judeibor" ? <Button type="button" size="sm" disabled={Boolean(kaggleBusy["judeibor/notebook4cbeae0222"])} onClick={() => kaggleSessionAction("startSession", "judeibor/notebook4cbeae0222")}>{kaggleBusy["judeibor/notebook4cbeae0222"] ? "Starting…" : "Start your notebook session"}</Button> : null}
+                </div>
+                {kaggleSessions["judeibor/notebook4cbeae0222"] ? <p className="mt-2 text-xs text-emerald-700">Session: {kaggleSessions["judeibor/notebook4cbeae0222"].status}</p> : null}
+                {kaggleErrors["judeibor/notebook4cbeae0222"] ? <p className="mt-2 text-xs text-rose-700" role="alert">{kaggleErrors["judeibor/notebook4cbeae0222"]}</p> : null}
+              </div>
+              <div>
+                <h4 className="text-sm font-semibold text-slate-900">Your Kaggle notebooks</h4>
+                <p className="mt-1 text-xs text-slate-500">Only notebooks visible to the connected account are shown.</p>
+                {Array.isArray(result.notebooks) && result.notebooks.length ? <div className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
+                  {result.notebooks.map((notebook: any) => <article key={notebook.ref} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="break-words text-sm font-semibold text-slate-900">{notebook.name}</p>
+                      <p className="mt-1 break-all text-xs text-slate-500">{notebook.ref} · {notebook.language}{notebook.version ? " · v" + notebook.version : ""}</p>
+                      {notebook.isPrivate ? <p className="mt-1 text-[10px] font-medium text-slate-500">Private notebook</p> : null}
+                      {kaggleSessions[notebook.ref] ? <p className="mt-1 text-xs font-medium text-emerald-700">Session: {kaggleSessions[notebook.ref].status}{kaggleSessions[notebook.ref].failureMessage ? " · " + kaggleSessions[notebook.ref].failureMessage : ""}</p> : null}
+                      {kaggleErrors[notebook.ref] ? <p className="mt-1 text-xs text-rose-700" role="alert">{kaggleErrors[notebook.ref]}</p> : null}
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <a href={notebook.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1.5 px-2 text-xs font-semibold text-blue-700">Open <ExternalLink size={12}/></a>
+                      <Button type="button" size="sm" disabled={Boolean(kaggleBusy[notebook.ref])} onClick={() => kaggleSessionAction("startSession", notebook.ref)}>{kaggleBusy[notebook.ref] ? "Working…" : "Start session"}</Button>
+                      <Button type="button" size="sm" variant="secondary" disabled={Boolean(kaggleBusy[notebook.ref])} onClick={() => kaggleSessionAction("sessionStatus", notebook.ref)}>Check status</Button>
+                    </div>
+                  </article>)}
+                </div> : <p className="mt-3 border-y border-slate-200 py-5 text-xs text-slate-500">No notebooks were returned. Check that this Kaggle account owns notebooks and the API key can access them.</p>}
+              </div>
+              <p className="border-t border-slate-200 pt-4 text-xs leading-6 text-slate-500">Kaggle compute is a temporary notebook runtime, not a permanent VPS. Session length, GPU/TPU access, concurrent sessions and availability are controlled by Kaggle. Your API key is kept only in this open page's memory for session actions, sent over HTTPS when you request an action, and cleared when you leave or choose another provider; it is never written to Evechain storage.</p>
+            </div> : <div className="mt-6 grid gap-6 lg:grid-cols-2">
               <div><h4 className="text-sm font-semibold text-slate-900">Available regions</h4><DataRows items={result.regions || []} kind="regions"/></div>
               <div><h4 className="text-sm font-semibold text-slate-900">{result.catalogMode === "inventory" ? "Existing VPS inventory" : "Available VPS plans"}</h4><DataRows items={result.plans || []} kind="plans"/></div>
-            </div>
+            </div>}
           </section> : null}
         </section>
 
