@@ -45,7 +45,7 @@ The Worker uses D1 through `DB`; Workers Builds previews use the isolated `evech
 
 ## Evechain portal accounts
 
-All portal pages render only after the server verifies the signed-in account session. Registration and login use PBKDF2 password hashes, random server-side sessions stored as token hashes in D1, HttpOnly / SameSite=Strict cookies, same-origin request checks and D1-backed rate limits. Every protected provider, deployment and live-status API checks that session again. Email ownership verification and account recovery are not enabled in this portal release; this account is currently scoped to Node Services and is not yet shared single sign-on for all Evechain products.
+All portal pages render only after the server verifies the signed-in account session. Registration and login use PBKDF2-SHA-256 password hashes at 100,000 iterations (the Cloudflare Workers Web Crypto runtime limit), random server-side sessions stored as token hashes in D1, HttpOnly / SameSite=Strict cookies, same-origin request checks and D1-backed rate limits. Every protected provider, deployment and live-status API checks that session again. Email ownership verification and account recovery are not enabled in this portal release; this account is currently scoped to Node Services and is not yet shared single sign-on for all Evechain products.
 
 The Node Agent retains its separate administrator authentication.
 
