@@ -1,5 +1,9 @@
 import { inspectProvider, listProviders } from './lib/cloud-providers.mjs';
 
+function listWorkspaceProviders() {
+  return listProviders().map(provider => ({ ...provider, accountInspection: true, serverProvisioning: false }));
+}
+
 function jsonResponse(status, payload) {
   return Response.json(payload, {
     status,
@@ -52,20 +56,21 @@ export default {
       const betaReady = betaBootstrapReady(env);
       return jsonResponse(200, {
         mode: 'cloud-provisioning',
-        ready: databaseReady && betaReady,
+        ready: false,
+        provisioningEnabled: false,
         databaseReady,
         betaBootstrapReady: betaReady,
-        providers: listProviders(),
+        providers: listWorkspaceProviders(),
         code: !databaseReady ? 'DEPLOYMENT_DATABASE_NOT_CONFIGURED' :
-          !betaReady ? 'BETA_BOOTSTRAP_NOT_CONFIGURED' : 'PROVISIONING_CONFIGURED',
+          !betaReady ? 'BETA_BOOTSTRAP_NOT_CONFIGURED' : 'VM_PROVISIONING_NOT_ACCEPTED',
         reason: !databaseReady ? 'The deployment database is not connected.' :
           !betaReady ? 'Cloud accounts can be checked, but VM creation is locked until the exact canonical Beta genesis, commitment, network ID, approved peers and pinned Core and Node Agent commits are configured.' :
-          'Provider integrations and the deployment database are available.'
+          'The Beta trust package is configured, but VM creation and automatic node bootstrap have not passed end-to-end acceptance.'
       });
     }
 
     if (url.pathname === '/api/providers' && request.method === 'GET') {
-      return jsonResponse(200, { providers: listProviders() });
+      return jsonResponse(200, { providers: listWorkspaceProviders() });
     }
 
     const providerMatch = url.pathname.match(/^\/api\/providers\/([a-z-]+)\/inspect$/);
