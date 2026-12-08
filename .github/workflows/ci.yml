@@ -32,3 +32,16 @@ jobs:
         run: bash -n scripts/setup-first-run.sh scripts/configure-beta-network.sh scripts/issue-admin-recovery-token.sh
       - name: Unit tests
         run: npm test
+
+  container-deploy:
+    name: Validate Docker deployment
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Prepare example Agent environment
+        run: cp deploy/node-console.env.docker.example deploy/node-console.env
+      - name: Validate Docker Compose configuration
+        run: docker compose -f deploy/docker-compose.yml config --quiet
+      - name: Build Node Agent image
+        run: docker build --file deploy/Dockerfile --tag evechain/node-agent:ci .
