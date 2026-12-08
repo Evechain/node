@@ -8,7 +8,7 @@ function request(path, method = 'GET') {
 
 test('deployment capabilities clearly report that cloud provisioning is not enabled', async () => {
   const response = await worker.fetch(request('/api/deployment/capabilities'), {
-    ASSETS: { fetch: async () => new Response('static asset') }
+    DB: {}, ASSETS: { fetch: async () => new Response('static asset') }
   });
 
   assert.equal(response.status, 200);
@@ -16,10 +16,11 @@ test('deployment capabilities clearly report that cloud provisioning is not enab
   const body = await response.json();
   assert.equal(body.mode, 'cloud-provisioning');
   assert.equal(body.ready, false);
-  assert.deepEqual(body.providers, []);
-  assert.equal(body.code, 'CLOUD_PROVISIONING_NOT_CONFIGURED');
-  assert.ok(body.plannedProviders.includes('aws'));
-  assert.ok(body.plannedProviders.includes('azure'));
+  assert.equal(body.databaseReady, true);
+  assert.equal(body.betaBootstrapReady, false);
+  assert.equal(body.code, 'BETA_BOOTSTRAP_NOT_CONFIGURED');
+  assert.deepEqual(body.providers.map(provider => provider.id), ['digitalocean', 'hetzner', 'vultr']);
+  assert.ok(body.providers.every(provider => provider.enabled === true));
 });
 
 test('deployment requests fail closed before accepting or using provider credentials', async () => {
