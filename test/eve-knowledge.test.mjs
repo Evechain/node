@@ -10,6 +10,10 @@ test("Eve gives a direct explanation for a VPS definition question", () => {
   assert.match(answer.body, /own operating system/i);
   assert.ok(answer.details.some(detail => /Common uses/i.test(detail)));
   assert.ok(answer.details.some(detail => /Evechain connection/i.test(detail)));
+  assert.ok(answer.sections.length >= 4);
+  assert.ok(answer.sections.some(section => /How a VPS works/i.test(section.heading)));
+  assert.ok(answer.sections.some(section => /Evechain/i.test(section.heading)));
+  assert.match(answer.sections.find(section => /How a VPS works/i.test(section.heading)).body, /hypervisor/i);
 });
 
 test("Eve recognizes common definition phrasings without confusing provider searches", () => {
