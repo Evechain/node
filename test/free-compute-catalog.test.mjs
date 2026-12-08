@@ -55,7 +55,12 @@ test("connected free VPS allowances carry payment requirements and only known ta
   assert.ok(aws?.tags.includes("Recommended"));
   assert.ok(aws?.tags.includes("Trial"));
   assert.ok(connected.some(item => item.tags.includes("Trial")));
-  assert.equal(connected.length, 20);
+  const kaggle = connected.find(item => item.providerId === "kaggle");
+  assert.ok(kaggle, "Kaggle should appear as a connected compute provider");
+  assert.ok(kaggle.tags.includes("Free"));
+  assert.match(kaggle.kind, /not a VPS/);
+  assert.match(kaggle.caveat, /not a persistent VPS/);
+  assert.equal(connected.length, 21);
   for (const item of connected) {
     assert.ok(!item.tags.includes("Fast"), item.id + " has unverified speed tag");
     assert.ok(!item.tags.includes("Secure"), item.id + " has unverified security tag");
