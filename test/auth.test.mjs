@@ -65,6 +65,27 @@ test('auth rejects cross-origin login attempts', async () => {
   }
 });
 
+test('auth requires the configured dashboard scheme when deployed behind HTTPS proxy', async () => {
+  const { dir, password } = await fixture();
+  try {
+    const auth = await createAuth(dir, { sameOriginOrigin: 'https://node.operator.example' });
+    const downgraded = {
+      headers: { origin: 'http://node.operator.example', host: 'node.operator.example', cookie: '' },
+      socket: { remoteAddress: '127.0.0.1' }
+    };
+    await assert.rejects(() => auth.login(downgraded, response(), password), /Cross-origin/);
+
+    const trusted = {
+      headers: { origin: 'https://node.operator.example', host: 'node.operator.example', cookie: '' },
+      socket: { remoteAddress: '127.0.0.1' }
+    };
+    const token = await auth.login(trusted, response(), password);
+    assert.equal(typeof token, 'string');
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('auth supports revocable bearer sessions for separately hosted portals', async () => {
   const { dir, password } = await fixture();
   try {
