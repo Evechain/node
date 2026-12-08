@@ -328,7 +328,7 @@ $('#preflight-button').addEventListener('click', async () => {
     $('#preflight-result').textContent = error.message;
   } finally {
     button.disabled = false;
-    button.innerHTML = 'Validate configuration <span>↗</span>';
+    button.textContent = 'Validate configuration';
   }
 });
 
@@ -352,7 +352,7 @@ $('#create-form').addEventListener('submit', async event => {
     $('#create-error').textContent = error.message;
   } finally {
     button.disabled = !preflightPassed;
-    button.innerHTML = 'Create and start node <span>→</span>';
+    button.textContent = 'Create and start node';
   }
 });
 
@@ -433,7 +433,7 @@ $('#setup-form').addEventListener('submit', async event => {
     $('#setup-error').textContent = error.message;
   } finally {
     button.disabled = false;
-    button.innerHTML = 'Create administrator <span>→</span>';
+    button.textContent = 'Create administrator';
   }
 });
 
@@ -478,7 +478,7 @@ $('#recovery-form').addEventListener('submit', async event => {
     $('#recovery-error').textContent = error.message;
   } finally {
     button.disabled = false;
-    button.innerHTML = 'Reset password <span>→</span>';
+    button.textContent = 'Reset password';
   }
 });
 
