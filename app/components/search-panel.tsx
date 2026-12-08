@@ -51,7 +51,7 @@ const PAGE_INDEX: SearchItem[] = [
   { title: "Network launch requirements", category: "Knowledge", description: "Learn why shared Beta network identity and bootstrap details are checked before provisioning.", href: "/guide", keywords: "genesis commitment bootstrap beta signer launch requirement network id", icon: Network, priority: 73 },
   { title: "Workspace settings", category: "Account", description: "Control appearance, device theme, density, motion and account preferences.", href: "/settings", keywords: "preferences profile settings dark light system theme appearance compact density reduce motion", icon: SlidersHorizontal, priority: 80 },
   { title: "Account security", category: "Account", description: "Review your Evechain account, sign-in options and session safety information.", href: "/settings", keywords: "login sign in signup register password email account session security github google oauth verification", icon: LockKeyhole, priority: 80 },
-  { title: "Search shortcuts", category: "Workspace", description: "Open EVE Intelligence from anywhere with Command or Control plus K.", href: "/search", keywords: "search find discover eve intelligence intelligent search keyboard shortcut", icon: Sparkles, priority: 70 }
+  { title: "Search shortcuts", category: "Workspace", description: "Open EVE Intelligence from anywhere with Command or Control plus K.", href: "/search", keywords: "search find discover eve intelligence intelligent search keyboard shortcut", icon: Search, priority: 70 }
 ];
 
 const DIRECTORY = FREE_COMPUTE_CATALOG as unknown as DirectoryEntry[];
