@@ -54,7 +54,8 @@ test('Linux server supports first-admin setup, login, authenticated API and logo
       EVECHAIN_NODE_DATA_DIR: dataDir,
       EVECHAIN_NODE_DASHBOARD_HOST: '127.0.0.1',
       EVECHAIN_NODE_DASHBOARD_PORT: String(port),
-      EVECHAIN_NODE_SETUP_TOKEN: setupToken
+      EVECHAIN_NODE_SETUP_TOKEN: setupToken,
+      EVECHAIN_NODE_ALLOWED_ORIGINS: 'https://portal.evechain.org'
     },
     stdio: 'ignore'
   });
@@ -78,6 +79,9 @@ test('Linux server supports first-admin setup, login, authenticated API and logo
       body: JSON.stringify({ token: setupToken, password })
     });
     assert.equal(setupResponse.status, 201);
+    const setupPayload = await setupResponse.json();
+    assert.equal(typeof setupPayload.sessionToken, 'string');
+    assert.ok(setupPayload.sessionToken.length >= 40);
     const sessionCookie = setupResponse.headers.get('set-cookie');
     assert.match(sessionCookie, /HttpOnly/);
     assert.match(sessionCookie, /SameSite=Strict/);
@@ -116,6 +120,41 @@ test('Linux server supports first-admin setup, login, authenticated API and logo
       headers: { cookie: sessionCookie.split(';')[0] }
     });
     assert.equal((await afterLogout.json()).authenticated, false);
+
+    const remotePreflight = await fetch(baseUrl + '/api/session', {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'https://portal.evechain.org',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'authorization,content-type'
+      }
+    });
+    assert.equal(remotePreflight.status, 204);
+    assert.equal(remotePreflight.headers.get('access-control-allow-origin'), 'https://portal.evechain.org');
+    assert.match(remotePreflight.headers.get('access-control-allow-headers'), /Authorization/i);
+
+    const remoteLogin = await fetch(baseUrl + '/api/session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'https://portal.evechain.org' },
+      body: JSON.stringify({ password })
+    });
+    assert.equal(remoteLogin.status, 200);
+    assert.equal(remoteLogin.headers.get('access-control-allow-origin'), 'https://portal.evechain.org');
+    const remoteSession = await remoteLogin.json();
+    assert.equal(typeof remoteSession.sessionToken, 'string');
+
+    const remoteBootstrap = await fetch(baseUrl + '/api/bootstrap', {
+      headers: {
+        origin: 'https://portal.evechain.org',
+        authorization: 'Bearer ' + remoteSession.sessionToken
+      }
+    });
+    assert.equal(remoteBootstrap.status, 200);
+
+    const rejectedOrigin = await fetch(baseUrl + '/api/session', {
+      headers: { origin: 'https://untrusted.example' }
+    });
+    assert.equal(rejectedOrigin.status, 403);
 
     const record = JSON.parse(await fs.readFile(path.join(dataDir, 'admin.json'), 'utf8'));
     assert.equal(record.algorithm, 'scrypt');
