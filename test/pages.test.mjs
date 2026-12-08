@@ -46,7 +46,8 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
   assert.match(search, /eve-intelligence-web-sources/);
   assert.match(search, /webResearch\.sources\.length > 0 && webResearch\.keyPoints\.length > 0/);
   assert.match(search, /No relevant public sources matched this question/);
-  assert.doesNotMatch(search, /WEB RESEARCH · MODEL-FREE|0 sources|There was not enough matching source text to draft an answer/);
+  assert.doesNotMatch(search, /WEB RESEARCH · MODEL-FREE|EVE draft answer|0 sources|There was not enough matching source text to draft an answer/);
+  assert.match(search, /Research findings/);
   assert.match(search, /if \(!query\.trim\(\)\) return \[\]/);
   assert.match(search, /activeCategory/);
   assert.match(search, /aria-live="polite"/);
