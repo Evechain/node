@@ -54,7 +54,7 @@ export default function OperatorConsoleMarkup(){
             <h3 id="provider-connect-title">Connect your cloud account</h3>
             <p id="provider-connect-description" className="muted small">Your token is sent securely to Evechain to check your account and available server options. It is not saved.</p>
             <form id="provider-inspect-form" className="stack">
-              <div className="field"><label htmlFor="provider-api-token">Cloud API token</label><input id="provider-api-token" type="password" autoComplete="off" required minLength="12" /><small>Create a scoped API token in your provider dashboard. Never use your account password.</small></div>
+              <div className="field"><label htmlFor="provider-api-token">Cloud API token</label><input id="provider-api-token" type="password" autoComplete="off" required minLength={12} /><small>Create a scoped API token in your provider dashboard. Never use your account password.</small></div>
               <button id="provider-inspect-submit" className="button primary full" type="submit">Verify account and load server options</button>
             </form>
             <div id="provider-inspect-result" className="result-box hidden" role="status"></div>
@@ -67,7 +67,7 @@ export default function OperatorConsoleMarkup(){
           </div>
 
           <div className="billing-note">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.8" y="4.5" width="14.4" height="11" rx="1.8"/><path d="M2.8 8h14.4M6 12h3"/></svg>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.8" y="4.5" width="14.4" height={11} rx="1.8"/><path d="M2.8 8h14.4M6 12h3"/></svg>
             <p><strong>You pay the cloud provider directly.</strong> Your provider charges your account for the VM, storage, public IP and network usage. Evechain does not resell the server.</p>
           </div>
 
@@ -101,8 +101,8 @@ export default function OperatorConsoleMarkup(){
             <p className="muted small">Enter the one-time setup code for this Node Agent, then choose a password.</p>
           </div>
           <div className="field"><label htmlFor="setup-token">One-time setup code</label><input id="setup-token" type="password" autoComplete="one-time-code" required /></div>
-          <div className="field"><label htmlFor="setup-password">Create a password</label><input id="setup-password" type="password" autoComplete="new-password" minLength="20" required /><small>Use at least 20 characters.</small></div>
-          <div className="field"><label htmlFor="setup-password-confirm">Confirm password</label><input id="setup-password-confirm" type="password" autoComplete="new-password" minLength="20" required /></div>
+          <div className="field"><label htmlFor="setup-password">Create a password</label><input id="setup-password" type="password" autoComplete="new-password" minLength={20} required /><small>Use at least 20 characters.</small></div>
+          <div className="field"><label htmlFor="setup-password-confirm">Confirm password</label><input id="setup-password-confirm" type="password" autoComplete="new-password" minLength={20} required /></div>
           <button className="button primary full" type="submit">Create administrator</button>
           <p id="setup-error" className="form-error" role="alert"></p>
         </form>
@@ -118,8 +118,8 @@ export default function OperatorConsoleMarkup(){
         <form id="recovery-form" className="stack hidden">
           <div className="form-heading"><p className="eyebrow">ACCOUNT RECOVERY</p><h3>Reset your password</h3><p className="muted small">Enter the one-time recovery code issued for this Node Agent.</p></div>
           <div className="field"><label htmlFor="recovery-token">Recovery code</label><input id="recovery-token" type="password" autoComplete="one-time-code" required /></div>
-          <div className="field"><label htmlFor="recovery-password">New password</label><input id="recovery-password" type="password" autoComplete="new-password" minLength="20" required /></div>
-          <div className="field"><label htmlFor="recovery-password-confirm">Confirm new password</label><input id="recovery-password-confirm" type="password" autoComplete="new-password" minLength="20" required /></div>
+          <div className="field"><label htmlFor="recovery-password">New password</label><input id="recovery-password" type="password" autoComplete="new-password" minLength={20} required /></div>
+          <div className="field"><label htmlFor="recovery-password-confirm">Confirm new password</label><input id="recovery-password-confirm" type="password" autoComplete="new-password" minLength={20} required /></div>
           <button className="button primary full" type="submit">Reset password</button>
           <button className="button text-button full" id="back-to-login" type="button">Back to sign in</button>
           <p id="recovery-error" className="form-error" role="alert"></p>
@@ -145,7 +145,7 @@ export default function OperatorConsoleMarkup(){
       <div className="side-label">WORKSPACE</div>
       <nav className="nav" aria-label="Main navigation">
         <button className="nav-item active" type="button" data-view="overview">
-          <span className="nav-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="2.5" y="2.5" width="6" height="6" rx="1"/><rect x="11.5" y="2.5" width="6" height="6" rx="1"/><rect x="2.5" y="11.5" width="6" height="6" rx="1"/><rect x="11.5" y="11.5" width="6" height="6" rx="1"/></svg></span>
+          <span className="nav-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="2.5" y="2.5" width={6} height={6} rx="1"/><rect x="11.5" y="2.5" width={6} height={6} rx="1"/><rect x="2.5" y="11.5" width={6} height={6} rx="1"/><rect x="11.5" y="11.5" width={6} height={6} rx="1"/></svg></span>
           <span>Overview</span>
         </button>
         <button className="nav-item" type="button" data-view="create">
@@ -218,7 +218,7 @@ export default function OperatorConsoleMarkup(){
 
           <div id="empty-state" className="empty-state panel">
             <div className="empty-illustration" aria-hidden="true">
-              <svg viewBox="0 0 48 48"><rect x="7" y="8" width="34" height="13" rx="2.5"/><rect x="7" y="27" width="34" height="13" rx="2.5"/><path d="M13 14.5h.1M18 14.5h.1M13 33.5h.1M18 33.5h.1M25 14.5h10M25 33.5h10"/></svg>
+              <svg viewBox="0 0 48 48"><rect x="7" y="8" width={34} height={13} rx="2.5"/><rect x="7" y="27" width={34} height={13} rx="2.5"/><path d="M13 14.5h.1M18 14.5h.1M13 33.5h.1M18 33.5h.1M25 14.5h10M25 33.5h10"/></svg>
             </div>
             <p className="eyebrow">NODE NOT PROVISIONED</p>
             <h2>No node has been created</h2>
@@ -276,12 +276,12 @@ export default function OperatorConsoleMarkup(){
                 <div className="form-section">
                   <div className="form-step"><span>01</span><div><h3>Operator and endpoint</h3><p className="muted">Identify this host and its public network addresses.</p></div></div>
                   <div className="form-grid">
-                    <div className="field"><label htmlFor="operator-id">Operator ID <b>*</b></label><input id="operator-id" name="operatorId" placeholder="operator-yourname" minLength="3" maxLength="64" required /><small>Use a unique, permanent operator identifier.</small></div>
-                    <div className="field"><label htmlFor="node-name">Node display name <b>*</b></label><input id="node-name" name="nodeName" value="Evechain Beta RPC" maxLength="80" required /></div>
+                    <div className="field"><label htmlFor="operator-id">Operator ID <b>*</b></label><input id="operator-id" name="operatorId" placeholder="operator-yourname" minLength={3} maxLength={64} required /><small>Use a unique, permanent operator identifier.</small></div>
+                    <div className="field"><label htmlFor="node-name">Node display name <b>*</b></label><input id="node-name" name="nodeName" value="Evechain Beta RPC" maxLength={80} required /></div>
                     <div className="field"><label htmlFor="public-host">Public P2P hostname <b>*</b></label><input id="public-host" name="publicHost" value="p2p.node.evechain.org" required /><small>DNS must resolve to this server.</small></div>
                     <div className="field"><label htmlFor="public-api">Public HTTPS RPC URL <b>*</b></label><input id="public-api" name="publicApiUrl" type="url" value="https://rpc.node.evechain.org" required /><small>Configure a TLS proxy to the local API port.</small></div>
-                    <div className="field"><label htmlFor="p2p-port">Public P2P TCP port</label><input id="p2p-port" name="p2pPort" type="number" min="1024" max="65535" value="9000" required /></div>
-                    <div className="field"><label htmlFor="api-port">Local API port</label><input id="api-port" name="apiPort" type="number" min="1024" max="65535" value="8080" required /><small>Bound to 127.0.0.1 only.</small></div>
+                    <div className="field"><label htmlFor="p2p-port">Public P2P TCP port</label><input id="p2p-port" name="p2pPort" type="number" min={1024} max={65535} value="9000" required /></div>
+                    <div className="field"><label htmlFor="api-port">Local API port</label><input id="api-port" name="apiPort" type="number" min={1024} max={65535} value="8080" required /><small>Bound to 127.0.0.1 only.</small></div>
                   </div>
                 </div>
 
@@ -303,10 +303,10 @@ export default function OperatorConsoleMarkup(){
                 <div className="form-section">
                   <div className="form-step"><span>03</span><div><h3>Protect the node identity</h3><p className="muted">The encrypted node key and passphrase remain on this server.</p></div></div>
                   <div className="form-grid">
-                    <div className="field"><label htmlFor="node-passphrase">Key passphrase <b>*</b></label><input id="node-passphrase" type="password" autoComplete="new-password" minLength="20" placeholder="At least 20 characters" required /><small>Use a strong, unique passphrase and back it up securely.</small></div>
-                    <div className="field"><label htmlFor="node-passphrase-confirm">Confirm passphrase <b>*</b></label><input id="node-passphrase-confirm" type="password" autoComplete="new-password" minLength="20" required /></div>
+                    <div className="field"><label htmlFor="node-passphrase">Key passphrase <b>*</b></label><input id="node-passphrase" type="password" autoComplete="new-password" minLength={20} placeholder="At least 20 characters" required /><small>Use a strong, unique passphrase and back it up securely.</small></div>
+                    <div className="field"><label htmlFor="node-passphrase-confirm">Confirm passphrase <b>*</b></label><input id="node-passphrase-confirm" type="password" autoComplete="new-password" minLength={20} required /></div>
                   </div>
-                  <div className="secure-note"><span className="secure-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="4" y="8.5" width="12" height="9" rx="1.5"/><path d="M6.5 8.5V6a3.5 3.5 0 0 1 7 0v2.5M10 12v2"/></svg></span><div><strong>Private keys remain on the operator host</strong><p>The controller writes the encrypted identity and passphrase file with owner-only permissions. The dashboard does not provide a private-key export endpoint.</p></div></div>
+                  <div className="secure-note"><span className="secure-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="4" y="8.5" width={12} height={9} rx="1.5"/><path d="M6.5 8.5V6a3.5 3.5 0 0 1 7 0v2.5M10 12v2"/></svg></span><div><strong>Private keys remain on the operator host</strong><p>The controller writes the encrypted identity and passphrase file with owner-only permissions. The dashboard does not provide a private-key export endpoint.</p></div></div>
                 </div>
 
                 <div className="form-actions">
@@ -380,7 +380,7 @@ export default function OperatorConsoleMarkup(){
               <pre id="provider-json" className="json-output"></pre>
             </div>
             <div className="secure-note">
-              <span className="secure-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="4" y="8.5" width="12" height="9" rx="1.5"/><path d="M6.5 8.5V6a3.5 3.5 0 0 1 7 0v2.5"/></svg></span>
+              <span className="secure-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="4" y="8.5" width={12} height={9} rx="1.5"/><path d="M6.5 8.5V6a3.5 3.5 0 0 1 7 0v2.5"/></svg></span>
               <div><strong>Key custody boundary</strong><p>Only the encrypted node key and passphrase file exist in the private identity directory. The public provider record contains no signing secret and does not grant consensus authority.</p></div>
             </div>
           </div>

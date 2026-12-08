@@ -1,4 +1,13 @@
-export default function PageHeading({ eyebrow, title, description, children }) {
+import type { ReactNode } from "react";
+
+type PageHeadingProps={
+  eyebrow:string;
+  title:string;
+  description:string;
+  children?:ReactNode;
+};
+
+export default function PageHeading({eyebrow,title,description,children}:PageHeadingProps){
   return (
     <header className="mb-9 flex flex-col gap-5 border-b border-slate-200 pb-8 md:mb-11 md:flex-row md:items-end md:justify-between">
       <div className="max-w-3xl">

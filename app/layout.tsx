@@ -19,11 +19,12 @@ export const metadata = {
 async function resolveAccount() {
   try {
     const { env } = getCloudflareContext();
-    const available = await accountSchemaReady(env.DB);
+    const db = (env as unknown as { DB: unknown }).DB;
+    const available = await accountSchemaReady(db);
     if (!available) return { account: null, available: false };
     const cookieStore = await cookies();
     const token = cookieStore.get("evechain_account_session")?.value;
-    return { account: await getAccountFromToken(env.DB, token), available: true };
+    return { account: await getAccountFromToken(db, token), available: true };
   } catch {
     return { account: null, available: false };
   }

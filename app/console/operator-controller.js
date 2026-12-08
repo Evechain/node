@@ -715,3 +715,5 @@ async function initialize() {
   }
 }
 initialize();
+
+export {};

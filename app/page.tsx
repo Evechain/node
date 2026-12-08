@@ -52,7 +52,11 @@ export default function HomePage(){
   </section>
   <section className="border-b border-slate-200 bg-white">
    <div className="mx-auto grid max-w-[1440px] gap-6 px-5 py-7 sm:grid-cols-3 sm:px-8 lg:px-12">
-    {[[Cloud,"One provider at a time","Connect only the cloud you want to use."],[ClipboardCheck,"Direct provider billing","Your cloud account remains the payer."],[ShieldCheck,"No signer privileges","The guided flow is for non-signing nodes."]].map(([Icon,title,detail],index)=><div key={title} className={"flex items-start gap-4 "+(index?"sm:border-l sm:border-slate-200 sm:pl-7":"")}><Icon size={19} className="mt-0.5 shrink-0 text-blue-700"/><div><p className="text-sm font-semibold text-slate-900">{title}</p><p className="mt-1 text-xs leading-5 text-slate-500">{detail}</p></div></div>)}
+    {[
+      {icon:Cloud,title:"One provider at a time",detail:"Connect only the cloud you want to use."},
+      {icon:ClipboardCheck,title:"Direct provider billing",detail:"Your cloud account remains the payer."},
+      {icon:ShieldCheck,title:"No signer privileges",detail:"The guided flow is for non-signing nodes."}
+    ].map(({icon:Icon,title,detail},index)=><div key={title} className={"flex items-start gap-4 "+(index?"sm:border-l sm:border-slate-200 sm:pl-7":"")}><Icon size={19} className="mt-0.5 shrink-0 text-blue-700"/><div><p className="text-sm font-semibold text-slate-900">{title}</p><p className="mt-1 text-xs leading-5 text-slate-500">{detail}</p></div></div>)}
    </div>
   </section>
   <section className="mx-auto max-w-[1440px] px-5 py-20 sm:px-8 lg:px-12 lg:py-24">
