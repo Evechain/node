@@ -57,7 +57,7 @@ test("every public page is protected by the Evechain account session",async()=>{
 
 test("portal password hashing stays within the Cloudflare Workers PBKDF2 limit",async()=>{
   const auth=await fs.readFile(path.join(root,"lib/account-auth.mjs"),"utf8");
-  const match=auth.match(/const PASSWORD_ITERATIONS = ([0-9_]+);/)/);
+  const match=auth.match(/const PASSWORD_ITERATIONS = ([0-9_]+);/);
   assert.ok(match,"password iteration count must be explicit");
   const iterations=Number(match[1].replaceAll("_",""));
   assert.ok(iterations>0 && iterations<=100000,"PBKDF2 iterations must not exceed the Workers Web Crypto limit");
