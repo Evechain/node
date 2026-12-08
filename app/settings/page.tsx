@@ -11,7 +11,8 @@ export default async function SettingsPage() {
   let account = null;
   try {
     const { env } = getCloudflareContext();
-    const db = env.DB;
+    const runtimeEnv = env as unknown as { DB: unknown };
+    const db = runtimeEnv.DB;
     if (await accountSchemaReady(db)) {
       const cookieStore = await cookies();
       const token = cookieStore.get("evechain_account_session")?.value;
