@@ -178,3 +178,120 @@ html.dark .app-shell-error { border-color: #7f1d1d; background: #351d28; color: 
   .app-topbar-account { display: none; }
   .app-sidebar { width: min(292px,86vw); }
 }
+
+/* Motion system: short, subtle and disabled for reduced-motion preferences. */
+@keyframes eve-page-enter {
+  from { opacity: 0; transform: translate3d(0, 9px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes eve-soft-enter {
+  from { opacity: 0; transform: translate3d(0, 5px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes eve-scale-enter {
+  from { opacity: 0; transform: scale(.985); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-main-content > main {
+    animation: eve-page-enter .34s cubic-bezier(.2,.7,.25,1) both;
+  }
+  .app-main-content > footer {
+    animation: eve-soft-enter .42s .08s ease-out both;
+  }
+  .app-nav-group {
+    animation: eve-soft-enter .3s ease-out both;
+  }
+  .app-nav-group:nth-child(2) { animation-delay: .035s; }
+  .app-nav-group:nth-child(3) { animation-delay: .07s; }
+  .app-global-search:focus-visible {
+    border-color: #93baf4;
+    box-shadow: 0 0 0 3px rgb(37 99 235 / .10);
+  }
+  .app-main-content main section,
+  .app-main-content main aside {
+    animation: eve-soft-enter .32s ease-out both;
+  }
+  .app-main-content main section:nth-of-type(2),
+  .app-main-content main aside:nth-of-type(2) { animation-delay: .045s; }
+  .app-main-content main section:nth-of-type(3) { animation-delay: .08s; }
+  .app-main-content button,
+  .app-main-content a,
+  .app-sidebar a,
+  .app-sidebar button {
+    transition:
+      color .16s ease,
+      background-color .16s ease,
+      border-color .16s ease,
+      box-shadow .16s ease,
+      opacity .16s ease,
+      transform .16s ease;
+  }
+  .app-main-content button:active,
+  .app-main-content a[role="button"]:active {
+    transform: translateY(1px) scale(.99);
+  }
+  .app-main-content input,
+  .app-main-content select,
+  .app-main-content textarea {
+    transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
+  }
+  .app-main-content input:hover,
+  .app-main-content select:hover,
+  .app-main-content textarea:hover {
+    border-color: #cbd5e1;
+    outline: none;
+    box-shadow: none;
+  }
+  .app-main-content input:focus,
+  .app-main-content select:focus,
+  .app-main-content textarea:focus {
+    border-color: #60a5fa;
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(37 99 235 / .12);
+  }
+  .app-main-content [aria-live="polite"] > * {
+    animation: eve-soft-enter .24s ease-out both;
+  }
+  .app-main-content article,
+  .app-main-content .group {
+    transition: background-color .16s ease, border-color .16s ease;
+  }
+  .app-main-content .group:hover {
+    transform: translateY(-1px);
+  }
+  .app-sidebar.is-open {
+    box-shadow: 18px 0 60px rgb(15 23 42 / .12);
+  }
+  .app-sidebar-backdrop.is-open {
+    animation: eve-scale-enter .18s ease-out both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-main-content > main,
+  .app-main-content > footer,
+  .app-nav-group,
+  .app-main-content main section,
+  .app-main-content main aside,
+  .app-main-content [aria-live="polite"] > * {
+    animation: none !important;
+    transform: none !important;
+  }
+  .app-main-content button,
+  .app-main-content a,
+  .app-main-content input,
+  .app-main-content select,
+  .app-main-content textarea,
+  .app-sidebar,
+  .app-sidebar-backdrop,
+  .app-nav-link {
+    transition: none !important;
+  }
+}
+html.reduce-motion .app-main-content *,
+html.reduce-motion .app-sidebar,
+html.reduce-motion .app-sidebar-backdrop {
+  animation: none !important;
+  transition: none !important;
+}
+
