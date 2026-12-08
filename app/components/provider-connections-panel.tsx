@@ -52,6 +52,7 @@ export default function ProviderConnectionsPanel() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Provider disconnect failed.");
       setProviders(current => current.filter(item => item.id !== provider.id));
+      window.dispatchEvent(new Event("evechain-provider-connections-changed"));
       setNotice(provider.name + " has been disconnected from this Evechain account.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Provider disconnect failed.");
