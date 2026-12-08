@@ -47,7 +47,7 @@ const tagStyle: Record<string, string> = {
 };
 
 function matches(item: Entry, query: string) {
-  const terms = query.trim().toLocaleLowerCase().split(/\\s+/).filter(Boolean);
+  const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   if (!terms.length) return true;
   const content = [
     item.name, item.providerId, item.kind, item.summary, item.specs,
