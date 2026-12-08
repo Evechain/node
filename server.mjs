@@ -121,7 +121,7 @@ const server = http.createServer(async (request, response) => {
     return response.end();
   }
   if (route === '/api/healthz' && request.method === 'GET') {
-    return sendJson(response, 200, { ok: true, service: 'evechain-node-console' });
+    return sendJson(response, 200, { ok: true, service: 'evechain-node-agent', apiVersion: 1, capabilities: ['beta-full-node', 'remote-portal', 'bearer-session'] });
   }
   if (route === '/api/session' && request.method === 'GET') {
     return sendJson(response, 200, auth.status(request));
