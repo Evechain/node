@@ -270,9 +270,12 @@ test("Exoscale request signatures and instance type fields match the documented 
     seen.push({ url: String(url), options });
     const auth = options.headers.authorization;
     assert.match(auth, /^EXO2-HMAC-SHA256 credential=exoscale-test-key,expires=/);
-    const expiry = auth.match(/expires=(\\d+)/)[1];
+    const expiryMatch = /expires=([0-9]+)/.exec(auth);
+    assert.ok(expiryMatch, "Exoscale authorization must include an expiry");
+    const expiry = expiryMatch[1];
     const pathname = new URL(String(url)).pathname;
-    const expected = createHmac("sha256", secret).update("GET " + pathname + "\\n\\n\\n\\n" + expiry).digest("base64");
+    const signedParts = "GET " + pathname + String.fromCharCode(10, 10, 10, 10) + expiry;
+    const expected = createHmac("sha256", secret).update(signedParts).digest("base64");
     assert.equal(auth.match(/signature=([^,]+)/)[1], expected);
     if (pathname.endsWith("/instance")) return Response.json({ instances: [] });
     if (pathname.endsWith("/zone")) return Response.json({ zones: [{ name: "ch-gva-2", description: "Geneva" }] });
