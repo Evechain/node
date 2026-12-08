@@ -215,12 +215,13 @@ test("Cherry Servers uses documented team, region and virtual-plan response fiel
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
     assert.equal(options.headers.authorization, "Bearer cherry-read-token-123");
-    if (String(url).includes("/teams")) return Response.json([{ id: 17, name: "Evechain team" }]);
+    if (String(url).includes("/teams?")) return Response.json([{ id: 17, name: "Evechain team" }]);
     if (String(url).includes("/regions")) return Response.json([{ id: 1, name: "Germany", slug: "DE-FRA", location: "Frankfurt" }]);
-    if (String(url).includes("/plans")) return Response.json([{
-      id: 4, slug: "cloud-small", title: "Cloud Small", type: "virtual",
-      specs: { vcpus: { value: 2 }, memory: { value: 4, unit: "GB" }, storage: { value: 60, unit: "GB" } },
-      pricing: [{ unit: "Monthly", price: 12, currency: "EUR" }]
+    if (String(url).includes("/teams/17/plans")) return Response.json([{
+      id: 4, slug: "cloud-small", title: "Cloud Small", type: "virtual", disabled: false,
+      specs: { vcpus: { value: 2, unit: "vCPU" }, memory: { value: 4, unit: "GB" }, storage: { value: 60, unit: "GB" } },
+      pricing: [{ unit: "Monthly", price: 12, currency: "EUR" }],
+      available_regions: [{ slug: "DE-FRA", name: "Germany" }]
     }]);
     return Response.json({}, { status: 404 });
   };
