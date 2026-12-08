@@ -47,7 +47,7 @@ export default function SearchPanel() {
     return INDEX.filter(item => {
       const categoryMatch = category === "All" || item.category === category;
       const text = (item.title + " " + item.description + " " + item.keywords).toLocaleLowerCase();
-      const terms = normalized.split(/\\s+/).filter(Boolean);
+      const terms = normalized.split(/\s+/).filter(Boolean);
       const queryMatch = !terms.length || terms.every(term => text.includes(term));
       return categoryMatch && queryMatch;
     }).slice(0, 30);
