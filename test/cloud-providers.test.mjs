@@ -141,7 +141,7 @@ test("Contabo JSON credentials are exchanged and account inventory is read witho
     calls.push({ url: String(url), options });
     if (String(url).includes("/protocol/openid-connect/token")) return Response.json({ access_token: "contabo-read-access" });
     assert.equal(options.headers.authorization, "Bearer contabo-read-access");
-    return Response.json({ data: [{ instanceId: "cvps-1", productName: "Cloud VPS 10", cpuCores: 4, ramMb: 8192, diskSize: 100, region: "EU" }] });
+    return Response.json({ data: [{ instanceId: 145607, displayName: "Cloud VPS 10", productId: "VPS M", cpuCores: 4, ramMb: 8192, diskMb: 102400, region: "EU", regionName: "Germany" }] });
   };
   try {
     const result = await inspectProvider("contabo", JSON.stringify({
@@ -149,6 +149,8 @@ test("Contabo JSON credentials are exchanged and account inventory is read witho
     }));
     assert.equal(result.catalogMode, "inventory");
     assert.equal(result.plans[0].vcpus, 4);
+    assert.equal(result.plans[0].memoryMb, 8192);
+    assert.equal(result.plans[0].diskGb, 100);
     assert.equal(calls.length, 4);
   } finally {
     globalThis.fetch = originalFetch;
