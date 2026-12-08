@@ -376,10 +376,10 @@ export default function SearchPanel() {
               </div>
             </section>
           ) : (
-            <section className="eve-intelligence-results" aria-label="Search results">
+            <section className="eve-intelligence-results" aria-label={definitionQuestion ? "Documentation" : "Search results"}>
               <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 dark:border-slate-700 sm:flex-row sm:items-end sm:justify-between">
                 <div className="min-w-0">
-                  <div className="eve-intelligence-section-label"><Search size={13}/> SEARCH RESULTS</div>
+                  <div className="eve-intelligence-section-label"><Search size={13}/> {definitionQuestion ? "DOCUMENTATION" : "SEARCH RESULTS"}</div>
                   <h2 className="mt-2 break-words text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">
                     {knowledgeAnswer
                       ? knowledgeAnswer.title
@@ -390,7 +390,7 @@ export default function SearchPanel() {
                           : "No exact matches for “" + query.trim() + "”"}
                   </h2>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {knowledgeAnswer ? "A plain-language explanation." : definitionQuestion ? "Eve is looking for reliable information about this concept." : matchingResults.length ? "Ranked by title relevance, related terms and query coverage." : "Try a provider name, a shorter phrase or one of the suggested searches below."}
+                    {knowledgeAnswer ? "Reference documentation for this concept." : definitionQuestion ? "Eve is checking reliable sources for this topic." : matchingResults.length ? "Ranked by title relevance, related terms and query coverage." : "Try a provider name, a shorter phrase or one of the suggested searches below."}
                   </p>
                 </div>
                 {!definitionQuestion && (
@@ -444,7 +444,7 @@ export default function SearchPanel() {
                 </>
               ) : null}
 
-              <section className="eve-intelligence-answer" aria-label="Eve answer" aria-live="polite">
+              <section className="eve-intelligence-answer" aria-label={definitionQuestion ? "Eve documentation" : "Eve answer"} aria-live="polite">
                 <div className="eve-intelligence-answer-heading">
                   <span className="eve-intelligence-answer-icon" aria-hidden="true"><Bot size={18}/></span>
                   <span className="eve-intelligence-answer-identity">
