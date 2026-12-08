@@ -9,6 +9,12 @@ let networkBootstrap = null;
 const API_STORAGE_KEY = 'evechain-node-agent-url';
 let apiBaseUrl = window.location.origin;
 let sessionToken = null;
+try {
+  const savedAgentUrl = localStorage.getItem(API_STORAGE_KEY);
+  if (savedAgentUrl) apiBaseUrl = normalizeAgentUrl(savedAgentUrl);
+} catch {
+  localStorage.removeItem(API_STORAGE_KEY);
+}
 
 function normalizeAgentUrl(value) {
   let parsed;
