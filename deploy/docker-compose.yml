@@ -1,0 +1,30 @@
+services:
+  evechain-node-agent:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: evechain/node-agent:local
+    container_name: evechain-node-agent
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - ./node-console.env
+    environment:
+      NODE_ENV: production
+      EVECHAIN_CORE_PATH: /opt/evechain/core
+      EVECHAIN_NODE_DATA_DIR: /var/lib/evechain-node-console
+      EVECHAIN_NODE_DASHBOARD_HOST: 127.0.0.1
+      EVECHAIN_NODE_DASHBOARD_PORT: "8787"
+      EVECHAIN_BETA_GENESIS_FILE: /etc/evechain/beta/genesis.json
+      EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE: /etc/evechain/beta/bootstrap-peers.json
+    volumes:
+      - ${EVECHAIN_CORE_HOST_PATH:-/opt/evechain/core}:/opt/evechain/core:ro
+      - ${EVECHAIN_NODE_DATA_HOST_PATH:-./data}:/var/lib/evechain-node-console
+      - ${EVECHAIN_BETA_HOST_PATH:-./beta}:/etc/evechain/beta:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
