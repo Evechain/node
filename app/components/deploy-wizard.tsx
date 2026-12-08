@@ -30,7 +30,8 @@ function formatPlan(plan: any) {
     plan.vcpus ? plan.vcpus + " vCPU" : null,
     formatMemory(plan),
     plan.diskGb ? plan.diskGb + " GB disk" : null,
-    plan.priceMonthly ? plan.priceMonthly + "/month" : null
+    plan.priceMonthly ? plan.priceMonthly + "/month" : null,
+    plan.priceHourly ? plan.priceHourly + "/hour" : null
   ].filter(Boolean).join(" · ");
 }
 
