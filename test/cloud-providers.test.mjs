@@ -576,7 +576,7 @@ test("Kaggle also accepts the current bearer API access-token format", async () 
     }));
     assert.equal(result.account.username, "judeibor");
     assert.equal(result.notebooks.length, 1);
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 3);
   } finally {
     globalThis.fetch = originalFetch;
   }
