@@ -297,7 +297,7 @@ export default function SearchPanel() {
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
                 {suggestions.map(suggestion => (
-                  <button key={suggestion} type="button" onClick={() => setQuery(suggestion)}
+                  <button key={suggestion} type="button" onClick={() => { setQuery(suggestion); setActiveCategory("All"); }}
                     className="eve-intelligence-suggestion">
                     {suggestion}<ArrowUpRight size={13}/>
                   </button>
@@ -324,7 +324,7 @@ export default function SearchPanel() {
                   </p>
                 </div>
                 <span className="shrink-0 text-xs font-medium tabular-nums text-slate-400">
-                  {filteredResults.length} shown in this view
+                  {Math.min(filteredResults.length, results.length)} of {filteredResults.length} shown
                 </span>
               </div>
 
@@ -388,7 +388,7 @@ export default function SearchPanel() {
                   </div>
                   <div className="mt-6 flex flex-wrap justify-center gap-2">
                     {suggestions.slice(0, 3).map(suggestion => (
-                      <button key={suggestion} type="button" onClick={() => setQuery(suggestion)}
+                      <button key={suggestion} type="button" onClick={() => { setQuery(suggestion); setActiveCategory("All"); }}
                         className="eve-intelligence-suggestion">{suggestion}<ArrowUpRight size={13}/></button>
                     ))}
                   </div>
