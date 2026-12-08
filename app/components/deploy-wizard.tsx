@@ -52,7 +52,7 @@ function DataRows({ items, kind }: { items: any[]; kind: "regions" | "plans" }) 
 }
 
 function normalize(value: string) {
-  return value.toLocaleLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  return value.toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 const providerKeywords: Record<string, string> = {
@@ -120,7 +120,7 @@ export default function DeployWizard() {
   const filteredProviders = useMemo(() => {
     const query = normalize(providerSearch);
     if (!query) return providers;
-    const terms = query.split(/\\s+/).filter(Boolean);
+    const terms = query.split(/\s+/).filter(Boolean);
     return providers.filter(provider => {
       const text = normalize(provider.name + " " + provider.id + " " + (providerKeywords[provider.id] || ""));
       return terms.every(term => text.includes(term) || text.split(" ").some(word => word.startsWith(term)));
