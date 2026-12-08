@@ -8,7 +8,7 @@ ENV NODE_ENV=production \
     EVECHAIN_NODE_DASHBOARD_PORT=8787
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends bash ca-certificates git \
+    && apt-get install -y --no-install-recommends bash ca-certificates git python3 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 10001 evechain \
     && useradd --system --uid 10001 --gid evechain --home-dir /var/lib/evechain --create-home --shell /usr/sbin/nologin evechain
