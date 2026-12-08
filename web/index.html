@@ -2,65 +2,150 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#171426">
   <meta name="description" content="Evechain Node Console — manage an independently operated Beta node.">
   <title>Evechain Node Console</title>
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="icon" href="/evechain-mark.svg" type="image/svg+xml">\n  <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
   <main id="login-screen" class="login-shell">
     <section class="login-aside" aria-label="Evechain Node">
-      <a class="login-brand" href="/" aria-label="Evechain Node home">
-        <span class="brand-mark">E</span>
+      <a class="login-brand" href="/" aria-label="Evechain home">
+        <img class="brand-mark" src="/evechain-mark.svg" alt="">
         <span><strong>EVECHAIN</strong><small>NODE CONSOLE</small></span>
       </a>
       <div class="login-aside-copy">
-        <p class="eyebrow">BETA NETWORK OPERATIONS</p>
-        <h1>Your node.<br> Your infrastructure.</h1>
-        <p>Connect to an Evechain Node Agent running on infrastructure you control. Monitor your node and manage its runtime from one operator console.</p>
+        <p class="eyebrow">EVECHAIN BETA NETWORK</p>
+        <h1>Run a node on infrastructure you control.</h1>
+        <p>Keep your node, its data and its identity on a server you operate. Use this console to set it up and monitor it.</p>
       </div>
       <div class="login-aside-foot">
-        <span class="status-dot green"></span>
-        <span>Operator-managed infrastructure</span>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 16 5v4.8c0 3.5-2.4 6.2-6 7.7-3.6-1.5-6-4.2-6-7.7V5l6-2.5Z"/><path d="m7.5 9.8 1.7 1.7 3.5-3.7"/></svg>
+        <span>Your server stays under your control</span>
       </div>
     </section>
 
     <section class="login-main">
       <div class="login-card">
-        <div class="login-heading">
-          <p class="eyebrow">OPERATOR ACCESS</p>
-          <h2>Connect to your node</h2>
-          <p class="muted">Enter the HTTPS address of your Node Agent to continue.</p>
-        </div>
-
-        <div id="backend-message" class="result-box hidden" role="status"></div>
-
-        <form id="backend-connect-form" class="stack">
-          <div class="field">
-            <label for="backend-url">Node Agent URL</label>
-            <input id="backend-url" type="url" inputmode="url" placeholder="https://node.yourdomain.tld" autocomplete="url" required>
-            <small>Use the HTTPS origin configured by your node operator.</small>
+        <section id="welcome-panel" class="start-panel" aria-labelledby="welcome-title">
+          <div class="start-brand">
+            <img src="/evechain-mark.svg" alt="">
+            <div><strong>Evechain</strong><small>NODE CONSOLE</small></div>
           </div>
-          <button class="button primary full" type="submit">Connect to Node Agent</button>
-          <p id="backend-connect-error" class="form-error" role="alert"></p>
-        </form>
+          <p class="eyebrow">BETA NODE SETUP</p>
+          <h2 id="welcome-title">Start with your own node.</h2>
+          <p class="muted start-intro">You do not need to know the technical details yet. Start with the server, follow the setup guide, then come back here to connect it.</p>
+
+          <div class="starter-list">
+            <article class="starter-item">
+              <span class="starter-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="6.5" rx="1.8"/><rect x="3.5" y="13.5" width="17" height="6.5" rx="1.8"/><path d="M7 7.2h.1M7 16.7h.1M10 7.2h7M10 16.7h7"/></svg></span>
+              <div><strong>1. Have a server</strong><p>An always-on Ubuntu or Debian Linux computer connected to the internet. This is where your node will run.</p></div>
+            </article>
+            <article class="starter-item">
+              <span class="starter-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 20 8v8l-8 4.5L4 16V8l8-4.5Z"/><path d="m4.5 8.2 7.5 4.3 7.5-4.3M12 12.5v7.7"/></svg></span>
+              <div><strong>2. Install Evechain software</strong><p>The Node Agent and Evechain Core are installed on that server. The Agent lets this dashboard manage your node safely.</p></div>
+            </article>
+            <article class="starter-item">
+              <span class="starter-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h4l2.2-5 3.6 10 2.2-5H20"/><circle cx="12" cy="12" r="9"/></svg></span>
+              <div><strong>3. Connect and finish setup</strong><p>Enter your server's secure management address, create your administrator password and follow the node setup steps.</p></div>
+            </article>
+          </div>
+
+          <div class="welcome-note">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.3"/><path d="M10 9v4M10 6.5h.1"/></svg>
+            <p><strong>Using an iPhone?</strong> You can use this website from your phone, but the node itself needs a separate Linux server that stays online.</p>
+          </div>
+
+          <div class="welcome-actions">
+            <button id="open-setup-guide" class="button primary full" type="button">Show me how to get started</button>
+            <button id="open-connect" class="button secondary full" type="button">I already have a server set up</button>
+          </div>
+        </section>
+
+        <section id="setup-guide-panel" class="guide-panel hidden" aria-labelledby="guide-title">
+          <button id="back-to-welcome" class="button quiet back-link" type="button">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 4.5-5.5 5.5 5.5 5.5M7.5 10h10"/></svg>
+            Back
+          </button>
+          <p class="eyebrow">BEFORE YOU CONNECT</p>
+          <h2 id="guide-title">Prepare these four things.</h2>
+          <p class="muted guide-intro">The dashboard can guide node creation, but it cannot create the server or run the node inside your browser.</p>
+
+          <ol class="guide-steps">
+            <li>
+              <span class="guide-number">01</span>
+              <div><h3>An always-on Linux server</h3><p>A VPS is a computer in a data centre that you rent and access over the internet. Choose Ubuntu 24.04 or Debian 12. A phone or static website cannot replace this server.</p></div>
+            </li>
+            <li>
+              <span class="guide-number">02</span>
+              <div><h3>Evechain Core and the Node Agent</h3><p>Both run on your Linux server. The Node Agent is the service this website talks to; Evechain Core runs the actual node and stores its ledger.</p><a href="https://github.com/Evechain/node/blob/beta/updates/README.md" target="_blank" rel="noopener noreferrer">Read the server installation guide</a></div>
+            </li>
+            <li>
+              <span class="guide-number">03</span>
+              <div><h3>The official Beta network details</h3><p>Get the shared Beta genesis file, published network ID and commitment, and approved bootstrap peers from the Evechain Beta network operators. Do not make up these values or use files from an unknown source.</p></div>
+            </li>
+            <li>
+              <span class="guide-number">04</span>
+              <div><h3>A secure address for your Node Agent</h3><p>After installation, your server needs an HTTPS address such as <code>https://node.yourdomain.tld</code>. This is the address you will enter on the next screen.</p></div>
+            </li>
+          </ol>
+
+          <div class="guide-note">
+            <strong>One important difference</strong>
+            <p>Your Node Agent address is for managing your server. Your RPC address is for applications that use the network. They are different addresses; enter the Node Agent address here.</p>
+          </div>
+
+          <div class="guide-doc-link">
+            <span class="guide-doc-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M5 2.8h7l3 3v11.4H5z"/><path d="M12 2.8v3.5h3M7.5 10h5M7.5 13h5"/></svg></span>
+            <div><strong>Need the full instructions?</strong><p>Use the installation guide for server setup, HTTPS, first administrator access and Docker deployment.</p><a href="https://github.com/Evechain/node/blob/beta/updates/docs/REMOTE_NODE_AGENT.md" target="_blank" rel="noopener noreferrer">Open the complete deployment guide</a></div>
+          </div>
+
+          <div class="guide-actions">
+            <button id="guide-open-connect" class="button primary full" type="button">My server is ready — connect it</button>
+            <button id="guide-back-to-welcome" class="button quiet full" type="button">Back to start</button>
+          </div>
+        </section>
+
+        <section id="connect-panel" class="connect-panel hidden" aria-labelledby="connect-title">
+          <button id="connect-back-to-welcome" class="button quiet back-link" type="button">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 4.5-5.5 5.5 5.5 5.5M7.5 10h10"/></svg>
+            Back
+          </button>
+          <p class="eyebrow">CONNECT YOUR SERVER</p>
+          <h2 id="connect-title">Where is your node server?</h2>
+          <p class="muted connect-intro">Enter the secure web address of the Node Agent installed on your Linux server. The person or guide that set up your server should provide this address.</p>
+
+          <div id="backend-message" class="result-box hidden" role="status"></div>
+
+          <form id="backend-connect-form" class="stack">
+            <div class="field">
+              <label for="backend-url">Server management address</label>
+              <input id="backend-url" type="url" inputmode="url" placeholder="https://node.yourdomain.tld" autocomplete="url" required>
+              <small>Example: <code>https://node.yourdomain.tld</code>. Do not enter your RPC address (often starts with <code>https://rpc.</code>).</small>
+            </div>
+            <div class="connect-help"><strong>Do not have this address yet?</strong><p>Go back to the setup steps. This address is created when the Node Agent is installed and HTTPS is configured on your server.</p></div>
+            <button class="button primary full" type="submit">Connect to my server</button>
+            <p id="backend-connect-error" class="form-error" role="alert"></p>
+          </form>
+        </section>
 
         <form id="setup-form" class="stack hidden">
           <div class="form-heading">
             <p class="eyebrow">FIRST-TIME SETUP</p>
-            <h3>Create administrator access</h3>
-            <p class="muted small">Use the one-time setup token supplied by the server operator.</p>
+            <h3>Create your administrator account</h3>
+            <p class="muted small">Enter the one-time setup code generated on your server, then choose a password for this console.</p>
           </div>
           <div class="field">
-            <label for="setup-token">One-time setup token</label>
+            <label for="setup-token">One-time setup code</label>
             <input id="setup-token" type="password" autocomplete="one-time-code" required>
+            <small>The code is shown once when the server administrator runs the first-time setup command.</small>
           </div>
           <div class="field">
-            <label for="setup-password">Administrator password</label>
+            <label for="setup-password">Create a password</label>
             <input id="setup-password" type="password" autocomplete="new-password" minlength="20" required>
-            <small>Use at least 20 characters.</small>
+            <small>Use at least 20 characters. Keep it somewhere safe.</small>
           </div>
           <div class="field">
             <label for="setup-password-confirm">Confirm password</label>
@@ -72,9 +157,9 @@
 
         <form id="login-form" class="stack hidden">
           <div class="form-heading">
-            <p class="eyebrow">NODE AGENT</p>
-            <h3>Sign in</h3>
-            <p class="muted small">Enter the administrator password for this Node Agent.</p>
+            <p class="eyebrow">NODE ADMINISTRATOR</p>
+            <h3>Welcome back</h3>
+            <p class="muted small">Sign in to manage the node on this server.</p>
           </div>
           <div class="field">
             <label for="login-password">Administrator password</label>
@@ -84,15 +169,15 @@
           <p id="login-error" class="form-error" role="alert"></p>
         </form>
 
-        <button id="show-recovery" class="button text-button full hidden" type="button">Recover administrator access</button>
+        <button id="show-recovery" class="button text-button full hidden" type="button">Forgot administrator password?</button>
         <form id="recovery-form" class="stack hidden">
           <div class="form-heading">
             <p class="eyebrow">ACCOUNT RECOVERY</p>
-            <h3>Reset administrator password</h3>
-            <p class="muted small">Enter the one-time recovery token issued by the server operator.</p>
+            <h3>Reset your password</h3>
+            <p class="muted small">Enter the one-time recovery code issued by the server administrator.</p>
           </div>
           <div class="field">
-            <label for="recovery-token">Recovery token</label>
+            <label for="recovery-token">Recovery code</label>
             <input id="recovery-token" type="password" autocomplete="one-time-code" required>
           </div>
           <div class="field">
@@ -108,9 +193,11 @@
           <p id="recovery-error" class="form-error" role="alert"></p>
         </form>
 
+        <button id="change-server" class="button quiet full hidden" type="button">Change server address</button>
+
         <div class="login-security-note">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 16 5v4.8c0 3.5-2.4 6.2-6 7.7-3.6-1.5-6-4.2-6-7.7V5l6-2.5Z"/><path d="m7.5 9.8 1.7 1.7 3.5-3.7"/></svg>
-          <p>Only connect to an Agent you control or trust. Credentials are sent directly to that Agent over HTTPS; this portal does not store your cloud credentials.</p>
+          <p>Connect only to a server you operate or trust. Your administrator password is sent to that server over HTTPS; this website does not store it.</p>
         </div>
       </div>
       <p class="login-copyright">EVECHAIN NODE CONSOLE <span>·</span> BETA</p>
@@ -120,7 +207,7 @@
   <div id="app-shell" class="app-shell hidden">
     <aside class="sidebar">
       <a class="brand" href="/" aria-label="Evechain Node Console home">
-        <span class="brand-mark small">E</span>
+        <img class="brand-mark small" src="/evechain-mark.svg" alt="">
         <span class="brand-copy"><strong>EVECHAIN</strong><small>NODE CONSOLE</small></span>
       </a>
 
