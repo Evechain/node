@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import {
-  ArrowRight, Check, Download, Laptop, LogOut, Moon, Monitor, RotateCcw,
+  ArrowRight, Check, Download, LogOut, Moon, Monitor, RotateCcw,
   ShieldCheck, Smartphone, Sun, UserRound, Palette, Database,
   CircleUserRound, Shield, Accessibility, LayoutDashboard, Cloud, Boxes,
   TerminalSquare, BookOpen, Activity
