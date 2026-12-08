@@ -317,23 +317,48 @@ test("Exoscale request signatures and instance type fields match the documented 
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("Atlantic.Net request signature follows timestamp plus random GUID HMAC", async () => {
+test("Atlantic.Net authenticates signed requests and normalizes documented VM and location response sets", async () => {
   const originalFetch = globalThis.fetch;
   const secret = "atlantic-test-secret";
+  const calls = [];
   globalThis.fetch = async url => {
     const parsed = new URL(String(url));
-    assert.equal(parsed.searchParams.get("Action"), "list-instances");
+    calls.push(parsed.searchParams.get("Action"));
+    const action = parsed.searchParams.get("Action");
     const timestamp = parsed.searchParams.get("Timestamp");
     const guid = parsed.searchParams.get("Rndguid");
     const expected = createHmac("sha256", secret).update(timestamp + guid).digest("base64");
     assert.equal(parsed.searchParams.get("Signature"), expected);
-    return Response.json({ instances: [{ InstanceId: 22, InstanceName: "atlantic-vm", CPU: 2, Memory: 4096, Disk: 50, Region: "US" }] });
+    if (action === "list-instances") return Response.json({
+      "list-instancesresponse": {
+        instancesSet: {
+          "1item": { InstanceId: "145607", vm_cpu_req: "1", vm_ram_req: "1024", vm_disk_req: "40", vm_name: "atlantic-1", vm_plan_name: "G2.1GB", rate_per_hr: "0.0341", vm_status: "RUNNING" },
+          item: { InstanceId: "153979", vm_cpu_req: "2", vm_ram_req: "4096", vm_disk_req: "100", vm_name: "atlantic-2", vm_plan_name: "G2.4GB", rate_per_hr: "0.0547", vm_status: "RUNNING" }
+        },
+        requestid: guid
+      }
+    });
+    if (action === "list-locations") return Response.json({
+      "list-locationsresponse": {
+        KeysSet: {
+          "1item": { location_code: "USCENTRAL1", location_name: "USA-Central-1", description: "Dallas, TX" },
+          "2item": { location_code: "USEAST1", location_name: "USA-East-1", description: "Ashburn, VA" }
+        },
+        requestid: guid
+      }
+    });
+    return Response.json({}, { status: 404 });
   };
   try {
     const result = await inspectProvider("atlantic", JSON.stringify({ accessKey: "atlantic-key", privateKey: secret }));
     assert.equal(result.catalogMode, "inventory");
-    assert.equal(result.plans[0].vcpus, 2);
-    assert.equal(result.regions[0].id, "US");
+    assert.equal(result.plans.length, 2);
+    assert.equal(result.plans[0].vcpus, 1);
+    assert.equal(result.plans[1].memoryMb, 4096);
+    assert.equal(result.plans[1].diskGb, 100);
+    assert.equal(result.regions[0].id, "USCENTRAL1");
+    assert.equal(result.regions[1].name, "Ashburn, VA");
+    assert.deepEqual(calls, ["list-instances", "list-locations", "list-instances"]);
   } finally { globalThis.fetch = originalFetch; }
 });
 
