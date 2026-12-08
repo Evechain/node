@@ -12,9 +12,12 @@ const required=[
  "app/components/provider-logo.tsx","app/components/deploy-wizard.tsx","app/components/service-status.tsx",
  "app/components/ui/button.tsx","app/components/ui/badge.tsx",
  "app/api/account/register/route.js","app/api/account/login/route.js","app/api/account/session/route.js",
+ "app/api/account/verify/email/route.js","app/api/account/verify/phone/route.js","app/api/account/verify/complete/route.js",
+ "app/api/account/telegram/webhook/route.js","app/api/account/oauth/[provider]/route.js","app/api/account/oauth/[provider]/callback/route.js",
  "app/api/deployment/capabilities/route.js","app/api/deployments/route.js","app/api/providers/route.js",
  "app/api/providers/[provider]/inspect/route.js","app/api/live/route.js",
- "lib/account-auth.mjs","migrations/0002_accounts.sql","public/evechain-mark.svg","tsconfig.json"
+ "lib/account-auth.mjs","lib/account-integrations.mjs","migrations/0002_accounts.sql",
+ "migrations/0003_account_identity_verification.sql","public/evechain-mark.svg","tsconfig.json"
 ];
 
 test("Next.js TSX app, account gate, API handlers and preserved Node Agent console are present",async()=>{
@@ -91,4 +94,36 @@ test("live readiness remains event-driven and VM provisioning remains fail-close
  assert.match(live,/text\/event-stream/);
  assert.match(live,/deploymentCapabilities/);
  assert.match(create,/VM_PROVISIONING_NOT_ACCEPTED/);
+});
+
+test("account access exposes GitHub, Google, email OTP, password and Telegram phone methods",async()=>{
+ const page=await fs.readFile(path.join(root,"app/components/account-access.tsx"),"utf8");
+ for(const phrase of ["GitHub","Google","Email code","Telegram","/api/account/verify/email","/api/account/verify/phone","/api/account/verify/complete"])
+  assert.ok(page.includes(phrase),`account access must include ${phrase}`);
+});
+
+test("OAuth and contact verification use verified providers and the configured Gmail sender",async()=>{
+ const integration=await fs.readFile(path.join(root,"lib/account-integrations.mjs"),"utf8");
+ const migration=await fs.readFile(path.join(root,"migrations/0003_account_identity_verification.sql"),"utf8");
+ const webhook=await fs.readFile(path.join(root,"app/api/account/telegram/webhook/route.js"),"utf8");
+ assert.match(integration,/GITHUB_OAUTH_CLIENT_ID/);
+ assert.match(integration,/GOOGLE_OAUTH_CLIENT_ID/);
+ assert.match(integration,/code_challenge_method/);
+ assert.match(integration,/email_verified !== true/);
+ assert.match(integration,/FROM_EMAIL = "eveschain@gmail.com"/);
+ assert.match(integration,/gmail\.googleapis\.com\/gmail\/v1\/users\/me\/messages\/send/);
+ assert.match(integration,/request_contact:true/);
+ assert.match(integration,/contact\.user_id/);
+ assert.match(integration,/x-telegram-api/);
+ assert.match(webhook,/verifyTelegramWebhookSecret/);
+ assert.match(migration,/evechain_account_identities/);
+ assert.match(migration,/evechain_oauth_states/);
+ assert.match(migration,/evechain_verifications/);
+ assert.doesNotMatch(integration,/api\.twilio\.com|graph\.facebook\.com|api\.whatsapp\.com/i);
+});
+
+test("password sign-in cannot bypass email verification",async()=>{
+ const auth=await fs.readFile(path.join(root,"lib/account-auth.mjs"),"utf8");
+ assert.match(auth,/email_verified_at/);
+ assert.match(auth,/Verify this email address with a one-time code/);
 });
