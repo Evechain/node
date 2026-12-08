@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Activity, ArrowRight, Boxes, CheckCircle2, Cloud, Database,
+  Activity, ArrowRight, Boxes, CheckCircle2, Cloud, Database, FileText,
   Search, ShieldCheck, Sparkles, TerminalSquare
 } from "lucide-react";
 import HomeAvailability from "./home-availability";
