@@ -96,13 +96,13 @@ test("live readiness remains event-driven and VM provisioning remains fail-close
  assert.match(create,/VM_PROVISIONING_NOT_ACCEPTED/);
 });
 
-test("account access presents a focused login/signup choice with social and email options",async()=>{
+test("account access presents email/password signup and optional Telegram phone verification",async()=>{
  const page=await fs.readFile(path.join(root,"app/components/account-access.tsx"),"utf8");
- for(const phrase of ["Log in","Sign up","GitHub","Google","Continue with email","password","Telegram","/api/account/verify/email","/api/account/verify/phone","/api/account/verify/complete"])
+ for(const phrase of ["Log in","Sign up","GitHub","Google","email and password","/api/account/register","/api/account/login","/api/account/verify/phone","/api/account/verify/complete","Use Telegram instead (optional)","You can create an account without Telegram"])
   assert.ok(page.includes(phrase),`account access must include ${phrase}`);
 });
 
-test("OAuth and contact verification use verified providers and the configured Gmail sender",async()=>{
+test("OAuth and contact verification use verified providers and Cloudflare Email Sending",async()=>{
  const integration=await fs.readFile(path.join(root,"lib/account-integrations.mjs"),"utf8");
  const migration=await fs.readFile(path.join(root,"migrations/0003_account_identity_verification.sql"),"utf8");
  const webhook=await fs.readFile(path.join(root,"app/api/account/telegram/webhook/route.js"),"utf8");
@@ -110,8 +110,9 @@ test("OAuth and contact verification use verified providers and the configured G
  assert.match(integration,/GOOGLE_OAUTH_CLIENT_ID/);
  assert.match(integration,/code_challenge_method/);
  assert.match(integration,/email_verified !== true/);
- assert.match(integration,/FROM_EMAIL = "evechainofficial@gmail.com"/);
- assert.match(integration,/gmail\.googleapis\.com\/gmail\/v1\/users\/me\/messages\/send/);
+ assert.match(integration,/env\.EMAIL\.send/);
+ assert.match(integration,/ACCOUNT_EMAIL_VERIFICATION_ENABLED/);
+ assert.doesNotMatch(integration,/GMAIL_REFRESH_TOKEN|GMAIL_CLIENT_ID|gmail\.googleapis\.com/);
  assert.match(integration,/request_contact:true/);
  assert.match(integration,/ACCOUNT_VERIFICATION_PEPPER/);
  assert.match(integration,/name:"HMAC"/);
@@ -124,8 +125,28 @@ test("OAuth and contact verification use verified providers and the configured G
  assert.doesNotMatch(integration,/api\.twilio\.com|graph\.facebook\.com|api\.whatsapp\.com/i);
 });
 
-test("password sign-in cannot bypass email verification",async()=>{
+test("manual email/password registration is independent of email and Telegram verification",async()=>{
  const auth=await fs.readFile(path.join(root,"lib/account-auth.mjs"),"utf8");
- assert.match(auth,/email_verified_at/);
- assert.match(auth,/Verify this email address with a one-time code/);
+ const register=await fs.readFile(path.join(root,"app/api/account/register/route.js"),"utf8");
+ const ui=await fs.readFile(path.join(root,"app/components/account-access.tsx"),"utf8");
+ assert.match(auth,/export async function registerAccount/);
+ assert.match(auth,/PBKDF2/);
+ assert.match(auth,/emailVerified:false/);
+ assert.doesNotMatch(auth,/Verify this email address with a one-time code/);
+ assert.match(register,/registerAccount/);
+ assert.doesNotMatch(register,/beginEmailVerification/);
+ assert.match(ui,/Telegram phone verification is optional/);
+ assert.match(ui,/You can create an account without Telegram/);
+});
+
+
+test("OAuth redirect handlers tolerate missing or non-array cookie values",async()=>{
+ const start=await fs.readFile(path.join(root,"app/api/account/oauth/[provider]/route.js"),"utf8");
+ const callback=await fs.readFile(path.join(root,"app/api/account/oauth/[provider]/callback/route.js"),"utf8");
+ for (const source of [start,callback]) {
+  assert.match(source,/Array\.isArray\(cookies\)/);
+  assert.match(source,/cookieValues\.length/);
+  assert.doesNotMatch(source,/for \(const cookie of cookies\)/);
+  assert.doesNotMatch(source,/Response\.redirect/);
+ }
 });

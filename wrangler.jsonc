@@ -28,7 +28,16 @@
         "database_id": "6ef5556e-a8ce-43ce-ba0f-4800386fc214",
         "migrations_dir": "migrations"
       }
-    ]
+    ],
+    "vars": {
+      "APP_ENV": "preview",
+      "PUBLIC_APP_URL": "https://beta-updates-node.judeibor234.workers.dev",
+      "GITHUB_OAUTH_CLIENT_ID": "Ov23li75aTf739yJ2zwW",
+      "GOOGLE_OAUTH_CLIENT_ID": "410628077088-3iuo197h7q9efjfauh52i8fu04f5p9ec.apps.googleusercontent.com",
+      "TELEGRAM_BOT_USERNAME": "EvechainNodeVerificationBot",
+      "ACCOUNT_EMAIL_VERIFICATION_ENABLED": "false",
+      "ACCOUNT_VERIFICATION_FROM_EMAIL": "no-reply@mail.evechain.org"
+    }
   },
   "observability": {
     "enabled": true
@@ -46,5 +55,6 @@
     {
       "name": "EMAIL"
     }
-  ]
+  ],
+  "preview_urls": true
 }

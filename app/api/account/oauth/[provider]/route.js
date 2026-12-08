@@ -11,7 +11,11 @@ function redirectResponse(location, cookies = []) {
     Location: location,
     "Cache-Control": "no-store"
   });
-  for (const cookie of cookies) headers.append("Set-Cookie", cookie);
+  const cookieValues = Array.isArray(cookies) ? cookies : (typeof cookies === "string" ? [cookies] : []);
+  for (let index = 0; index < cookieValues.length; index += 1) {
+    const cookie = cookieValues[index];
+    if (typeof cookie === "string" && cookie.length > 0) headers.append("Set-Cookie", cookie);
+  }
   return new Response(null, { status: 302, headers });
 }
 
