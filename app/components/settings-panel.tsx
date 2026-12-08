@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   ArrowRight, Check, Download, Laptop, LogOut, Moon, Monitor,
   RotateCcw, ShieldCheck, Smartphone, Sun, UserRound, Zap,
-  LockKeyhole, Palette, Database, CircleUserRound, Shield, SlidersHorizontal
+  LockKeyhole, Palette, Database, CircleUserRound, Shield
 } from "lucide-react";
 import { useThemePreferences, type Appearance, type MotionPreference } from "./theme-provider";
 
@@ -48,7 +48,7 @@ function Verification({ verified }: { verified: boolean }) {
   </span>;
 }
 
-function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
+function DetailRow({ label, children }: { label: string; children: ReactNode }) {
   return <div className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
     <span className="text-xs font-medium text-slate-500">{label}</span>
     <div className="min-w-0 text-sm text-slate-900 sm:text-right">{children}</div>
