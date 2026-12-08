@@ -38,7 +38,8 @@ test("EVE Intelligence hides results until typing and progressively summarizes l
   assert.match(search, /Quick summary/);
   assert.match(search, /EVE Intelligence/);
   assert.match(search, /evechain-mark\.svg/);
-  assert.match(search, /eve-intelligence-ai\.svg/);
+  assert.match(search, /evechain-mark\.svg/);
+  assert.doesNotMatch(search, /eve-intelligence-ai\.svg/);
   assert.doesNotMatch(search, /Evechain discovery|Ever Intelligent|Tell Ever/);
   assert.doesNotMatch(search, /Search naturally\. Find the right provider/);
   assert.doesNotMatch(search, /CATEGORIES|Explore the whole workspace/);

@@ -336,3 +336,59 @@ html.dark .eve-intelligence-search:focus-within {
   border-color: rgb(71 85 105 / .48);
   box-shadow: 0 18px 48px rgb(0 0 0 / .22), inset 0 1px 0 rgb(255 255 255 / .025);
 }
+
+
+/* Branded loading overlay: soften the interface beneath the Evechain mark. */
+.evechain-loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(6 12 22 / .48);
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  backdrop-filter: blur(14px) saturate(125%);
+  animation: evechain-loader-fade .18s ease-out both;
+}
+.evechain-loading-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  color: #f8fafc;
+  text-align: center;
+  text-shadow: 0 1px 8px rgb(0 0 0 / .35);
+}
+.evechain-loading-orbit {
+  position: relative;
+  display: grid;
+  width: 76px;
+  height: 76px;
+  place-items: center;
+  border-radius: 50%;
+}
+.evechain-loading-orbit::before {
+  position: absolute;
+  inset: 0;
+  border: 3px solid rgb(255 255 255 / .2);
+  border-top-color: #93c5fd;
+  border-right-color: #818cf8;
+  border-radius: inherit;
+  content: "";
+  animation: evechain-loader-spin .9s linear infinite;
+}
+.evechain-loading-orbit img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+  animation: evechain-loader-pulse 1.2s ease-in-out infinite alternate;
+}
+.evechain-loading-label { max-width: 280px; font-size: 13px; font-weight: 650; letter-spacing: .015em; }
+@keyframes evechain-loader-spin { to { transform: rotate(360deg); } }
+@keyframes evechain-loader-pulse { from { opacity: .72; transform: scale(.92); } to { opacity: 1; transform: scale(1.04); } }
+@keyframes evechain-loader-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .evechain-loading-overlay,.evechain-loading-orbit::before,.evechain-loading-orbit img { animation: none !important; }
+}

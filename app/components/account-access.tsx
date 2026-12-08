@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import EvechainLoader from "./evechain-loader";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Mail,
@@ -154,6 +155,8 @@ export default function AccountAccess({ serviceAvailable = false }) {
       : "Sign in to your Evechain Node Services account.";
 
   return (
+    <>
+    {busy ? <EvechainLoader fullScreen label={phase !== "enter" ? "Verifying your account…" : mode === "signup" ? "Creating your Evechain account…" : "Signing in to Evechain…"}/> : null}
     <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10 text-slate-950 sm:px-6">
       <div className="w-full max-w-[440px]">
         <a href="/" className="mb-8 flex w-fit items-center gap-3" aria-label="Evechain home">
@@ -350,5 +353,6 @@ export default function AccountAccess({ serviceAvailable = false }) {
         <p className="mt-6 text-center text-[10px] leading-5 text-slate-400">Evechain Node Services · Secure account access</p>
       </div>
     </main>
+    </>
   );
 }

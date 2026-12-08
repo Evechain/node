@@ -10,6 +10,7 @@ import {
   TerminalSquare, BookOpen, Activity
 } from "lucide-react";
 import { useThemePreferences, type Appearance, type MotionPreference, type TextSize } from "./theme-provider";
+import EvechainLoader from "./evechain-loader";
 
 type AccountSummary = {
   displayName?: string | null;
@@ -169,6 +170,9 @@ export default function SettingsPanel({ account }: { account: AccountSummary }) 
   const SelectedIcon = selectedTab.icon;
 
   return (
+    <>
+    {signingOut ? <EvechainLoader fullScreen label="Signing you out…"/> : null}
+    {exporting ? <EvechainLoader fullScreen label="Preparing your account export…"/> : null}
     <main id="main-content" className="mx-auto w-full max-w-[1120px] px-4 pb-16 pt-8 sm:px-7 lg:px-10 lg:pt-11">
       <header className="mb-7 flex flex-col justify-between gap-4 border-b border-slate-200 pb-7 dark:border-slate-700 sm:flex-row sm:items-end">
         <div>
@@ -329,5 +333,6 @@ export default function SettingsPanel({ account }: { account: AccountSummary }) 
 
       {message ? <p className={"mt-6 border-t py-3 text-xs leading-5 " + (messageTone === "error" ? "border-rose-200 text-rose-700 dark:text-rose-300" : "border-emerald-200 text-emerald-700 dark:text-emerald-300")} role="status">{message}</p> : null}
     </main>
+    </>
   );
 }

@@ -7,6 +7,7 @@ import {
   LockKeyhole, Server, ShieldCheck
 } from "lucide-react";
 import LiveIndicator from "./live-indicator";
+import EvechainLoader from "./evechain-loader";
 
 type Readiness = {
   databaseReady?: boolean;
@@ -20,6 +21,7 @@ export default function DeploymentCenter() {
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [error, setError] = useState("");
   const [updatedAt, setUpdatedAt] = useState("");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -34,6 +36,8 @@ export default function DeploymentCenter() {
         setUpdatedAt(new Date().toLocaleTimeString());
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "Deployment readiness is unavailable.");
+      } finally {
+        if (active) setLoading(false);
       }
     };
     load();
@@ -60,6 +64,8 @@ export default function DeploymentCenter() {
   ];
 
   return (
+    <>
+    {loading ? <EvechainLoader fullScreen label="Checking deployment readiness…"/> : null}
     <main id="main-content" className="mx-auto w-full max-w-[1500px] px-4 pb-16 pt-8 sm:px-7 lg:px-10 lg:pt-11">
       <header className="mb-8 flex flex-col justify-between gap-5 border-b border-slate-200 pb-7 sm:flex-row sm:items-end">
         <div>
@@ -114,5 +120,6 @@ export default function DeploymentCenter() {
         </aside>
       </div>
     </main>
+    </>
   );
 }

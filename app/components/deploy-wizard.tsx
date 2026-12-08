@@ -6,6 +6,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, ExternalLink, Info, LockKeyhole,
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import ProviderLogo from "./provider-logo";
+import EvechainLoader from "./evechain-loader";
 import { recommendVpsPlan } from "../../lib/vps-recommendations.mjs";
 
 type Provider = {
@@ -146,7 +147,9 @@ export default function DeployWizard() {
   };
 
   return (
-    <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
+    <>
+      {catalogLoading ? <EvechainLoader fullScreen label="Loading VPS providers…"/> : loading ? <EvechainLoader fullScreen label="Checking your cloud account…"/> : null}
+      <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
       <section className="min-w-0">
         <div className="border-b border-slate-100 px-4 py-6 sm:px-6">
           <div>
@@ -274,6 +277,7 @@ export default function DeployWizard() {
           <p className="text-xs leading-6 text-amber-900">Node deployment is not available yet. You can still browse provider options and check that your cloud account is accessible.</p>
         </div> : null}
       </aside>
-    </div>
+      </div>
+    </>
   );
 }

@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import HomeAvailability from "./home-availability";
 import ProviderLogo from "./provider-logo";
+import EvechainLoader from "./evechain-loader";
 
 type Provider = { id: string; name: string; accountInspection?: boolean; serverProvisioning?: boolean };
 type Capabilities = {
@@ -56,6 +57,8 @@ export default function DashboardPanel() {
   ];
 
   return (
+    <>
+    {loading ? <EvechainLoader fullScreen label="Loading your Evechain workspace…" /> : null}
     <main id="main-content" className="mx-auto w-full max-w-[1500px] px-4 pb-16 pt-8 sm:px-7 lg:px-10 lg:pt-11">
       <header className="mb-8 flex flex-col justify-between gap-5 border-b border-slate-200 pb-7 sm:flex-row sm:items-end">
         <div>
@@ -64,7 +67,7 @@ export default function DashboardPanel() {
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Your infrastructure, deployment readiness and node operations in one place.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/search" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"><Sparkles size={15}/> Ever Intelligent</Link>
+          <Link href="/search" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"><Sparkles size={15}/> EVE Intelligence</Link>
           <Link href="/deploy" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 text-xs font-semibold text-white transition hover:bg-slate-800">Connect provider <ArrowRight size={15}/></Link>
         </div>
       </header>
@@ -119,7 +122,7 @@ export default function DashboardPanel() {
                 { href: "/deployments", label: "Deployment centre", description: "Review launch gates", icon: Boxes },
                 { href: "/console", label: "Operator console", description: "Manage an existing node", icon: TerminalSquare },
                 { href: "/guide", label: "Guides & documentation", description: "Learn the workflow", icon: FileText },
-                { href: "/search", label: "Ever Intelligent", description: "Search using natural language", icon: Search }
+                { href: "/search", label: "EVE Intelligence", description: "Search using natural language", icon: Search }
               ].map(({ href, label, description, icon: Icon }) => <Link href={href} key={href} className="flex min-h-[58px] items-center gap-3 py-3 transition hover:bg-slate-50">
                 <Icon size={16} className="text-slate-400"/>
                 <span className="min-w-0 flex-1"><strong className="block text-xs font-semibold text-slate-800">{label}</strong><small className="mt-1 block text-[10px] text-slate-500">{description}</small></span>
@@ -130,5 +133,6 @@ export default function DashboardPanel() {
         </aside>
       </div>
     </main>
+    </>
   );
 }

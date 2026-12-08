@@ -7,6 +7,7 @@ import {
   Activity, ArrowUpRight, BookOpen, Boxes, Cloud, LayoutDashboard,
   LogOut, Menu, Network, Search, Server, Sparkles, TerminalSquare, X
 } from "lucide-react";
+import EvechainLoader from "./evechain-loader";
 
 const groups = [
   {
@@ -111,6 +112,7 @@ export default function SiteHeader({ account }) {
   }
 
   return <>
+    {signingOut ? <EvechainLoader fullScreen label="Signing you out…"/> : null}
     <button
       type="button"
       aria-label="Close navigation"

@@ -161,14 +161,9 @@ export default function SearchPanel() {
     <main id="main-content" className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-8 sm:px-7 lg:px-10 lg:pt-12">
       <header className="mb-8 max-w-4xl">
         <div className="flex items-center gap-4">
-          <div className="flex shrink-0 items-center gap-2" aria-label="Evechain Intelligence logo">
-            <span className="grid size-12 place-items-center rounded-2xl bg-slate-950 shadow-sm">
-              <img src="/evechain-mark.svg" width="27" height="27" alt="Evechain" className="size-7 brightness-0 invert" />
-            </span>
-            <span className="grid size-12 place-items-center rounded-2xl bg-blue-600 shadow-sm">
-              <img src="/eve-intelligence-ai.svg" width="28" height="28" alt="AI" className="size-7" />
-            </span>
-          </div>
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-slate-950 shadow-sm" aria-label="Evechain logo">
+            <img src="/evechain-mark.svg" width="27" height="27" alt="Evechain" className="size-7 brightness-0 invert" />
+          </span>
           <h1 className="font-display text-3xl font-semibold tracking-[-.045em] text-slate-950 dark:text-slate-50 sm:text-5xl">EVE Intelligence</h1>
         </div>
       </header>
