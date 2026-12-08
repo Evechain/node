@@ -1,8 +1,13 @@
 import ServiceStatus from "../components/service-status";
-export const metadata={title:"Service status"};
-export default function StatusPage(){
- return <main id="main-content" className="page-wrap">
-  <header className="page-heading"><p className="eyebrow">SERVICE STATUS</p><h1>Deployment service readiness</h1><p>This page reads the deployment controller directly. It separates provider account checks, database connectivity, Beta network configuration and actual VM provisioning.</p></header>
-  <ServiceStatus />
- </main>;
+import PageHeading from "../components/page-heading";
+
+export const metadata = { title: "Network status" };
+
+export default function StatusPage() {
+  return (
+    <main id="main-content" className="mx-auto max-w-7xl px-4 pb-12 pt-12 sm:px-6 lg:px-8 lg:pt-16">
+      <PageHeading eyebrow="Network operations" title="Know what is ready. Know what is gated." description="Live service signals from the deployment controller, separated by the actual capabilities they represent." />
+      <ServiceStatus />
+    </main>
+  );
 }

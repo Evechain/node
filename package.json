@@ -1,33 +1,21 @@
 {
-  "name": "@evechain/node",
-  "version": "0.2.0",
-  "private": true,
-  "type": "module",
-  "engines": {
-    "node": ">=22"
+  "name":"@evechain/node","version":"0.2.0","private":true,"type":"module",
+  "engines":{"node":">=22"},
+  "scripts":{
+    "dev":"next dev","build":"next build","build:worker":"opennextjs-cloudflare build",
+    "preview":"opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy":"opennextjs-cloudflare build && opennextjs-cloudflare deploy","start":"next start",
+    "setup-admin":"node scripts/setup-admin.mjs","setup-first-run":"bash scripts/setup-first-run.sh",
+    "configure-beta-network":"bash scripts/configure-beta-network.sh",
+    "issue-admin-recovery-token":"bash scripts/issue-admin-recovery-token.sh",
+    "build:core":"node scripts/build-core.mjs","test":"node --test",
+    "check":"node --check server.mjs && node --check lib/auth.mjs && node --check lib/core.mjs && node --check lib/node-manager.mjs && node --check lib/cloud-providers.mjs && node --check lib/validation.mjs && node --check lib/deployment-runtime.mjs && node --check worker.mjs && node --check app/api/deployment/capabilities/route.js && node --check app/api/deployments/route.js && node --check app/api/providers/route.js && node --check app/api/providers/[provider]/inspect/route.js && node --check app/api/live/route.js && node --check scripts/build-core.mjs && node --check scripts/setup-admin.mjs"
   },
-  "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "build:worker": "opennextjs-cloudflare build",
-    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "start": "next start",
-    "setup-admin": "node scripts/setup-admin.mjs",
-    "setup-first-run": "bash scripts/setup-first-run.sh",
-    "configure-beta-network": "bash scripts/configure-beta-network.sh",
-    "issue-admin-recovery-token": "bash scripts/issue-admin-recovery-token.sh",
-    "build:core": "node scripts/build-core.mjs",
-    "test": "node --test",
-    "check": "node --check server.mjs && node --check lib/auth.mjs && node --check lib/core.mjs && node --check lib/node-manager.mjs && node --check lib/cloud-providers.mjs && node --check lib/validation.mjs && node --check lib/deployment-runtime.mjs && node --check worker.mjs && node --check app/api/deployment/capabilities/route.js && node --check app/api/deployments/route.js && node --check app/api/providers/route.js && node --check app/api/providers/[provider]/inspect/route.js && node --check app/api/live/route.js && node --check scripts/build-core.mjs && node --check scripts/setup-admin.mjs"
+  "dependencies":{
+    "@radix-ui/react-slot":"1.5.0","class-variance-authority":"0.7.1","clsx":"2.1.1",
+    "lucide-react":"1.88.0","next":"16.5.1","react":"19.3.1","react-dom":"19.3.1","tailwind-merge":"3.7.3"
   },
-  "dependencies": {
-    "next": "16.5.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
-  },
-  "devDependencies": {
-    "@opennextjs/cloudflare": "1.20.20",
-    "wrangler": "4.171.1"
+  "devDependencies":{
+    "@opennextjs/cloudflare":"1.20.20","@tailwindcss/postcss":"4.3.5","postcss":"8.5.34","tailwindcss":"4.3.5","wrangler":"4.171.1"
   }
 }

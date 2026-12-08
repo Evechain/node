@@ -1,36 +1,89 @@
 "use client";
-import { useEffect,useState } from "react";
-import LiveIndicator from "./live-indicator";
 
-export default function ServiceStatus(){
-  const [data,setData]=useState(null);
-  const [connected,setConnected]=useState(false);
-  const [last,setLast]=useState("");
-  const [error,setError]=useState("");
-  useEffect(()=>{
-    let active=true;
-    const load=async()=>{
-      try{const response=await fetch("/api/deployment/capabilities",{cache:"no-store"});const value=await response.json();if(!response.ok)throw new Error(value.reason||"Status request failed.");if(active){setData(value);setLast(new Date().toLocaleTimeString());setError("");}}
-      catch(e){if(active)setError(e.message);}
+import { useEffect, useMemo, useState } from "react";
+import { CircleAlert, Cloud, Database, Server, ShieldCheck } from "lucide-react";
+import LiveIndicator from "./live-indicator";
+import { Badge } from "./ui/badge";
+
+function ReadinessRow({ label, description, value, ready, pending = false, icon: Icon }) {
+  const tone = ready ? "success" : pending ? "neutral" : "warning";
+  return (
+    <div className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600"><Icon size={17} /></span>
+        <div><p className="text-sm font-semibold text-slate-900">{label}</p><p className="mt-1 max-w-xl text-xs leading-5 text-slate-500">{description}</p></div>
+      </div>
+      <Badge tone={tone} className="gap-2 sm:ml-4"><span className="size-1.5 rounded-full bg-current" />{value}</Badge>
+    </div>
+  );
+}
+
+export default function ServiceStatus() {
+  const [data, setData] = useState(null);
+  const [connected, setConnected] = useState(false);
+  const [last, setLast] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const apply = value => {
+      if (!active) return;
+      setData(value);
+      setLast(new Date().toLocaleTimeString());
+      setError("");
     };
+    const load = async () => {
+      try {
+        const response = await fetch("/api/deployment/capabilities", { cache: "no-store" });
+        const value = await response.json();
+        if (!response.ok) throw new Error(value.reason || "Status request failed.");
+        apply(value);
+      } catch (cause) {
+        if (active) setError(cause.message || "Unable to read service status.");
+      }
+    };
+
     load();
-    const source=new EventSource("/api/live");
-    source.addEventListener("readiness",event=>{if(active){try{setData(JSON.parse(event.data));setLast(new Date().toLocaleTimeString());setError("");setConnected(true);}catch{}}});
-    source.onerror=()=>{if(active)setConnected(false);};
-    return()=>{active=false;source.close();};
-  },[]);
-  const rows=[
-    ["Deployment database",data?.databaseReady?"Connected":"Not ready",data?.databaseReady],
-    ["Provider account checks","Available",true],
-    ["Canonical Beta bootstrap",data?.betaBootstrapReady?"Configured":"Awaiting independent launch",data?.betaBootstrapReady],
-    ["Cloud VM creation",data?.provisioningEnabled?"Enabled":"Not enabled",data?.provisioningEnabled]
-  ];
-  return <section className="panel panel-pad" style={{maxWidth:780,marginBottom:70}}>
-    <div className="hero-panel-head"><div><h2>Current service checks</h2><p className="panel-intro">Updated {last||"when the first status event arrives"}</p></div><LiveIndicator /></div>
-    <div className="service-list">{rows.map(([label,value,ok])=><div className="service-row" key={label}><span>{label}</span><strong className={"service-state "+(ok?"ok":"wait")}>{value}</strong></div>)}</div>
-    {error&&<div className="status-box error" role="alert">{error}</div>}
-    {data&&<div className="status-box warning">{data.reason}</div>}
-    <p className="panel-intro">The status stream refreshes automatically every five seconds. You do not need to reload this page.</p>
-    {!connected&&<p className="panel-intro">Reconnecting to live updates…</p>}
-  </section>;
+    const source = new EventSource("/api/live");
+    source.addEventListener("readiness", event => {
+      try { apply(JSON.parse(event.data)); setConnected(true); } catch { setConnected(false); }
+    });
+    source.onerror = () => setConnected(false);
+    return () => { active = false; source.close(); };
+  }, []);
+
+  const rows = useMemo(() => [
+    { label: "Deployment database", description: "The service database used for deployment operations.", value: data?.databaseReady ? "Connected" : "Not ready", ready: Boolean(data?.databaseReady), pending: !data, icon: Database },
+    { label: "Cloud provider inspection", description: "Scoped account checks and live provider catalogues for integrated providers.", value: "Available", ready: true, icon: Cloud },
+    { label: "Canonical Beta bootstrap", description: "Network identity, genesis commitment, pinned releases and public bootstrap peers.", value: data?.betaBootstrapReady ? "Configured" : "Awaiting launch package", ready: Boolean(data?.betaBootstrapReady), pending: !data, icon: ShieldCheck },
+    { label: "Automated VM provisioning", description: "Provider create, inspect, configure and cleanup lifecycle for a real node.", value: data?.provisioningEnabled ? "Enabled" : "Held safely", ready: Boolean(data?.provisioningEnabled), pending: !data, icon: Server }
+  ], [data]);
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div><p className="text-sm font-semibold text-slate-950">Deployment readiness</p><p className="mt-1 text-xs text-slate-500">Last update: {last || "Waiting for the first status event"}</p></div>
+          <LiveIndicator />
+        </div>
+        <div className="divide-y divide-slate-100 px-5 sm:px-6">{rows.map(row => <ReadinessRow key={row.label} {...row} />)}</div>
+        <div className="border-t border-slate-100 bg-slate-50 px-5 py-4 sm:px-6">
+          {error ? <p className="text-sm text-rose-700" role="alert">{error}</p> : <p className="text-xs leading-6 text-slate-500" role="status" aria-live="polite">{data?.reason || "Connecting to the live deployment controller…"}</p>}
+        </div>
+      </section>
+
+      <aside className="space-y-4">
+        <section className="rounded-2xl bg-slate-950 p-6 text-white">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Realtime connection</p>
+          <div className="mt-4 flex items-center gap-3"><span className={"size-2.5 rounded-full " + (connected ? "bg-emerald-400" : "bg-amber-300")} /><strong className="text-lg font-semibold">{connected ? "Stream connected" : "Reconnecting"}</strong></div>
+          <p className="mt-3 text-xs leading-6 text-slate-300">This page listens to server-sent events and refreshes automatically. You do not need to reload it.</p>
+        </section>
+        <section className="rounded-2xl border border-slate-200 bg-white p-6">
+          <div className="flex items-center gap-2 text-blue-700"><CircleAlert size={16} /><p className="text-[10px] font-bold uppercase tracking-[0.16em]">Provisioning safety</p></div>
+          <h2 className="mt-3 text-lg font-semibold tracking-tight text-slate-950">No unexpected cloud charges.</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">Account checks do not create servers. VM creation remains fail-closed until the verified shared Beta launch package and provider lifecycle pass acceptance.</p>
+        </section>
+      </aside>
+    </div>
+  );
 }
