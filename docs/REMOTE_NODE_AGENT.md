@@ -49,6 +49,24 @@ Requests to `/api/*` are handled by the Worker and return a clear `NODE_AGENT_RE
 
 The GitHub Actions workflow runs `wrangler deploy --dry-run` against the Wrangler configuration and static asset bundle. This compiles the Worker without deploying it or requiring Cloudflare credentials. Cloudflare Workers Builds performs the actual account deployment when its Git integration is enabled.
 
+## Cloudflare Workers Builds settings
+
+The repository includes a Wrangler entry point and static-asset binding, but Cloudflare Workers Builds also keeps its Git and deployment settings in the Cloudflare account. Those settings are not stored in `wrangler.jsonc` and cannot be changed by a Git commit.
+
+For the existing Worker named `node`, verify its Cloudflare dashboard settings under **Workers & Pages → node → Settings → Build**:
+
+- Repository: `Evechain/node`
+- Production branch: `main`
+- Root directory: repository root (`/` or blank/default)
+- Build command: `npm run build` (optional; this runs the pinned Wrangler dry-run compile)
+- Deploy command: `npm run deploy`
+- Preview command: `npx wrangler preview` (or the account's supported preview command)
+- Confirm the selected Workers Builds API token is active and belongs to the intended account.
+
+The Wrangler config's `name` must remain `node`, matching the connected Cloudflare Worker. If GitHub Actions' `Validate Cloudflare Worker build` succeeds but Cloudflare's separate `Workers Builds: node` check fails, open the exact failed build in Cloudflare's **Deployment → Build history** and inspect its logs. Common account-side causes include an incorrect root directory, a missing/mismatched Wrangler config, an incorrect Worker name, or a stale/expired API token.
+
+Do not put API tokens or other deployment credentials in this repository. GitHub Actions deliberately runs `npm run build` without credentials and does not deploy to the Cloudflare account.
+
 ## 1. Host the static portal separately
 
 Publish the contents of the `web/` directory to an HTTPS static host. The included `web/_headers` file supplies browser security headers for static hosts that support the `_headers` convention (including Cloudflare Pages and Netlify).
