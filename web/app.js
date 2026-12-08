@@ -67,30 +67,78 @@ function toast(message) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 3800);
 }
 
+function hideStartPanels() {
+  ['welcome-panel', 'setup-guide-panel', 'connect-panel'].forEach(id => $('#' + id).classList.add('hidden'));
+  $('#backend-connect-form').classList.add('hidden');
+}
+
+function showWelcome() {
+  $('#app-shell').classList.add('hidden');
+  $('#login-screen').classList.remove('hidden');
+  hideStartPanels();
+  $('#welcome-panel').classList.remove('hidden');
+  $('#setup-form').classList.add('hidden');
+  $('#login-form').classList.add('hidden');
+  $('#recovery-form').classList.add('hidden');
+  $('#show-recovery').classList.add('hidden');
+  $('#change-server').classList.add('hidden');
+  $('#backend-message').classList.add('hidden');
+  clearInterval(refreshTimer);
+}
+
+function showSetupGuide() {
+  showWelcome();
+  $('#welcome-panel').classList.add('hidden');
+  $('#setup-guide-panel').classList.remove('hidden');
+}
+
+function showConnect(message = '') {
+  $('#app-shell').classList.add('hidden');
+  $('#login-screen').classList.remove('hidden');
+  hideStartPanels();
+  $('#connect-panel').classList.remove('hidden');
+  $('#backend-connect-form').classList.remove('hidden');
+  $('#setup-form').classList.add('hidden');
+  $('#login-form').classList.add('hidden');
+  $('#recovery-form').classList.add('hidden');
+  $('#show-recovery').classList.add('hidden');
+  $('#change-server').classList.add('hidden');
+  $('#backend-message').classList.add('hidden');
+  $('#backend-connect-error').textContent = message;
+  $('#backend-url').value = apiBaseUrl;
+  clearInterval(refreshTimer);
+}
+
 function showLogin() {
   $('#app-shell').classList.add('hidden');
   $('#login-screen').classList.remove('hidden');
+  hideStartPanels();
   $('#setup-form').classList.add('hidden');
   $('#recovery-form').classList.add('hidden');
   $('#backend-message').classList.add('hidden');
   $('#login-form').classList.remove('hidden');
+  $('#change-server').classList.remove('hidden');
   clearInterval(refreshTimer);
 }
 
 function showSetup() {
   $('#app-shell').classList.add('hidden');
   $('#login-screen').classList.remove('hidden');
+  hideStartPanels();
   $('#login-form').classList.add('hidden');
   $('#recovery-form').classList.add('hidden');
   $('#show-recovery').classList.add('hidden');
   $('#backend-message').classList.add('hidden');
   $('#setup-form').classList.remove('hidden');
+  $('#change-server').classList.remove('hidden');
   clearInterval(refreshTimer);
 }
 
 function showSetupUnavailable(message) {
   $('#app-shell').classList.add('hidden');
   $('#login-screen').classList.remove('hidden');
+  hideStartPanels();
+  $('#connect-panel').classList.remove('hidden');
   $('#login-form').classList.add('hidden');
   $('#setup-form').classList.add('hidden');
   $('#recovery-form').classList.add('hidden');
@@ -98,6 +146,7 @@ function showSetupUnavailable(message) {
   $('#backend-message').classList.remove('hidden');
   $('#backend-message').classList.add('error');
   $('#backend-message').textContent = message;
+  $('#change-server').classList.remove('hidden');
   clearInterval(refreshTimer);
 }
 
@@ -499,6 +548,14 @@ $('#logout-button').addEventListener('click', async () => {
   showLogin();
 });
 
+$('#open-setup-guide').addEventListener('click', showSetupGuide);
+$('#guide-back-to-welcome').addEventListener('click', showWelcome);
+$('#back-to-welcome').addEventListener('click', showWelcome);
+$('#connect-back-to-welcome').addEventListener('click', showWelcome);
+$('#open-connect').addEventListener('click', () => showConnect());
+$('#guide-open-connect').addEventListener('click', () => showConnect());
+$('#change-server').addEventListener('click', () => showConnect());
+
 $('#backend-connect-form').addEventListener('submit', async event => {
   event.preventDefault();
   $('#backend-connect-error').textContent = '';
@@ -521,7 +578,7 @@ async function initialize() {
     const agent = await api('/api/healthz');
     if (agent.service !== 'evechain-node-agent' || agent.apiVersion !== 1 ||
         !Array.isArray(agent.capabilities) || !agent.capabilities.includes('remote-portal')) {
-      throw new Error('The selected endpoint is not a compatible Evechain Node Agent API v1.');
+      throw new Error('This address is not an Evechain Node Agent. Check that you entered the server management address, not the public RPC address.');
     }
     const session = await api('/api/session');
     if (session.authenticated) {
@@ -533,12 +590,17 @@ async function initialize() {
       showSetup();
     } else {
       showSetupUnavailable(
-        'The node backend is online, but first-run administrator setup is locked. The server operator must configure EVECHAIN_NODE_SETUP_TOKEN before an administrator can be created.'
+        'The server is online, but first-time administrator setup has not been enabled. Ask the person who installed the Node Agent to complete the one-time setup step.'
       );
     }
   } catch (error) {
-    showSetupUnavailable(error.message ||
-      'The Node Agent could not be reached. Check the URL, HTTPS certificate, network access and the configured EVECHAIN_NODE_ALLOWED_ORIGINS setting. The portal can be hosted separately from the agent.');
+    let savedAddress = false;
+    try { savedAddress = Boolean(localStorage.getItem(API_STORAGE_KEY)); } catch {}
+    if (savedAddress) {
+      showConnect(error.message || 'The server could not be reached. Check its address and HTTPS setup.');
+    } else {
+      showWelcome();
+    }
   }
 }
 initialize();
