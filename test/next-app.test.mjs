@@ -11,17 +11,17 @@ const required = [
   "app/console/page.tsx", "app/console/operator-console.tsx", "app/console/operator-console-markup.tsx",
   "app/loading.tsx", "app/components/evechain-loader.tsx", "app/components/free-vps-directory.tsx",
   "app/components/site-header.tsx", "app/components/site-footer.tsx", "app/components/account-access.tsx",
-  "app/components/provider-logo.tsx", "app/components/deploy-wizard.tsx", "app/components/service-status.tsx",
+  "app/components/provider-logo.tsx", "app/components/deploy-wizard.tsx", "app/components/provider-connections-panel.tsx", "app/components/service-status.tsx",
   "app/components/dashboard-panel.tsx", "app/components/deployment-center.tsx", "app/components/search-panel.tsx",
   "app/components/ui/button.tsx", "app/components/ui/badge.tsx",
   "app/api/account/register/route.js", "app/api/account/login/route.js", "app/api/account/session/route.js",
   "app/api/account/verify/email/route.js", "app/api/account/verify/phone/route.js", "app/api/account/verify/complete/route.js",
   "app/api/account/telegram/webhook/route.js", "app/api/account/oauth/[provider]/route.js", "app/api/account/oauth/[provider]/callback/route.js",
   "app/api/deployment/capabilities/route.js", "app/api/deployments/route.js", "app/api/providers/route.js",
-  "app/api/providers/[provider]/inspect/route.js", "app/api/providers/kaggle/session/route.js", "app/api/live/route.js",
-  "lib/account-auth.mjs", "lib/account-integrations.mjs", "lib/vps-recommendations.mjs", "lib/free-compute-catalog.mjs",
+  "app/api/providers/[provider]/inspect/route.js", "app/api/providers/[provider]/connection/route.js", "app/api/providers/kaggle/session/route.js", "app/api/live/route.js",
+  "lib/account-auth.mjs", "lib/provider-connections.mjs", "lib/account-integrations.mjs", "lib/vps-recommendations.mjs", "lib/free-compute-catalog.mjs",
   "lib/cloud-provider-helpers.mjs", "lib/cloud-providers-extra.mjs", "migrations/0002_accounts.sql",
-  "migrations/0003_account_identity_verification.sql", "public/evechain-mark.svg", "tsconfig.json"
+  "migrations/0003_account_identity_verification.sql", "migrations/0004_persistent_provider_connections.sql", "public/evechain-mark.svg", "tsconfig.json"
 ];
 
 test("Next.js app, account gate, operational dashboard and workspace routes are present", async () => {
