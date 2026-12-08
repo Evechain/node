@@ -225,8 +225,10 @@ test("Leaseweb reads authenticated Public Cloud regions and their instance types
     if (String(url).includes("/regions")) return Response.json({ regions: [{ name: "eu-west-3", location: "Paris" }] });
     if (String(url).includes("/instanceTypes")) return Response.json({ instanceTypes: [{
       name: "lsw.m3.large",
-      resources: { cpu: { value: 2 }, memory: { value: 7, unit: "GiB" }, storage: { value: 80, unit: "GB" } },
-      pricing: { monthly: 19 }
+      resources: { cpu: { value: 2, unit: "vCPU" }, memory: { value: 7, unit: "GiB" } },
+      minDiskSize: 80,
+      prices: { hourly: "0.01", monthly: "19.00" },
+      storageTypes: ["CENTRAL"]
     }] });
     return Response.json({}, { status: 404 });
   };
@@ -235,6 +237,8 @@ test("Leaseweb reads authenticated Public Cloud regions and their instance types
     assert.equal(result.regions[0].id, "eu-west-3");
     assert.equal(result.plans[0].vcpus, 2);
     assert.equal(result.plans[0].memoryMb, 7168);
+    assert.equal(result.plans[0].diskGb, 80);
+    assert.equal(result.plans[0].priceMonthly, "19.00");
   } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -243,7 +247,11 @@ test("Kamatera API key exchange and read-only catalogue calls work without creat
   const calls = [];
   globalThis.fetch = async (url, options) => {
     calls.push({ url: String(url), options });
-    if (String(url).endsWith("/service/authenticate")) return Response.json({ authentication: "kamatera-session" });
+    if (String(url).endsWith("/service/authenticate")) {
+      assert.equal(options.headers["content-type"], "application/json");
+      assert.deepEqual(JSON.parse(options.body), { clientId: "kamatera-client", secret: "kamatera-secret" });
+      return Response.json({ authentication: "kamatera-session", expires: 1765393200 });
+    }
     assert.equal(options.headers.authorization, "Bearer kamatera-session");
     if (String(url).endsWith("/service/servers")) return Response.json([{ id: "existing-1", datacenter: "US" }]);
     if (String(url).endsWith("/service/server")) return Response.json({
