@@ -68,6 +68,12 @@ export default function FreeVpsDirectory() {
     [query, filter]
   );
   const visibleItems = items.slice(0, visibleCount);
+  const filterOptions = [
+    { id: "all", label: "All providers" },
+    { id: "free", label: "Free tiers" },
+    { id: "trial", label: "Trials" },
+    { id: "no-card", label: "No card" }
+  ].filter(option => option.id !== "no-card" || catalog.some(item => item.tags.includes("No card")));
 
   return (
     <section className="mt-14 border-t border-slate-200 pt-9 dark:border-slate-700" aria-labelledby="connectable-vps-title">
@@ -86,7 +92,7 @@ export default function FreeVpsDirectory() {
       </div>
 
       <div className="mb-5 flex flex-wrap items-center gap-2" aria-label="Filter providers">
-        {([{id:"all",label:"All providers"},{id:"free",label:"Free tiers"},{id:"trial",label:"Trials"},{id:"no-card",label:"No card"}] as const).map(option =>
+        {filterOptions.map(option =>
           <button key={option.id} type="button" onClick={() => { setFilter(option.id); setVisibleCount(8); }}
             aria-pressed={filter === option.id}
             className={"min-h-9 rounded-full px-3.5 text-xs font-semibold transition " + (filter === option.id ? "bg-slate-950 text-white dark:bg-white dark:text-slate-950" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700")}>
