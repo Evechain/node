@@ -1,24 +1,48 @@
 {
-  "name": "@evechain/node-console",
-  "version": "0.1.0",
+  "name": "@evechain/node",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "build:worker": "opennextjs-cloudflare build",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "start": "next start",
     "setup-admin": "node scripts/setup-admin.mjs",
     "setup-first-run": "bash scripts/setup-first-run.sh",
     "configure-beta-network": "bash scripts/configure-beta-network.sh",
     "issue-admin-recovery-token": "bash scripts/issue-admin-recovery-token.sh",
     "build:core": "node scripts/build-core.mjs",
-    "start": "node server.mjs",
     "test": "node --test",
-    "check": "node --check server.mjs && node --check lib/auth.mjs && node --check lib/core.mjs && node --check lib/node-manager.mjs && node --check lib/cloud-providers.mjs && node --check lib/validation.mjs && node --check worker.mjs && node --check web/app.js && node --check web/components/site-header.js && node --check web/components/site-footer.js && node --check web/components/provider-card.js && node --check web/assets/js/site-shell.js && node --check web/assets/js/deploy.js && node --check web/assets/js/status.js && node --check scripts/build-core.mjs && node --check scripts/setup-admin.mjs",
-    "build": "wrangler deploy --dry-run",
-    "deploy": "wrangler deploy"
+    "check": "tsc --noEmit && node --check server.mjs && node --check lib/auth.mjs && node --check lib/core.mjs && node --check lib/node-manager.mjs && node --check lib/cloud-providers.mjs && node --check lib/validation.mjs && node --check lib/deployment-runtime.mjs && node --check worker.mjs && node --check app/api/deployment/capabilities/route.js && node --check app/api/deployments/route.js && node --check app/api/providers/route.js && node --check app/api/providers/[provider]/inspect/route.js && node --check app/api/live/route.js && node --check scripts/build-core.mjs && node --check scripts/setup-admin.mjs && node --check lib/account-auth.mjs && node --check lib/account-integrations.mjs && node --check app/api/account/verify/email/route.js && node --check app/api/account/verify/phone/route.js && node --check app/api/account/verify/complete/route.js && node --check app/api/account/telegram/webhook/route.js && node --check 'app/api/account/oauth/[provider]/route.js' && node --check 'app/api/account/oauth/[provider]/callback/route.js'"
+  },
+  "dependencies": {
+    "@radix-ui/react-slot": "1.5.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "lucide-react": "1.88.0",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwind-merge": "3.7.3",
+    "@fontsource-variable/dm-sans": "5.2.6",
+    "@fontsource-variable/inter": "5.2.6",
+    "@icons-pack/react-simple-icons": "13.16.0"
   },
   "devDependencies": {
-    "wrangler": "4.171.1"
+    "@opennextjs/cloudflare": "1.20.20",
+    "@tailwindcss/postcss": "4.3.5",
+    "postcss": "8.5.34",
+    "tailwindcss": "4.3.5",
+    "wrangler": "4.171.1",
+    "@types/node": "22.19.3",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "typescript": "5.9.3"
   }
 }

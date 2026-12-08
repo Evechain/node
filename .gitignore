@@ -1,4 +1,8 @@
 node_modules/
+.next/
+.open-next/
+.wrangler/
+worker-configuration.d.ts
 data/
 .env
 .env.*

@@ -29,7 +29,7 @@ It does not invent a network ID or peers, create signer keys, enable consensus s
 
 ## Deployment model
 
-The Node Agent is a Linux service, not a static website. The browser portal can be served by a separate static host.
+The Node Agent is a Linux API service, not a static website. The React/Next.js portal lives in the `app/` directory and is hosted separately on the Evechain Cloudflare Worker. The Agent exposes its authenticated API for the portal to connect to.
 
 ~~~~text
 Browser
@@ -62,7 +62,7 @@ Persistent host storage:
 
 A static host cannot run the node process or maintain its ledger. The target deployment flow uses the Cloudflare Worker as a serverless control plane to create the user's VM through that provider's API, then the VM runs the Node Agent and node runtime. Manual self-hosting of the Agent remains available for maintainers and operators who explicitly choose that route; it is not the primary newcomer onboarding path.
 
-For the remote portal model, deploy the contents of `web/` to an HTTPS static host, then configure the Agent's protected environment file with the exact portal origin:
+For the remote portal model, use the HTTPS Evechain Node Services portal and configure the Agent's protected environment file with the exact portal origin:
 
 ~~~~dotenv
 EVECHAIN_NODE_ALLOWED_ORIGINS=https://portal.evechain.org

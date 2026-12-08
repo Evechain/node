@@ -9,7 +9,7 @@ Use this manual guide only when you specifically want to prepare the Linux host 
 ## Architecture
 
 ```text
-Static operator portal (Cloudflare Pages, Netlify, GitHub Pages, or another static host)
+Evechain React / Next.js portal (Cloudflare Workers)
           |
           | HTTPS + CORS allowlist + short-lived bearer session
           v
@@ -24,7 +24,7 @@ Operator-owned Node Agent (Linux host or Linux Docker host)
 
 The portal stores only the selected Agent origin in browser local storage. Administrator passwords are sent to the selected Agent over HTTPS. The Agent returns a random session token that the portal keeps in memory only; it is not written to local storage. A page reload requires a new sign-in. Sessions expire after 12 hours and are invalidated when the Agent process restarts.
 
-The Agent does not accept arbitrary cross-origin callers. Operators must explicitly configure every permitted static portal origin using `EVECHAIN_NODE_ALLOWED_ORIGINS`. Wildcards are not supported. Remote portal access uses bearer sessions instead of cross-site cookies, so browser third-party-cookie restrictions do not affect authentication.
+The Agent does not accept arbitrary cross-origin callers. Operators must explicitly configure every permitted portal origin using `EVECHAIN_NODE_ALLOWED_ORIGINS`. Wildcards are not supported. Remote portal access uses bearer sessions instead of cross-site cookies, so browser third-party-cookie restrictions do not affect authentication.
 
 ## Compatibility and trust boundary
 
@@ -45,9 +45,9 @@ The Agent continues to fail closed when canonical Beta artifacts are missing or 
 
 ## Cloudflare Workers hosting
 
-This repository includes a root-level `wrangler.jsonc` and `worker.mjs` for the Cloudflare Worker named `node`. The name intentionally matches the existing Cloudflare Workers service associated with this repository. The Worker serves only the static portal from `web/`; it does not attempt to run the Node.js Node Agent inside Cloudflare Workers.
+This repository includes a root-level `wrangler.jsonc` and `worker.mjs` for the Cloudflare Worker named `node`. The name intentionally matches the existing Cloudflare Workers service associated with this repository. The Worker serves the React / Next.js application compiled by OpenNext. It does not attempt to run the Node.js Node Agent inside Cloudflare Workers.
 
-Requests to `/api/*` are handled by the Worker and return a clear `NODE_AGENT_REQUIRED` response. The portal must connect to an operator's own compatible Node Agent URL for provisioning and node management. The static files, including `web/_headers`, are uploaded as Worker Static Assets.
+Requests to `/api/*` are handled by the Worker and return a clear `NODE_AGENT_REQUIRED` response. The portal must connect to an operator's own compatible Node Agent URL for provisioning and node management. Next.js app assets and routes are built into the OpenNext Worker deployment.
 
 The GitHub Actions workflow runs `wrangler deploy --dry-run` against the Wrangler configuration and static asset bundle. This compiles the Worker without deploying it or requiring Cloudflare credentials. Cloudflare Workers Builds performs the actual account deployment when its Git integration is enabled.
 
@@ -69,19 +69,11 @@ The Wrangler config's `name` must remain `node`, matching the connected Cloudfla
 
 Do not put API tokens or other deployment credentials in this repository. GitHub Actions deliberately runs `npm run build` without credentials and does not deploy to the Cloudflare account.
 
-## 1. Host the static portal separately
+## 1. Use the Evechain React portal
 
-Publish the contents of the `web/` directory to an HTTPS static host. The included `web/_headers` file supplies browser security headers for static hosts that support the `_headers` convention (including Cloudflare Pages and Netlify).
+The public website is the Next.js App Router application in `app/`, built with React and TypeScript. Cloudflare Workers Builds compiles it using `npm run build:worker` and deploys the OpenNext Worker. The Node Agent remains a separate Linux service and exposes only its API.
 
-Suggested Cloudflare Pages settings:
-- Framework preset: None
-- Build command: leave empty
-- Build output directory: `web`
-- Root directory: repository root
-
-The static portal does not run Node.js, spawn Core, hold node keys, or provide the node-control API. At first visit, the operator enters their own Agent URL in **Connect to your Node Agent**.
-
-If you self-host the portal and Agent on the same origin, the default origin can be used. For a separate static portal, configure its exact HTTPS origin on each Agent.
+Users sign in to the Evechain Node Services portal before accessing its pages and APIs. They then connect to an operator-owned Node Agent and complete that Agent's separate administrator sign-in when managing a node. Configure the Agent's exact HTTPS portal origin in `EVECHAIN_NODE_ALLOWED_ORIGINS` when the Agent is hosted on a different origin.
 
 ## 2. Prepare an operator-owned Linux host
 
@@ -107,7 +99,7 @@ EVECHAIN_CORE_PATH=/opt/evechain/core npm run build:core
 
 Create the unprivileged service account and persistent data directory as described in the main README. Configure the canonical Beta genesis, commitment and approved bootstrap peers using `scripts/configure-beta-network.sh`. Do not invent or locally regenerate shared network artifacts.
 
-## 3. Permit the static portal origin
+## 3. Permit the portal origin
 
 Add the exact portal origin to the protected Agent environment file, for example:
 
@@ -119,7 +111,7 @@ For multiple portals, separate exact origins with commas. Do not include a path 
 
 Keep the Agent bound to loopback behind a TLS reverse proxy. Do not expose port 8787 directly. The reverse proxy should route the Agent hostname to `127.0.0.1:8787`; the RPC hostname should separately route to the node API on `127.0.0.1:8080`. The P2P hostname must resolve directly to the operator host and the selected TCP P2P port must be reachable.
 
-Restart the Agent after changing its environment file. Open the static portal over HTTPS, enter the Agent's HTTPS origin (for example `https://node.operator-domain.tld`), then sign in or complete first-run setup on that Agent.
+Restart the Agent after changing its environment file. Open the Evechain React portal over HTTPS, enter the Agent's HTTPS origin (for example `https://node.operator-domain.tld`), then sign in or complete first-run setup on that Agent.
 
 ### Remote API behavior
 
@@ -175,7 +167,7 @@ curl -fsS http://127.0.0.1:8787/api/healthz
 curl -fsS https://node.operator-domain.tld/api/healthz
 ```
 
-The static portal's origin must pass a CORS preflight. The integration suite covers:
+The portal's origin must pass a CORS preflight. The integration suite covers:
 - a preflight from an explicitly allowlisted portal origin;
 - remote login and bearer-authenticated API access;
 - rejection of a non-allowlisted origin;
