@@ -1015,3 +1015,15 @@ html.dark .eve-intelligence-suggestion {
   .eve-intelligence-web-research { margin-top: 0.9rem; }
   .eve-intelligence-web-point { font-size: 0.78rem; }
 }
+
+
+/* Quiet empty state for unsuccessful public research lookups */
+.eve-intelligence-web-empty {
+  margin: 0.9rem 0;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid rgb(148 163 184 / 0.18);
+  color: #64748b;
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+.dark .eve-intelligence-web-empty { color: #94a3b8; }
