@@ -11,122 +11,85 @@
 </head>
 <body>
   <main id="login-screen" class="login-shell">
-    <section class="login-aside" aria-label="Evechain Node">
+    <section class="login-aside" aria-label="Evechain network">
       <a class="login-brand" href="/" aria-label="Evechain home">
         <img class="brand-mark" src="/evechain-mark.svg" alt="">
-        <span><strong>EVECHAIN</strong><small>NODE CONSOLE</small></span>
+        <span><strong>EVECHAIN</strong><small>BETA NETWORK</small></span>
       </a>
       <div class="login-aside-copy">
-        <p class="eyebrow">EVECHAIN BETA NETWORK</p>
-        <h1>Run a node on infrastructure you control.</h1>
-        <p>Keep your node, its data and its identity on a server you operate. Use this console to set it up and monitor it.</p>
+        <p class="eyebrow">JOIN THE EVECHAIN NETWORK</p>
+        <h1>Your node, deployed for you.</h1>
+        <p>Choose a cloud provider you trust. Evechain handles the server setup, software installation and network configuration. Your infrastructure bill stays with your provider.</p>
       </div>
       <div class="login-aside-foot">
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 16 5v4.8c0 3.5-2.4 6.2-6 7.7-3.6-1.5-6-4.2-6-7.7V5l6-2.5Z"/><path d="m7.5 9.8 1.7 1.7 3.5-3.7"/></svg>
-        <span>Your server stays under your control</span>
+        <span>Your cloud account. Your node. Your keys.</span>
       </div>
     </section>
 
     <section class="login-main">
       <div class="login-card">
-        <section id="welcome-panel" class="start-panel" aria-labelledby="welcome-title">
+        <section id="deploy-panel" class="deploy-panel" aria-labelledby="deploy-title">
           <div class="start-brand">
             <img src="/evechain-mark.svg" alt="">
-            <div><strong>Evechain</strong><small>NODE CONSOLE</small></div>
+            <div><strong>Evechain</strong><small>NODE DEPLOYMENT</small></div>
           </div>
-          <p class="eyebrow">BETA NODE SETUP</p>
-          <h2 id="welcome-title">Start with your own node.</h2>
-          <p class="muted start-intro">You do not need to know the technical details yet. Start with the server, follow the setup guide, then come back here to connect it.</p>
+          <p class="eyebrow">BETA FULL NODE</p>
+          <h2 id="deploy-title">Deploy your node</h2>
+          <p class="muted deploy-intro">No server to set up yourself. Pick a cloud provider, connect your account and choose the server. Evechain will configure the node on that server for you.</p>
 
-          <div class="starter-list">
-            <article class="starter-item">
-              <span class="starter-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="6.5" rx="1.8"/><rect x="3.5" y="13.5" width="17" height="6.5" rx="1.8"/><path d="M7 7.2h.1M7 16.7h.1M10 7.2h7M10 16.7h7"/></svg></span>
-              <div><strong>1. Have a server</strong><p>An always-on Ubuntu or Debian Linux computer connected to the internet. This is where your node will run.</p></div>
-            </article>
-            <article class="starter-item">
-              <span class="starter-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 20 8v8l-8 4.5L4 16V8l8-4.5Z"/><path d="m4.5 8.2 7.5 4.3 7.5-4.3M12 12.5v7.7"/></svg></span>
-              <div><strong>2. Install Evechain software</strong><p>The Node Agent and Evechain Core are installed on that server. The Agent lets this dashboard manage your node safely.</p></div>
-            </article>
-            <article class="starter-item">
-              <span class="starter-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h4l2.2-5 3.6 10 2.2-5H20"/><circle cx="12" cy="12" r="9"/></svg></span>
-              <div><strong>3. Connect and finish setup</strong><p>Enter your server's secure management address, create your administrator password and follow the node setup steps.</p></div>
-            </article>
+          <div class="deploy-flow" aria-label="Deployment process">
+            <div class="deploy-flow-step"><span>1</span><div><strong>Choose a provider</strong><small>Use your own cloud account</small></div></div>
+            <span class="deploy-flow-line" aria-hidden="true"></span>
+            <div class="deploy-flow-step"><span>2</span><div><strong>Choose a server</strong><small>Region and machine size</small></div></div>
+            <span class="deploy-flow-line" aria-hidden="true"></span>
+            <div class="deploy-flow-step"><span>3</span><div><strong>Evechain sets it up</strong><small>Install, verify and start the node</small></div></div>
           </div>
 
-          <div class="welcome-note">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.3"/><path d="M10 9v4M10 6.5h.1"/></svg>
-            <p><strong>Using an iPhone?</strong> You can use this website from your phone, but the node itself needs a separate Linux server that stays online.</p>
+          <div class="provider-section-heading">
+            <div><h3>Cloud providers</h3><p class="muted">Use an account you already have, or create one with a provider.</p></div>
+            <span class="pill neutral">PROVIDER-BILLED</span>
           </div>
 
-          <div class="welcome-actions">
-            <button id="open-setup-guide" class="button primary full" type="button">Show me how to get started</button>
-            <button id="open-connect" class="button secondary full" type="button">I already have a server set up</button>
-          </div>
-        </section>
-
-        <section id="setup-guide-panel" class="guide-panel hidden" aria-labelledby="guide-title">
-          <button id="back-to-welcome" class="button quiet back-link" type="button">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 4.5-5.5 5.5 5.5 5.5M7.5 10h10"/></svg>
-            Back
-          </button>
-          <p class="eyebrow">BEFORE YOU CONNECT</p>
-          <h2 id="guide-title">Prepare these four things.</h2>
-          <p class="muted guide-intro">The dashboard can guide node creation, but it cannot create the server or run the node inside your browser.</p>
-
-          <ol class="guide-steps">
-            <li>
-              <span class="guide-number">01</span>
-              <div><h3>An always-on Linux server</h3><p>A VPS is a computer in a data centre that you rent and access over the internet. Choose Ubuntu 24.04 or Debian 12. A phone or static website cannot replace this server.</p></div>
-            </li>
-            <li>
-              <span class="guide-number">02</span>
-              <div><h3>Evechain Core and the Node Agent</h3><p>Both run on your Linux server. The Node Agent is the service this website talks to; Evechain Core runs the actual node and stores its ledger.</p><a href="https://github.com/Evechain/node/blob/beta/updates/README.md" target="_blank" rel="noopener noreferrer">Read the server installation guide</a></div>
-            </li>
-            <li>
-              <span class="guide-number">03</span>
-              <div><h3>The official Beta network details</h3><p>Get the shared Beta genesis file, published network ID and commitment, and approved bootstrap peers from the Evechain Beta network operators. Do not make up these values or use files from an unknown source.</p></div>
-            </li>
-            <li>
-              <span class="guide-number">04</span>
-              <div><h3>A secure address for your Node Agent</h3><p>After installation, your server needs an HTTPS address such as <code>https://node.yourdomain.tld</code>. This is the address you will enter on the next screen.</p></div>
-            </li>
-          </ol>
-
-          <div class="guide-note">
-            <strong>One important difference</strong>
-            <p>Your Node Agent address is for managing your server. Your RPC address is for applications that use the network. They are different addresses; enter the Node Agent address here.</p>
+          <div id="provider-grid" class="provider-grid">
+            <div class="provider-option"><span class="provider-monogram aws">a</span><span><strong>Amazon Web Services</strong><small>AWS EC2</small></span><span class="provider-status">Not enabled</span></div>
+            <div class="provider-option"><span class="provider-monogram azure">A</span><span><strong>Microsoft Azure</strong><small>Azure Virtual Machines</small></span><span class="provider-status">Not enabled</span></div>
+            <div class="provider-option"><span class="provider-monogram google">G</span><span><strong>Google Cloud</strong><small>Compute Engine</small></span><span class="provider-status">Not enabled</span></div>
+            <div class="provider-option"><span class="provider-monogram oracle">O</span><span><strong>Oracle Cloud</strong><small>Compute Instances</small></span><span class="provider-status">Not enabled</span></div>
+            <div class="provider-option"><span class="provider-monogram digitalocean">D</span><span><strong>DigitalOcean</strong><small>Droplets</small></span><span class="provider-status">Not enabled</span></div>
+            <div class="provider-option"><span class="provider-monogram hetzner">H</span><span><strong>Hetzner Cloud</strong><small>Cloud Servers</small></span><span class="provider-status">Not enabled</span></div>
+            <div class="provider-option"><span class="provider-monogram vultr">V</span><span><strong>Vultr</strong><small>Cloud Compute</small></span><span class="provider-status">Not enabled</span></div>
           </div>
 
-          <div class="guide-doc-link">
-            <span class="guide-doc-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M5 2.8h7l3 3v11.4H5z"/><path d="M12 2.8v3.5h3M7.5 10h5M7.5 13h5"/></svg></span>
-            <div><strong>Need the full instructions?</strong><p>Use the installation guide for server setup, HTTPS, first administrator access and Docker deployment.</p><a href="https://github.com/Evechain/node/blob/beta/updates/docs/REMOTE_NODE_AGENT.md" target="_blank" rel="noopener noreferrer">Open the complete deployment guide</a></div>
+          <div id="deployment-status" class="deployment-status" role="status" aria-live="polite">
+            <span class="deployment-status-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.2"/><path d="M10 8.5v4M10 6h.1"/></svg></span>
+            <div><strong id="deployment-status-title">Checking deployment availability</strong><p id="deployment-status-message">Checking which cloud providers can be connected from this deployment service.</p></div>
           </div>
 
-          <div class="guide-actions">
-            <button id="guide-open-connect" class="button primary full" type="button">My server is ready — connect it</button>
-            <button id="guide-back-to-welcome" class="button quiet full" type="button">Back to start</button>
+          <div class="billing-note">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.8" y="4.5" width="14.4" height="11" rx="1.8"/><path d="M2.8 8h14.4M6 12h3"/></svg>
+            <p><strong>You pay the cloud provider directly.</strong> Your provider charges your account for the VM, storage, public IP and network usage. Evechain does not resell the server.</p>
           </div>
+
+          <button id="manage-existing-node" class="button quiet full" type="button">Already have an Evechain node? Open operator access</button>
+          <p class="deploy-footnote">Your provider credentials will only be requested when a working integration is available. Do not send cloud passwords or API keys by email or chat.</p>
         </section>
 
         <section id="connect-panel" class="connect-panel hidden" aria-labelledby="connect-title">
           <button id="connect-back-to-welcome" class="button quiet back-link" type="button">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.5 4.5-5.5 5.5 5.5 5.5M7.5 10h10"/></svg>
-            Back
+            Back to deployment
           </button>
-          <p class="eyebrow">CONNECT YOUR SERVER</p>
-          <h2 id="connect-title">Where is your node server?</h2>
-          <p class="muted connect-intro">Enter the secure web address of the Node Agent installed on your Linux server. The person or guide that set up your server should provide this address.</p>
-
+          <p class="eyebrow">OPERATOR ACCESS</p>
+          <h2 id="connect-title">Connect to an existing node</h2>
+          <p class="muted connect-intro">Use this only to manage a node that has already been deployed and has an Evechain Node Agent installed.</p>
           <div id="backend-message" class="result-box hidden" role="status"></div>
-
           <form id="backend-connect-form" class="stack">
             <div class="field">
-              <label for="backend-url">Server management address</label>
-              <input id="backend-url" type="url" inputmode="url" placeholder="https://node.yourdomain.tld" autocomplete="url" required>
-              <small>Example: <code>https://node.yourdomain.tld</code>. Do not enter your RPC address (often starts with <code>https://rpc.</code>).</small>
+              <label for="backend-url">Node Agent address</label>
+              <input id="backend-url" type="url" inputmode="url" placeholder="https://your-node-address" autocomplete="url" required>
             </div>
-            <div class="connect-help"><strong>Do not have this address yet?</strong><p>Go back to the setup steps. This address is created when the Node Agent is installed and HTTPS is configured on your server.</p></div>
-            <button class="button primary full" type="submit">Connect to my server</button>
+            <button class="button primary full" type="submit">Connect</button>
             <p id="backend-connect-error" class="form-error" role="alert"></p>
           </form>
         </section>
@@ -135,72 +98,40 @@
           <div class="form-heading">
             <p class="eyebrow">FIRST-TIME SETUP</p>
             <h3>Create your administrator account</h3>
-            <p class="muted small">Enter the one-time setup code generated on your server, then choose a password for this console.</p>
+            <p class="muted small">Enter the one-time setup code for this Node Agent, then choose a password.</p>
           </div>
-          <div class="field">
-            <label for="setup-token">One-time setup code</label>
-            <input id="setup-token" type="password" autocomplete="one-time-code" required>
-            <small>The code is shown once when the server administrator runs the first-time setup command.</small>
-          </div>
-          <div class="field">
-            <label for="setup-password">Create a password</label>
-            <input id="setup-password" type="password" autocomplete="new-password" minlength="20" required>
-            <small>Use at least 20 characters. Keep it somewhere safe.</small>
-          </div>
-          <div class="field">
-            <label for="setup-password-confirm">Confirm password</label>
-            <input id="setup-password-confirm" type="password" autocomplete="new-password" minlength="20" required>
-          </div>
+          <div class="field"><label for="setup-token">One-time setup code</label><input id="setup-token" type="password" autocomplete="one-time-code" required></div>
+          <div class="field"><label for="setup-password">Create a password</label><input id="setup-password" type="password" autocomplete="new-password" minlength="20" required><small>Use at least 20 characters.</small></div>
+          <div class="field"><label for="setup-password-confirm">Confirm password</label><input id="setup-password-confirm" type="password" autocomplete="new-password" minlength="20" required></div>
           <button class="button primary full" type="submit">Create administrator</button>
           <p id="setup-error" class="form-error" role="alert"></p>
         </form>
 
         <form id="login-form" class="stack hidden">
-          <div class="form-heading">
-            <p class="eyebrow">NODE ADMINISTRATOR</p>
-            <h3>Welcome back</h3>
-            <p class="muted small">Sign in to manage the node on this server.</p>
-          </div>
-          <div class="field">
-            <label for="login-password">Administrator password</label>
-            <input id="login-password" type="password" autocomplete="current-password" required>
-          </div>
+          <div class="form-heading"><p class="eyebrow">NODE ADMINISTRATOR</p><h3>Welcome back</h3><p class="muted small">Sign in to manage your deployed node.</p></div>
+          <div class="field"><label for="login-password">Administrator password</label><input id="login-password" type="password" autocomplete="current-password" required></div>
           <button class="button primary full" type="submit">Sign in</button>
           <p id="login-error" class="form-error" role="alert"></p>
         </form>
 
         <button id="show-recovery" class="button text-button full hidden" type="button">Forgot administrator password?</button>
         <form id="recovery-form" class="stack hidden">
-          <div class="form-heading">
-            <p class="eyebrow">ACCOUNT RECOVERY</p>
-            <h3>Reset your password</h3>
-            <p class="muted small">Enter the one-time recovery code issued by the server administrator.</p>
-          </div>
-          <div class="field">
-            <label for="recovery-token">Recovery code</label>
-            <input id="recovery-token" type="password" autocomplete="one-time-code" required>
-          </div>
-          <div class="field">
-            <label for="recovery-password">New password</label>
-            <input id="recovery-password" type="password" autocomplete="new-password" minlength="20" required>
-          </div>
-          <div class="field">
-            <label for="recovery-password-confirm">Confirm new password</label>
-            <input id="recovery-password-confirm" type="password" autocomplete="new-password" minlength="20" required>
-          </div>
+          <div class="form-heading"><p class="eyebrow">ACCOUNT RECOVERY</p><h3>Reset your password</h3><p class="muted small">Enter the one-time recovery code issued for this Node Agent.</p></div>
+          <div class="field"><label for="recovery-token">Recovery code</label><input id="recovery-token" type="password" autocomplete="one-time-code" required></div>
+          <div class="field"><label for="recovery-password">New password</label><input id="recovery-password" type="password" autocomplete="new-password" minlength="20" required></div>
+          <div class="field"><label for="recovery-password-confirm">Confirm new password</label><input id="recovery-password-confirm" type="password" autocomplete="new-password" minlength="20" required></div>
           <button class="button primary full" type="submit">Reset password</button>
           <button class="button text-button full" id="back-to-login" type="button">Back to sign in</button>
           <p id="recovery-error" class="form-error" role="alert"></p>
         </form>
 
-        <button id="change-server" class="button quiet full hidden" type="button">Change server address</button>
-
+        <button id="change-server" class="button quiet full hidden" type="button">Change node address</button>
         <div class="login-security-note">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 16 5v4.8c0 3.5-2.4 6.2-6 7.7-3.6-1.5-6-4.2-6-7.7V5l6-2.5Z"/><path d="m7.5 9.8 1.7 1.7 3.5-3.7"/></svg>
-          <p>Connect only to a server you operate or trust. Your administrator password is sent to that server over HTTPS; this website does not store it.</p>
+          <p>Only connect to a node you operate or trust. Your administrator password is sent directly to its Node Agent over HTTPS.</p>
         </div>
       </div>
-      <p class="login-copyright">EVECHAIN NODE CONSOLE <span>·</span> BETA</p>
+      <p class="login-copyright">EVECHAIN NODE DEPLOYMENT <span>·</span> BETA</p>
     </section>
   </main>
 
