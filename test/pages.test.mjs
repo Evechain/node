@@ -50,7 +50,10 @@ test("every public page is protected by the Evechain account session",async()=>{
   assert.match(layout,/getAccountFromToken/);
   assert.match(layout,/AccountAccess/);
   assert.match(access,/api\/account\/login/);
-  assert.match(access,/api\/account\/verify\/email/);
+  assert.match(access,/api\/account\/register/);
+  assert.match(access,/useState<Method>\("email"\)/);
+  assert.match(access,/Use Telegram instead \(optional\)/);
+  assert.match(access,/You can create an account without Telegram/);
   assert.match(access,/api\/account\/verify\/phone/);
   assert.match(access,/api\/account\/verify\/complete/);
   assert.match(header,/api\/account\/session/);
