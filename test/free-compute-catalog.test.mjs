@@ -21,6 +21,17 @@ test("payment-card trials are never labelled no-card", () => {
   assert.ok(FREE_COMPUTE_CATALOG.find(item => item.id === "aws-ec2-free-plan").tags.includes("Usually no card"));
 });
 
+test("managed free tiers disclose required payment verification", () => {
+  const koyeb = FREE_COMPUTE_CATALOG.find(item => item.id === "koyeb-free");
+  const northflank = FREE_COMPUTE_CATALOG.find(item => item.id === "northflank-sandbox");
+  const fly = FREE_COMPUTE_CATALOG.find(item => item.id === "fly-machines");
+  assert.ok(koyeb.tags.includes("Card required"));
+  assert.match(koyeb.terms, /\$29 pre-authorisation hold/);
+  assert.ok(northflank.tags.includes("Payment method required"));
+  assert.match(northflank.terms, /valid payment method is required/);
+  assert.ok(fly.tags.includes("Card required"));
+});
+
 test("wide VPS catalogue has official sites and no unsupported speed/security claims", () => {
   assert.ok(FREE_COMPUTE_CATALOG.filter(item => item.group === "providers").length >= 20);
   for (const item of FREE_COMPUTE_CATALOG) {
