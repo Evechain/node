@@ -81,7 +81,7 @@ Enable the Gmail API in a Google Cloud project. Authorize the `eveschain@gmail.c
 - `email`
 - `https://www.googleapis.com/auth/gmail.send`
 
-Obtain an OAuth refresh token while signed in as `eveschain@gmail.com`, then save it as `GMAIL_REFRESH_TOKEN` with the matching OAuth client ID and secret. The Worker checks the verified Google account email before sending. The Gmail API uses the send-only scope; it does not need permission to read the mailbox. Google classifies `gmail.send` as a sensitive scope, so public release may require OAuth app verification; testing-mode apps can be restricted to listed test users.
+Obtain an OAuth refresh token while signed in as `eveschain@gmail.com`, then save it as `GMAIL_REFRESH_TOKEN` with the matching OAuth client ID and secret. The Worker checks the verified Google account email before sending. The Gmail API uses the send-only scope; it does not need permission to read the mailbox. Google classifies `gmail.send` as a sensitive scope, so public release may require OAuth app verification. While an external OAuth app remains in Testing, refresh tokens for this Gmail scope expire after seven days; move the sender app to production and complete any required verification for ongoing operation.
 
 Creating the Gmail mailbox alone does not grant the Worker permission to send from it. Until the Gmail API credentials and refresh token are added, the email-code endpoint will return a clear not-configured response.
 
