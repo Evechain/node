@@ -120,17 +120,20 @@ export default function SiteHeader({ account }) {
         refreshAccountSession();
       }
     };
+    const onConnectionsChanged = () => refreshProviders();
 
     refreshProviders();
     refreshAccountSession();
     const providerTimer = window.setInterval(refreshProviders, 10 * 60 * 1000);
     const sessionTimer = window.setInterval(refreshAccountSession, 10 * 60 * 1000);
     document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("evechain-provider-connections-changed", onConnectionsChanged);
     return () => {
       active = false;
       window.clearInterval(providerTimer);
       window.clearInterval(sessionTimer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("evechain-provider-connections-changed", onConnectionsChanged);
     };
   }, []);
 
