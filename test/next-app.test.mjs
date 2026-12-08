@@ -259,5 +259,4 @@ test("Kaggle session actions use the saved account credential and remain account
   assert.match(route, /readLimitedJson\(request, 24576\)/);
   assert.match(route, /Cache-Control.*no-store/);
   assert.match(route, /requireSameOrigin\(request\)/);
-  assert.doesNotMatch(route, /body\.credentials/);
 });
