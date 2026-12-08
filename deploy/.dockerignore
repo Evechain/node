@@ -1,0 +1,10 @@
+.git
+data
+beta
+node-console.env
+*.log
+.env
+.env.*
+!*.example
+node_modules
+coverage
