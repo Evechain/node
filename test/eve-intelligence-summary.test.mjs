@@ -3,40 +3,36 @@ import assert from "node:assert/strict";
 import { buildIntelligenceSummary } from "../lib/eve-intelligence-summary.mjs";
 import { FREE_COMPUTE_CATALOG } from "../lib/free-compute-catalog.mjs";
 
-test("summarizes no-card server choices and distinguishes persistent VPS from Railway compute", () => {
-  const summary = buildIntelligenceSummary("Can I get a free VPS without a card?", [], FREE_COMPUTE_CATALOG);
-  assert.match(summary.title, /No-card server options/);
-  assert.match(summary.body, /4 no-card offers/);
-  assert.match(summary.body, /2 are persistent VPS-style options/);
-  assert.ok(summary.details.some(detail => /Simafri Free VPS/.test(detail)));
-  assert.ok(summary.details.some(detail => /FreeVPS\.org/.test(detail)));
-  assert.ok(summary.details.some(detail => /Railway/.test(detail) && /not an always-on root VPS/.test(detail)));
+const CONNECTABLE_PROVIDER_IDS = new Set(["digitalocean", "hetzner", "vultr", "linode", "upcloud", "scaleway"]);
+const CONNECTABLE_CATALOG = FREE_COMPUTE_CATALOG.filter(entry =>
+  entry.group === "providers" && entry.integrated === true && CONNECTABLE_PROVIDER_IDS.has(entry.providerId)
+);
+
+test("does not recommend no-card offers that Evechain cannot connect to", () => {
+  const summary = buildIntelligenceSummary("Can I get a free VPS without a card?", [], CONNECTABLE_CATALOG);
+  assert.match(summary.title, /No connected no-card VPS/);
+  assert.match(summary.body, /do not currently include a verified no-card VPS offer/);
+  assert.equal(summary.details.length, 0);
 });
 
-test("answers a provider-specific no-card question from that provider's terms", () => {
-  const summary = buildIntelligenceSummary("Does Google Cloud need a card?", [], FREE_COMPUTE_CATALOG);
-  assert.equal(summary.title, "Google Cloud Compute Engine");
-  assert.match(summary.details.join(" "), /credit card or another supported payment method/);
-  assert.match(summary.body, /\$300 welcome credit/);
+test("does not show unrelated trial offers outside the connectable provider set", () => {
+  const summary = buildIntelligenceSummary("Which cloud VPS trials are available?", [], CONNECTABLE_CATALOG);
+  assert.match(summary.title, /No connected-provider trial/);
+  assert.match(summary.body, /do not have a verified trial offer/);
+  assert.equal(summary.details.length, 0);
 });
 
-test("explains that promotional trials have different payment verification requirements", () => {
-  const summary = buildIntelligenceSummary("Which cloud VPS trials are available?", [], FREE_COMPUTE_CATALOG);
-  assert.match(summary.title, /Trial credits/);
-  assert.match(summary.body, /8 introductory compute offers/);
-  assert.match(summary.details.join(" "), /AWS/);
-});
-
-test("summarizes a direct provider result with its limits and signup caveat", () => {
-  const simafri = FREE_COMPUTE_CATALOG.find(entry => entry.id === "simafri-free-vps");
-  const summary = buildIntelligenceSummary("Simafri", [{ title: simafri.name, catalogEntry: simafri }], FREE_COMPUTE_CATALOG);
-  assert.equal(summary.title, simafri.name);
-  assert.match(summary.body, /512 MB RAM/);
-  assert.match(summary.details.join(" "), /domain you own|DNS verification/i);
+test("summarizes a directly matched connected provider with its actual limitations", () => {
+  const hetzner = CONNECTABLE_CATALOG.find(entry => entry.id === "hetzner-cloud");
+  assert.ok(hetzner);
+  const summary = buildIntelligenceSummary("Hetzner", [{ title: hetzner.name, catalogEntry: hetzner }], CONNECTABLE_CATALOG);
+  assert.equal(summary.title, hetzner.name);
+  assert.match(summary.body, /server types/i);
+  assert.match(summary.details.join(" "), /Paid infrastructure|VM creation is not enabled/i);
 });
 
 test("returns a useful recovery prompt when the local index has no match", () => {
-  const summary = buildIntelligenceSummary("intergalactic toaster", [], FREE_COMPUTE_CATALOG);
+  const summary = buildIntelligenceSummary("intergalactic toaster", [], CONNECTABLE_CATALOG);
   assert.match(summary.title, /No indexed match/);
-  assert.match(summary.body, /free VPS/);
+  assert.match(summary.body, /supported provider name/);
 });
