@@ -63,7 +63,7 @@ export default function FreeVpsDirectory() {
       (filter === "all" ||
         (filter === "free" && item.tags.includes("Free")) ||
         (filter === "trial" && item.tags.includes("Trial")) ||
-        (filter === "no-card" && item.tags.includes("No card")))
+        (filter === "no-card" && (item.tags.includes("No card") || item.tags.includes("Usually no card"))))
     ),
     [query, filter]
   );
@@ -73,7 +73,7 @@ export default function FreeVpsDirectory() {
     { id: "free", label: "Free tiers" },
     { id: "trial", label: "Trials" },
     { id: "no-card", label: "No card" }
-  ] as const).filter(option => option.id !== "no-card" || catalog.some(item => item.tags.includes("No card")));
+  ] as const).filter(option => option.id !== "no-card" || catalog.some(item => item.tags.includes("No card") || item.tags.includes("Usually no card")));
 
   return (
     <section className="mt-14 border-t border-slate-200 pt-9 dark:border-slate-700" aria-labelledby="connectable-vps-title">
