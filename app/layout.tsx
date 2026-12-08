@@ -19,32 +19,22 @@ export const metadata = {
 async function resolveAccount() {
   try {
     const { env } = getCloudflareContext();
-    const runtimeEnv = env as unknown as {
-      DB: unknown;
-      EMAIL?: { send?: unknown };
-      ACCOUNT_EMAIL_VERIFICATION_ENABLED?: string;
-    };
-    const db = runtimeEnv.DB;
+    const db = env.DB;
     const available = await accountSchemaReady(db);
-    const emailVerificationAvailable =
-      available &&
-      runtimeEnv.ACCOUNT_EMAIL_VERIFICATION_ENABLED === "true" &&
-      typeof runtimeEnv.EMAIL?.send === "function";
-    if (!available) return { account: null, available: false, emailVerificationAvailable: false };
+    if (!available) return { account: null, available: false };
     const cookieStore = await cookies();
     const token = cookieStore.get("evechain_account_session")?.value;
     return {
       account: await getAccountFromToken(db, token),
-      available: true,
-      emailVerificationAvailable
+      available: true
     };
   } catch {
-    return { account: null, available: false, emailVerificationAvailable: false };
+    return { account: null, available: false };
   }
 }
 
 export default async function RootLayout({ children }) {
-  const { account, available, emailVerificationAvailable } = await resolveAccount();
+  const { account, available } = await resolveAccount();
   return (
     <html lang="en">
       <body className="min-h-screen bg-white font-sans text-slate-950 antialiased">
@@ -53,7 +43,7 @@ export default async function RootLayout({ children }) {
           <SiteHeader account={account} />
           {children}
           <SiteFooter />
-        </> : <AccountAccess serviceAvailable={available} emailVerificationAvailable={emailVerificationAvailable} />}
+        </> : <AccountAccess serviceAvailable={available} />}
       </body>
     </html>
   );
