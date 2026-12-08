@@ -11,6 +11,7 @@ test("Eve keeps clear workspace actions and high-confidence local searches on th
 
 test("Eve automatically researches external facts and questions that need current evidence", () => {
   assert.equal(shouldResearchPublicWeb("What is Kubernetes?", []), true);
+  assert.equal(shouldResearchPublicWeb("What is a VPS?", [{ score: 54 }]), true);
   assert.equal(shouldResearchPublicWeb("Explain the CAP theorem", []), true);
   assert.equal(shouldResearchPublicWeb("What is the latest Rust release?", [{ score: 42 }]), true);
   assert.equal(shouldResearchPublicWeb("How do I check the latest Rust release?", [{ score: 38 }]), true);
