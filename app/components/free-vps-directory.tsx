@@ -22,21 +22,11 @@ type Entry = {
   integrated?: boolean;
 };
 
-const CONNECTABLE_PROVIDER_IDS = new Set([
-  "digitalocean",
-  "hetzner",
-  "vultr",
-  "linode",
-  "upcloud",
-  "scaleway"
-]);
-
-// A catalogue entry is shown only when the provider has an implemented
-// Evechain account-validation and live-catalogue adapter.
+// The catalogue's integrated flag is kept in sync with the real provider
+// adapter registry. Adding another adapter plus its catalogue entry automatically
+// makes it available here; unconnected directory-only offers stay hidden.
 const catalog = (FREE_COMPUTE_CATALOG as unknown as Entry[]).filter(item =>
-  item.group === "providers" &&
-  item.integrated === true &&
-  CONNECTABLE_PROVIDER_IDS.has(item.providerId)
+  item.group === "providers" && item.integrated === true
 );
 
 const tagStyle: Record<string, string> = {
