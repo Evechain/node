@@ -681,8 +681,12 @@ async function initialize() {
   if (!savedAddress && !agentConnectAttempted) {
     apiBaseUrl = window.location.origin;
     sessionToken = null;
-    showDeployment();
-    await loadDeploymentCapabilities();
+    if (window.location.pathname.endsWith('/console.html')) {
+      showConnect();
+    } else {
+      showDeployment();
+      await loadDeploymentCapabilities();
+    }
     return;
   }
 
