@@ -78,11 +78,19 @@ test("branded loading states and the VPS directory are wired into the app", asyn
   assert.match(loader, /evechain-mark\.svg/);
   assert.match(css, /backdrop-filter: blur/);
   assert.match(css, /evechain-loader-spin/);
-  assert.match(directory, /Start without a payment card/);
-  assert.match(directory, /Free trials and cloud credits/);
-  assert.match(directory, /More VPS and cloud server providers/);
+  assert.match(directory, /CONNECTABLE_PROVIDER_IDS/);
+  assert.match(directory, /item\.integrated === true/);
+  for (const id of ["digitalocean", "hetzner", "vultr", "linode", "upcloud", "scaleway"])
+    assert.ok(directory.includes('"'+id+'"'), "directory must expose the supported provider " + id);
+  assert.match(directory, /Connect to Evechain/);
+  assert.match(directory, /No server or charge is created by connecting/);
+  assert.doesNotMatch(directory, /Start without a payment card|Free trials and cloud credits|More VPS and cloud server providers/);
   assert.match(deploy, /FreeVpsDirectory/);
   assert.match(wizard, /Loading VPS providers/);
+  assert.match(wizard, /new URLSearchParams\(window\.location\.search\)/);
+  assert.match(wizard, /if \(requestedProvider\) setSelected\(requestedProvider\)/);
+  assert.match(wizard, /Verify connection/);
+  assert.match(wizard, /connection verified/);
 });
 
 test("Cloudflare Worker uses OpenNext and keeps preview database isolated", async () => {
