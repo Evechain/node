@@ -37,7 +37,14 @@
     "APP_ENV": "production",
     "PUBLIC_APP_URL": "https://node.evechain.org",
     "GITHUB_OAUTH_CLIENT_ID": "Ov23li75aTf739yJ2zwW",
-    "GOOGLE_OAUTH_CLIENT_ID": "991720977370-i3efrfkujgem0ibf0g538db61krnmdgh.apps.googleusercontent.com",
-    "TELEGRAM_BOT_USERNAME": "EvechainNodeVerificationBot"
-  }
+    "GOOGLE_OAUTH_CLIENT_ID": "410628077088-3iuo197h7q9efjfauh52i8fu04f5p9ec.apps.googleusercontent.com",
+    "TELEGRAM_BOT_USERNAME": "EvechainNodeVerificationBot",
+    "ACCOUNT_EMAIL_VERIFICATION_ENABLED": "false",
+    "ACCOUNT_VERIFICATION_FROM_EMAIL": "no-reply@mail.evechain.org"
+  },
+  "send_email": [
+    {
+      "name": "EMAIL"
+    }
+  ]
 }
