@@ -91,7 +91,7 @@ test("Gcore connection authenticates an API key and returns regions and flavour 
   };
   try {
     const result = await inspectProvider("gcore", "gcore-read-token-12345");
-    assert.equal(result.account.account, "Evechain Gcore account");
+    assert.equal(result.account, "Evechain Gcore account");
     assert.equal(result.regions.length, 1);
     assert.equal(result.plans[0].vcpus, 2);
     assert.equal(calls.length, 3);
