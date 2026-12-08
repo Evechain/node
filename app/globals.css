@@ -1138,3 +1138,48 @@ html.dark .eve-intelligence-suggestion {
   .eve-intelligence-documentation-sections { gap: 1.05rem; margin-top: 1.1rem; }
   .eve-intelligence-documentation-section p { font-size: 0.79rem; }
 }
+
+
+/* Eve prepares the typed question locally; only the explicit search action submits it. */
+.eve-intelligence-submit {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #111827;
+  color: #fff;
+  cursor: pointer;
+  transition: background-color .16s ease, opacity .16s ease, transform .16s ease;
+}
+.eve-intelligence-submit:hover:not(:disabled) { background: #263449; transform: scale(1.04); }
+.eve-intelligence-submit:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
+.eve-intelligence-submit:disabled { cursor: not-allowed; opacity: .38; }
+.eve-intelligence-thinking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 8px 0;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.eve-intelligence-thinking svg { flex: 0 0 auto; color: #64748b; }
+.eve-intelligence-thinking-hint { color: #94a3b8; }
+html.dark .eve-intelligence-submit { background: #e2e8f0; color: #0f172a; }
+html.dark .eve-intelligence-submit:hover:not(:disabled) { background: #cbd5e1; }
+html.dark .eve-intelligence-thinking { color: #a8b4c4; }
+html.dark .eve-intelligence-thinking svg { color: #93a4b8; }
+html.dark .eve-intelligence-thinking-hint { color: #718096; }
+@media (max-width: 639px) {
+  .eve-intelligence-submit { width: 36px; height: 36px; flex-basis: 36px; }
+  .eve-intelligence-thinking { gap: 6px; padding-top: 7px; font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eve-intelligence-submit { transition: none; }
+  .eve-intelligence-thinking svg { animation: none !important; }
+}
