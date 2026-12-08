@@ -142,15 +142,15 @@ test("provider credentials are verified then stored only as account-scoped encry
   const route = await fs.readFile(path.join(root, "app/api/providers/[provider]/inspect/route.js"), "utf8");
   const vault = await fs.readFile(path.join(root, "lib/provider-connections.mjs"), "utf8");
   const schema = await fs.readFile(path.join(root, "migrations/0004_persistent_provider_connections.sql"), "utf8");
-  assert.match(route, /readLimitedJson\\(request,24576\\)/);
-  assert.match(route, /credentials\\.length>16384/);
-  assert.match(route, /inspectProvider\\(provider,credentials\\)/);
-  assert.match(route, /saveProviderConnection\\(env\\.DB,env,account\\.id,provider,credentials/);
+  assert.match(route, /readLimitedJson\(request,24576\)/);
+  assert.match(route, /credentials\.length>16384/);
+  assert.match(route, /inspectProvider\(provider,credentials\)/);
+  assert.match(route, /saveProviderConnection\(env\.DB,env,account\.id,provider,credentials/);
   assert.match(vault, /AES-GCM/);
-  assert.match(vault, /additionalData:\\s*associatedData\\(accountId, provider\\)/);
+  assert.match(vault, /additionalData:\s*associatedData\(accountId, provider\)/);
   assert.match(vault, /credential_ciphertext/);
-  assert.match(schema, /PRIMARY KEY \\(account_id, provider\\)/);
-  assert.doesNotMatch(route, /Response\\.json\\(.*credentials/);
+  assert.match(schema, /PRIMARY KEY \(account_id, provider\)/);
+  assert.doesNotMatch(route, /Response\.json\(.*credentials/);
 });
 
 test("provider connections are visible in the workspace, restorable and manually disconnectable", async () => {
@@ -160,14 +160,14 @@ test("provider connections are visible in the workspace, restorable and manually
   const header = await fs.readFile(path.join(root, "app/components/site-header.tsx"), "utf8");
   const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
   assert.match(listing, /listProviderConnections/);
-  assert.match(listing, /connected:Boolean\\(connection\\)/);
+  assert.match(listing, /connected:Boolean\(connection\)/);
   assert.match(connection, /getProviderConnectionCredential/);
   assert.match(connection, /deleteProviderConnection/);
   assert.match(panel, /Disconnect/);
   assert.match(wizard, /Update credentials/);
   assert.match(header, /connectedProviders/);
   assert.match(header, /Provider connections/);
-  assert.match(wizard, /body: JSON\\.stringify\\(\\{ action, notebook \\}\\)/);
+  assert.match(wizard, /body: JSON\.stringify\(\{ action, notebook \}\)/);
   assert.doesNotMatch(wizard, /kaggleCredentialsRef|credentialsForAction/);
 });
 
