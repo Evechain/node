@@ -1,0 +1,9 @@
+.git
+**/data
+deploy/node-console.env
+deploy/beta
+*.log
+.env
+.env.*
+node_modules
+coverage
