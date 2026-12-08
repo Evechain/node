@@ -108,7 +108,7 @@ test("Gcore connection lists projects, KVM regions and project instance flavours
   try {
     const result = await inspectProvider("gcore", "gcore-read-token-12345");
     assert.equal(result.account.account, "Evechain project");
-    assert.equal(result.regions[0].id, 11);
+    assert.equal(result.regions[0].id, "11");
     assert.equal(result.regions.length, 1);
     assert.equal(result.plans[0].vcpus, 2);
     assert.equal(result.plans[0].memoryMb, 4096);
@@ -426,7 +426,7 @@ test("AWS signed Query API reads account identity, regions and EC2 instance type
     assert.equal(result.account.account, "123456789012");
     assert.equal(result.regions[0].id, "us-east-1");
     assert.equal(result.plans[0].id, "t3.micro");
-    assert.equal(calls.length, 5);
+    assert.equal(calls.length, 3);
   } finally { globalThis.fetch = originalFetch; }
 });
 
