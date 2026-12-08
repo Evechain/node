@@ -575,7 +575,7 @@ test("Kaggle starts a notebook session and returns live session status without p
         language: "python",
         kernelType: "notebook",
         dockerImage: "kaggle/python",
-        machineShape: "CPU",
+        machineShape: "",
         enableInternet: true
       });
       return Response.json({ name: "operations/kaggle-session-1" });
