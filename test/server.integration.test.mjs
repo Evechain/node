@@ -63,6 +63,13 @@ test('Linux server supports first-admin setup, login, authenticated API and logo
   try {
     await waitForServer(child, baseUrl);
 
+    const healthResponse = await fetch(baseUrl + '/api/healthz');
+    assert.equal(healthResponse.status, 200);
+    const health = await healthResponse.json();
+    assert.equal(health.service, 'evechain-node-agent');
+    assert.equal(health.apiVersion, 1);
+    assert.ok(health.capabilities.includes('remote-portal'));
+
     const initialStatusResponse = await fetch(baseUrl + '/api/session');
     assert.equal(initialStatusResponse.status, 200);
     const initialStatus = await initialStatusResponse.json();
