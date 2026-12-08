@@ -3,28 +3,26 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Mail,
+  ArrowLeft, ArrowRight, CheckCircle2, Mail,
   MessageCircle, Phone, ShieldCheck, UserRound
 } from "lucide-react";
 import { SiGithub, SiGoogle } from "@icons-pack/react-simple-icons";
 
 type Mode = "login" | "signup";
-type Method = "email" | "phone" | "password";
+type Method = "email" | "phone";
 type Phase = "enter" | "verify";
 
-export default function AccountAccess({ serviceAvailable = false }) {
+export default function AccountAccess({ serviceAvailable = false, emailVerificationAvailable = false }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("login");
-  const [method, setMethod] = useState<Method>("email");
+  const [method, setMethod] = useState<Method>(emailVerificationAvailable ? "email" : "phone");
   const [phase, setPhase] = useState<Phase>("enter");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [challengeId, setChallengeId] = useState("");
   const [telegramUrl, setTelegramUrl] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -35,7 +33,7 @@ export default function AccountAccess({ serviceAvailable = false }) {
     if (authError) setError(authError);
   }, []);
 
-  function resetEntry(nextMethod: Method = "email") {
+  function resetEntry(nextMethod: Method = (emailVerificationAvailable ? "email" : "phone")) {
     setPhase("enter");
     setMethod(nextMethod);
     setChallengeId("");
@@ -104,32 +102,7 @@ export default function AccountAccess({ serviceAvailable = false }) {
     }
   }
 
-  async function passwordSignIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      const response = await fetch("/api/account/login", {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ email, password }),
-        cache: "no-store"
-      });
-      await readResponse(response);
-      setPassword("");
-      router.refresh();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Sign in failed.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const submitHandler = method === "password"
-    ? passwordSignIn
-    : phase === "enter"
-      ? startVerification
-      : completeVerification;
+  const submitHandler = phase === "enter" ? startVerification : completeVerification;
 
   const title = phase === "verify"
     ? "Check your code"
@@ -212,19 +185,13 @@ export default function AccountAccess({ serviceAvailable = false }) {
 
               <div className="my-6 flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[.14em] text-slate-400">
                 <span className="h-px flex-1 bg-slate-200" />
-                <span>or use email</span>
+                <span>{emailVerificationAvailable ? "or use email" : "or verify by Telegram"}</span>
                 <span className="h-px flex-1 bg-slate-200" />
               </div>
 
-              {phase === "enter" && method === "phone" && (
+              {phase === "enter" && method === "phone" && emailVerificationAvailable && (
                 <button type="button" onClick={() => resetEntry("email")} className="mb-4 inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900">
-                  <ArrowLeft size={14} /> Back to email
-                </button>
-              )}
-
-              {method === "password" && (
-                <button type="button" onClick={() => resetEntry("email")} className="mb-4 inline-flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900">
-                  <ArrowLeft size={14} /> Use an email code instead
+                  <ArrowLeft size={14} /> Use email code instead
                 </button>
               )}
             </>
@@ -258,30 +225,7 @@ export default function AccountAccess({ serviceAvailable = false }) {
               </>
             )}
 
-            {phase === "enter" && method === "password" && (
-              <>
-                <div>
-                  <label htmlFor="account-password-email" className="mb-2 block text-xs font-semibold text-slate-700">Email address</label>
-                  <div className="relative">
-                    <Mail size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input id="account-password-email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-50" placeholder="you@example.com" />
-                  </div>
-                </div>
-                <div>
-                  <div className="mb-2 flex items-center justify-between gap-3">
-                    <label htmlFor="account-password" className="block text-xs font-semibold text-slate-700">Password</label>
-                    <button type="button" onClick={() => resetEntry("email")} className="text-[11px] font-semibold text-blue-700 hover:text-blue-900">Use email code</button>
-                  </div>
-                  <div className="relative">
-                    <KeyRound size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input id="account-password" type={showPassword ? "text" : "password"} autoComplete="current-password" required maxLength={128} value={password} onChange={event => setPassword(event.target.value)} className="min-h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-12 text-sm outline-none transition focus:border-blue-600 focus:ring-4 focus:ring-blue-50" placeholder="Enter your password" />
-                    <button type="button" onClick={() => setShowPassword(value => !value)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 hover:bg-slate-100" aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}</button>
-                  </div>
-                </div>
-              </>
-            )}
-
-            {phase === "enter" && method === "phone" && (
+                        {phase === "enter" && method === "phone" && (
               <>
                 {mode === "signup" && (
                   <div>
@@ -314,7 +258,7 @@ export default function AccountAccess({ serviceAvailable = false }) {
                 )}
                 <p className="mt-3 text-xs leading-5 text-slate-500">
                   {method === "email"
-                    ? "The code is sent by evechainofficial@gmail.com and expires after 10 minutes."
+                    ? "The code is sent by Evechain Email Service and expires after 10 minutes."
                     : "The Telegram bot sends the code after you share your own phone contact. Codes expire after 10 minutes."}
                 </p>
               </div>
@@ -328,25 +272,20 @@ export default function AccountAccess({ serviceAvailable = false }) {
                 ? "Please wait…"
                 : phase === "verify"
                   ? "Verify and continue"
-                  : method === "password"
-                    ? "Log in"
-                    : method === "phone"
-                      ? "Continue with phone"
-                      : mode === "signup"
-                        ? "Create account with email"
-                        : "Continue with email"}
+                  : method === "phone"
+                    ? "Continue with phone"
+                    : mode === "signup"
+                      ? "Create account with email"
+                      : "Continue with email"}
               <ArrowRight size={16} />
             </button>
           </form>
 
           {phase === "enter" && method === "email" && mode === "login" && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[11px]">
-              <button type="button" onClick={() => resetEntry("password")} className="font-semibold text-slate-500 hover:text-slate-900">Use password instead</button>
-              <button type="button" onClick={() => resetEntry("phone")} className="inline-flex items-center gap-1.5 font-semibold text-slate-500 hover:text-slate-900"><Phone size={13} /> Use phone</button>
-            </div>
+            <button type="button" onClick={() => resetEntry("phone")} className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-slate-900"><Phone size={13} /> Use Telegram phone instead</button>
           )}
-          {phase === "enter" && method === "email" && mode === "signup" && (
-            <button type="button" onClick={() => resetEntry("phone")} className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-slate-900"><Phone size={13} /> Sign up with phone instead</button>
+          {phase === "enter" && method === "phone" && emailVerificationAvailable && (
+            <button type="button" onClick={() => resetEntry("email")} className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-slate-900"><Mail size={13} /> Use email code instead</button>
           )}
           {phase === "enter" && method === "phone" && (
             <p className="mt-4 text-[11px] leading-5 text-slate-500">No SMS or WhatsApp charges. Telegram verification requires you to open the bot and share your own contact; the website cannot determine whether a number has a Telegram account.</p>
@@ -356,6 +295,11 @@ export default function AccountAccess({ serviceAvailable = false }) {
               {mode === "signup"
                 ? "Your account is created after you verify your email. No password is required."
                 : "We'll send you a one-time sign-in code. First-time email sign-ins create an account after verification."}
+            </p>
+          )}
+          {!emailVerificationAvailable && (
+            <p className="mt-5 text-[11px] leading-5 text-slate-500">
+              Email codes are not enabled on the current Cloudflare sending plan. Use Google or GitHub, or verify your phone through the Evechain Telegram bot.
             </p>
           )}
 
