@@ -55,7 +55,7 @@ test('Linux server supports first-admin setup, login, authenticated API and logo
       EVECHAIN_NODE_DASHBOARD_HOST: '127.0.0.1',
       EVECHAIN_NODE_DASHBOARD_PORT: String(port),
       EVECHAIN_NODE_SETUP_TOKEN: setupToken,
-      EVECHAIN_NODE_ALLOWED_ORIGINS: 'https://portal.evechain.org'
+      EVECHAIN_NODE_ALLOWED_ORIGINS: 'https://portal.evechain.org,http://localhost:5173'
     },
     stdio: 'ignore'
   });
@@ -132,6 +132,17 @@ test('Linux server supports first-admin setup, login, authenticated API and logo
     assert.equal(remotePreflight.status, 204);
     assert.equal(remotePreflight.headers.get('access-control-allow-origin'), 'https://portal.evechain.org');
     assert.match(remotePreflight.headers.get('access-control-allow-headers'), /Authorization/i);
+
+    const localDevelopmentPreflight = await fetch(baseUrl + '/api/session', {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'http://localhost:5173',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'content-type'
+      }
+    });
+    assert.equal(localDevelopmentPreflight.status, 204);
+    assert.equal(localDevelopmentPreflight.headers.get('access-control-allow-origin'), 'http://localhost:5173');
 
     const remoteLogin = await fetch(baseUrl + '/api/session', {
       method: 'POST',
