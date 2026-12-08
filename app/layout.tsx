@@ -19,7 +19,8 @@ export const metadata = {
 async function resolveAccount() {
   try {
     const { env } = getCloudflareContext();
-    const db = env.DB;
+    const runtimeEnv = env as unknown as { DB: unknown };
+    const db = runtimeEnv.DB;
     const available = await accountSchemaReady(db);
     if (!available) return { account: null, available: false };
     const cookieStore = await cookies();
