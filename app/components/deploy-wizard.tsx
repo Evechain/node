@@ -72,7 +72,7 @@ export default function DeployWizard() {
           fetch("/api/providers", { cache: "no-store" })
         ]);
         const [caps, providerData] = await Promise.all([capsResponse.json(), providerResponse.json()]);
-        if (!providerResponse.ok) throw new Error(providerData.error || "The provider directory could not be load-loaded.");
+        if (!providerResponse.ok) throw new Error(providerData.error || "The provider directory could not be loaded.");
         if (!active) return;
         setCanProvision(Boolean(caps?.provisioningEnabled));
         const available: Provider[] = Array.isArray(providerData.providers) ? providerData.providers : [];
