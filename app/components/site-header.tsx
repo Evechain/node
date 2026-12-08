@@ -55,7 +55,7 @@ export default function SiteHeader({ account }) {
         <div className="hidden shrink-0 items-center gap-4 lg:flex">
           <div className="max-w-[180px] border-l border-slate-200 pl-4">
             <p className="truncate text-xs font-semibold text-slate-900">{account.displayName}</p>
-            <p className="truncate text-[10px] text-slate-500">{account.email}</p>
+            <p className="truncate text-[10px] text-slate-500">{account.email||account.phoneE164||"Verified account"}</p>
           </div>
           <button type="button" onClick={signOut} disabled={signingOut} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"><LogOut size={14}/>{signingOut?"Signing out":"Sign out"}</button>
         </div>
