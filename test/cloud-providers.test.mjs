@@ -13,6 +13,7 @@ test("provider directory exposes twenty credential-backed cloud integrations", (
   assert.equal(providers.length, 20);
   assert.ok(providers.every(provider => ["token", "json"].includes(provider.credentialFormat)));
   assert.ok(providers.every(provider => typeof provider.credentialHint === "string" && provider.credentialHint.length > 0));
+  assert.ok(providers.every(provider => provider.documentationUrl?.startsWith("https://")));
 });
 
 test("Linode token inspection returns account, regions and instance types", async () => {
