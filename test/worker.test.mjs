@@ -19,7 +19,7 @@ test('deployment capabilities clearly report that cloud provisioning is not enab
   assert.equal(body.databaseReady, true);
   assert.equal(body.betaBootstrapReady, false);
   assert.equal(body.code, 'BETA_BOOTSTRAP_NOT_CONFIGURED');
-  assert.deepEqual(body.providers.map(provider => provider.id), ['digitalocean', 'hetzner', 'vultr']);
+  assert.deepEqual(body.providers.map(provider => provider.id), ['digitalocean', 'hetzner', 'vultr', 'linode', 'upcloud', 'scaleway']);
   assert.ok(body.providers.every(provider => provider.enabled === true));
 });
 
