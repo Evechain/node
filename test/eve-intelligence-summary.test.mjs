@@ -2,10 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildIntelligenceSummary } from "../lib/eve-intelligence-summary.mjs";
 import { FREE_COMPUTE_CATALOG } from "../lib/free-compute-catalog.mjs";
+import { listProviders } from "../lib/cloud-providers.mjs";
 
-const CONNECTABLE_PROVIDER_IDS = new Set(["digitalocean", "hetzner", "vultr", "linode", "upcloud", "scaleway"]);
+const ADAPTER_PROVIDER_IDS = new Set(listProviders().map(provider => provider.id));
 const CONNECTABLE_CATALOG = FREE_COMPUTE_CATALOG.filter(entry =>
-  entry.group === "providers" && entry.integrated === true && CONNECTABLE_PROVIDER_IDS.has(entry.providerId)
+  entry.group === "providers" && entry.integrated === true && ADAPTER_PROVIDER_IDS.has(entry.providerId)
 );
 
 test("does not recommend no-card offers that Evechain cannot connect to", () => {
