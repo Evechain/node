@@ -13,6 +13,7 @@ test("Eve automatically researches external facts and questions that need curren
   assert.equal(shouldResearchPublicWeb("What is Kubernetes?", []), true);
   assert.equal(shouldResearchPublicWeb("Explain the CAP theorem", []), true);
   assert.equal(shouldResearchPublicWeb("What is the latest Rust release?", [{ score: 42 }]), true);
+  assert.equal(shouldResearchPublicWeb("How do I check the latest Rust release?", [{ score: 38 }]), true);
   assert.equal(shouldResearchPublicWeb("Compare Docker and Podman", []), true);
   assert.equal(shouldResearchPublicWeb("Best VPS providers in 2026", [{ score: 55 }]), true);
 });
