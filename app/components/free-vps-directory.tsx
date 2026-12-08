@@ -6,7 +6,22 @@ import ProviderLogo from "./provider-logo";
 import { FREE_COMPUTE_CATALOG } from "../../lib/free-compute-catalog.mjs";
 
 type DirectoryFilter = "all" | "no-card" | "trial" | "managed" | "providers";
-type Entry = (typeof FREE_COMPUTE_CATALOG)[number];
+type Entry = {
+  id: string;
+  name: string;
+  providerId: string;
+  group: "no-card" | "trial" | "managed" | "providers";
+  kind: string;
+  tags: string[];
+  summary: string;
+  specs: string;
+  terms: string;
+  caveat?: string;
+  officialUrl: string;
+  termsUrl?: string;
+  integrated?: boolean;
+};
+const catalog = FREE_COMPUTE_CATALOG as unknown as Entry[];
 
 const sections: { id: Exclude<DirectoryFilter, "all">; title: string; description: string }[] = [
   { id: "no-card", title: "Start without a payment card", description: "Actual no-card Linux VPS offers first, followed by short-lived and managed compute. Read the limits carefully." },
@@ -42,7 +57,7 @@ export default function FreeVpsDirectory() {
 
   const grouped = useMemo(() => sections.map(section => ({
     ...section,
-    items: FREE_COMPUTE_CATALOG.filter(item =>
+    items: catalog.filter(item =>
       item.group === section.id &&
       matches(item, query) &&
       (filter === "all" || filter === section.id)
