@@ -65,6 +65,58 @@ test('auth rejects cross-origin login attempts', async () => {
   }
 });
 
+test('auth requires the configured dashboard scheme when deployed behind HTTPS proxy', async () => {
+  const { dir, password } = await fixture();
+  try {
+    const auth = await createAuth(dir, { sameOriginOrigin: 'https://node.operator.example' });
+    const downgraded = {
+      headers: { origin: 'http://node.operator.example', host: 'node.operator.example', cookie: '' },
+      socket: { remoteAddress: '127.0.0.1' }
+    };
+    await assert.rejects(() => auth.login(downgraded, response(), password), /Cross-origin/);
+
+    const trusted = {
+      headers: { origin: 'https://node.operator.example', host: 'node.operator.example', cookie: '' },
+      socket: { remoteAddress: '127.0.0.1' }
+    };
+    const token = await auth.login(trusted, response(), password);
+    assert.equal(typeof token, 'string');
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('auth supports revocable bearer sessions for separately hosted portals', async () => {
+  const { dir, password } = await fixture();
+  try {
+    const auth = await createAuth(dir, { allowedOrigins: ['https://portal.evechain.org'] });
+    const req = request('https://portal.evechain.org');
+    const res = response();
+    const token = await auth.login(req, res, password);
+    assert.equal(typeof token, 'string');
+    assert.equal(token.length >= 40, true);
+
+    const remoteRequest = {
+      headers: {
+        origin: 'https://portal.evechain.org',
+        host: 'node.operator.example',
+        authorization: 'Bearer ' + token
+      },
+      socket: { remoteAddress: '192.0.2.10' }
+    };
+    assert.equal(auth.authenticated(remoteRequest), true);
+    auth.logout(response(), remoteRequest);
+    assert.equal(auth.authenticated(remoteRequest), false);
+
+    await assert.rejects(
+      () => auth.login(request('https://untrusted.example'), response(), password),
+      /Cross-origin/
+    );
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('auth rejects an incorrect password', async () => {
   const { dir } = await fixture();
   try {

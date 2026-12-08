@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0d121b">
-  <meta name="description" content="Self-hosted Evechain Beta node operator console">
+  <meta name="description" content="Evechain Beta operator portal for self-managed Node Agents">
   <title>Evechain Node Console</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
@@ -18,8 +18,16 @@
       <div class="brand-mark">E</div>
       <p class="eyebrow">EVECHAIN / NODE</p>
       <h1>Operator console</h1>
-      <p class="muted">Secure access to your self-hosted Beta node.</p>
+      <p class="muted">Connect securely to a Beta node running on infrastructure you control.</p>
       <div id="backend-message" class="result-box hidden" role="status"></div>
+      <form id="backend-connect-form" class="stack">
+        <p class="eyebrow">YOUR INFRASTRUCTURE</p>
+        <label for="backend-url">Connect to your Node Agent</label>
+        <input id="backend-url" type="url" inputmode="url" placeholder="https://node.yourdomain.tld" autocomplete="url" required>
+        <button class="button secondary full" type="submit">Connect backend <span>↗</span></button>
+        <p id="backend-connect-error" class="form-error" role="alert"></p>
+        <p class="small-note">Only connect to a Node Agent domain you control or trust. Administrator sign-in is sent to that Agent over HTTPS; this portal does not host your node or store cloud credentials.</p>
+      </form>
       <form id="setup-form" class="stack hidden">
         <p class="eyebrow">FIRST-TIME SETUP</p>
         <h2>Create your administrator</h2>
@@ -54,7 +62,7 @@
         <button class="button quiet full" id="back-to-login" type="button">Back to sign in</button>
         <p id="recovery-error" class="form-error" role="alert"></p>
       </form>
-      <p class="small-note">Your operator console runs on the machine that hosts the Evechain node. Remote access should use the secure HTTPS dashboard or an SSH tunnel.</p>
+      <p class="small-note">The Node Agent manages the node on your own Linux host. Remote portal access requires HTTPS and an explicitly allowed portal origin.</p>
     </section>
   </main>
 
@@ -74,7 +82,7 @@
       </nav>
 
       <div class="sidebar-bottom">
-        <div class="security-chip"><span class="status-dot green"></span><span>Local control plane</span></div>
+        <div class="security-chip"><span class="status-dot green"></span><span>Operator-owned Node Agent</span></div>
         <p>Keys stay on this host.<br>Signer mode is disabled.</p>
         <button id="logout-button" class="logout-button">Sign out <span>↗</span></button>
       </div>

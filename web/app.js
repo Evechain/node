@@ -6,21 +6,54 @@ let toastTimer = null;
 let nodeSnapshot = null;
 let networkReady = false;
 let networkBootstrap = null;
+const API_STORAGE_KEY = 'evechain-node-agent-url';
+let apiBaseUrl = window.location.origin;
+let sessionToken = null;
+try {
+  const savedAgentUrl = localStorage.getItem(API_STORAGE_KEY);
+  if (savedAgentUrl) apiBaseUrl = normalizeAgentUrl(savedAgentUrl);
+} catch {
+  // Browser storage may be unavailable; keep the current-origin default.
+}
+
+function normalizeAgentUrl(value) {
+  let parsed;
+  try { parsed = new URL(String(value || '').trim()); } catch {
+    throw new Error('Enter a valid Node Agent URL, such as https://node.yourdomain.tld.');
+  }
+  const localHttp = parsed.protocol === 'http:' &&
+    (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]');
+  if (parsed.protocol !== 'https:' && !localHttp) {
+    throw new Error('Node Agent connections must use HTTPS. HTTP is permitted only for localhost testing.');
+  }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash ||
+      (parsed.pathname !== '/' && parsed.pathname !== '')) {
+    throw new Error('Enter the Node Agent origin only, without credentials, paths, query strings or fragments.');
+  }
+  return parsed.origin;
+}
 
 async function api(path, options = {}) {
-  const response = await fetch(path, {
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    ...options
+  const target = new URL(path, apiBaseUrl + '/');
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  if (sessionToken) headers.Authorization = 'Bearer ' + sessionToken;
+  const response = await fetch(target.toString(), {
+    credentials: apiBaseUrl === window.location.origin ? 'same-origin' : 'omit',
+    ...options,
+    headers
   });
   let payload = {};
   const contentType = response.headers.get('content-type') || '';
   if (path.startsWith('/api/') && !contentType.includes('application/json')) {
-    throw new Error('The web host returned a page instead of the node backend API.');
+    throw new Error('The selected host did not return the Evechain Node Agent JSON API.');
   }
   try { payload = await response.json(); } catch {}
+  if (payload.sessionToken) sessionToken = payload.sessionToken;
   if (!response.ok) {
-    if (response.status === 401 && path !== '/api/setup' && path !== '/api/recover') showLogin();
+    if (response.status === 401 && path !== '/api/setup' && path !== '/api/recover') {
+      sessionToken = null;
+      showLogin();
+    }
     throw new Error(payload.error || 'Request failed with HTTP ' + response.status);
   }
   return payload;
@@ -462,11 +495,34 @@ $('#login-form').addEventListener('submit', async event => {
 });
 $('#logout-button').addEventListener('click', async () => {
   try { await api('/api/session', { method: 'DELETE', body: '{}' }); } catch {}
+  sessionToken = null;
   showLogin();
 });
 
-async function initialize() {
+$('#backend-connect-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  $('#backend-connect-error').textContent = '';
   try {
+    const selected = normalizeAgentUrl($('#backend-url').value);
+    apiBaseUrl = selected;
+    sessionToken = null;
+    try { localStorage.setItem(API_STORAGE_KEY, selected); } catch {
+      // The selected Agent still works for this page session without browser storage.
+    }
+    await initialize();
+  } catch (error) {
+    $('#backend-connect-error').textContent = error.message;
+  }
+});
+
+async function initialize() {
+  $('#backend-url').value = apiBaseUrl;
+  try {
+    const agent = await api('/api/healthz');
+    if (agent.service !== 'evechain-node-agent' || agent.apiVersion !== 1 ||
+        !Array.isArray(agent.capabilities) || !agent.capabilities.includes('remote-portal')) {
+      throw new Error('The selected endpoint is not a compatible Evechain Node Agent API v1.');
+    }
     const session = await api('/api/session');
     if (session.authenticated) {
       showApp();
@@ -481,9 +537,8 @@ async function initialize() {
       );
     }
   } catch (error) {
-    showSetupUnavailable(
-      'The node backend is not reachable at this address. This page may be hosted as static files without the node-control service. Deploy the Evechain Node Console backend on a Linux host and route this domain to that service before signing in.'
-    );
+    showSetupUnavailable(error.message ||
+      'The Node Agent could not be reached. Check the URL, HTTPS certificate, network access and the configured EVECHAIN_NODE_ALLOWED_ORIGINS setting. The portal can be hosted separately from the agent.');
   }
 }
 initialize();

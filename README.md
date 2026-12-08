@@ -23,7 +23,7 @@ It does not invent a network ID or peers, create signer keys, enable consensus s
 
 ## Deployment model
 
-The console is a Linux service, not a static website.
+The Node Agent is a Linux service, not a static website. The browser portal can be served by a separate static host.
 
 ~~~~text
 Browser
@@ -54,7 +54,19 @@ Persistent host storage:
   /opt/evechain/core/
 ~~~~
 
-A static host such as a static Pages deployment cannot run the control API, invoke the Core CLI or start a node process. If \`node.evechain.org\` currently serves only the files under \`web/\`, point the dashboard DNS record at the Linux node host and route the domain to the running console service. Do not point the public dashboard directly at the node API port.
+A static host cannot run the control API, invoke the Core CLI or start a node process. It **can** serve the operator portal independently. The portal now accepts a separately hosted, compatible Node Agent URL. Each operator can run the Agent and node on their own Linux VPS, dedicated server or Linux Docker host.
+
+For the remote portal model, deploy the contents of `web/` to an HTTPS static host, then configure the Agent's protected environment file with the exact portal origin:
+
+~~~~dotenv
+EVECHAIN_NODE_ALLOWED_ORIGINS=https://portal.evechain.org
+~~~~
+
+The Agent uses an explicit CORS origin allowlist and short-lived bearer sessions; it does not rely on cross-site cookies. Wildcards are not accepted. The portal stores only the Agent origin in browser local storage and keeps the session token in page memory. After a page reload, the operator signs in again.
+
+The browser portal can be shared, but the Node Agent, Core binary, node identity, ledger and P2P runtime belong to each operator. "Bring your own backend" means choosing where to run the official compatible Agent; an arbitrary third-party API cannot replace the Agent's Core and network verification.
+
+See [docs/REMOTE_NODE_AGENT.md](docs/REMOTE_NODE_AGENT.md) for static portal, generic Linux and Docker deployment instructions. The supplied Linux Docker Compose configuration uses host networking so the loopback node API and public P2P listener retain the intended network boundaries.
 
 ## Requirements
 
@@ -313,7 +325,7 @@ Back up the encrypted identity, passphrase and persistent ledger using a consist
 
 ## Current limits and launch gate
 
-- Linux only; the console and node process run on the same host.
+- Linux only for the Node Agent and node runtime; the static portal can be hosted separately.
 - One non-signing Full Node per console installation.
 - BETA only. No Live configuration or credentials are created.
 - The console cannot create a genesis, create signers, change signer membership or complete governance transitions.
@@ -328,4 +340,4 @@ npm run check
 npm test
 ~~~~
 
-The console uses Node.js built-ins and has no runtime npm dependencies. CI checks syntax and unit tests on Ubuntu, Windows and macOS, plus a Linux HTTP integration test for first-run admin creation, login, API authorization and logout. The node manager itself currently targets Linux, which is where the actual node must run.
+The Node Agent uses Node.js built-ins and has no runtime npm dependencies. CI checks syntax and unit tests on Ubuntu, Windows and macOS, plus a Linux HTTP integration test for first-run admin creation, login, API authorization and logout. The node manager itself currently targets Linux, which is where the actual node must run.

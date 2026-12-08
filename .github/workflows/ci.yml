@@ -2,13 +2,17 @@ name: Node Console CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'beta/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: node-console-ci-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   validate:
@@ -20,11 +24,12 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
+          package-manager-cache: false
       - name: Syntax checks
         run: npm run check
       - name: Shell syntax checks (Linux)
@@ -32,3 +37,30 @@ jobs:
         run: bash -n scripts/setup-first-run.sh scripts/configure-beta-network.sh scripts/issue-admin-recovery-token.sh
       - name: Unit tests
         run: npm test
+
+  container-deploy:
+    name: Validate Docker deployment
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Prepare example Agent environment
+        run: cp deploy/node-console.env.docker.example deploy/node-console.env
+      - name: Validate Docker Compose configuration
+        run: docker compose -f deploy/docker-compose.yml config --quiet
+      - name: Build Node Agent image
+        run: docker build --file deploy/Dockerfile --tag evechain/node-agent:ci .
+
+  cloudflare-worker:
+    name: Validate Cloudflare Worker build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Compile Worker and static assets without deploying
+        run: npx --yes wrangler@latest deploy --dry-run --outdir /tmp/evechain-node-worker-build
