@@ -818,39 +818,7 @@ html.dark .eve-intelligence-suggestion {
   flex-direction: column;
   gap: 0.2rem;
   color: #b45309;
-}
-.eve-intelligence-web-button {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  min-height: 43px;
-  padding: 0 0.95rem;
-  border: 1px solid rgb(15 23 42 / 0.08);
-  border-radius: 15px;
-  background: #0f172a;
-  color: white;
-  font-size: 0.73rem;
-  font-weight: 650;
-  white-space: nowrap;
-  transition: opacity 160ms ease, transform 160ms ease, background 160ms ease;
-}
-.eve-intelligence-web-button:hover:not(:disabled) {
-  background: #1e293b;
-  transform: translateY(-1px);
-}
-.eve-intelligence-web-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.42;
-}
-.dark .eve-intelligence-web-button {
-  border-color: rgb(255 255 255 / 0.1);
-  background: #f8fafc;
-  color: #0f172a;
-}
-.dark .eve-intelligence-web-button:hover:not(:disabled) { background: #e2e8f0; }
-.eve-intelligence-web-research {
+}.eve-intelligence-web-research {
   margin: 1.25rem 0 1.5rem;
   padding: 1rem 0 1.2rem;
   border-bottom: 1px solid rgb(148 163 184 / 0.25);
@@ -1004,15 +972,7 @@ html.dark .eve-intelligence-suggestion {
 
 .eve-intelligence-search { display: flex; align-items: center; }
 .eve-intelligence-input { min-width: 0; flex: 1 1 auto; }
-@media (max-width: 640px) {
-  .eve-intelligence-web-button {
-    min-height: 40px;
-    gap: 0.25rem;
-    padding: 0 0.7rem;
-    border-radius: 13px;
-    font-size: 0.68rem;
-  }
-  .eve-intelligence-web-research { margin-top: 0.9rem; }
+@media (max-width: 640px) {.eve-intelligence-web-research { margin-top: 0.9rem; }
   .eve-intelligence-web-point { font-size: 0.78rem; }
 }
 
