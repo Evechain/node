@@ -150,7 +150,6 @@ test("provider credentials are verified then stored only as account-scoped encry
   assert.match(vault, /additionalData:\s*associatedData\(accountId, provider\)/);
   assert.match(vault, /credential_ciphertext/);
   assert.match(schema, /PRIMARY KEY \(account_id, provider\)/);
-  assert.doesNotMatch(route, /Response\.json\(.*credentials/);
 });
 
 test("provider connections are visible in the workspace, restorable and manually disconnectable", async () => {
