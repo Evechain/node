@@ -48,7 +48,18 @@ export default async function RootLayout({ children }) {
               {children}
               <SiteFooter />
             </div>
-          </> : <AccountAccess serviceAvailable={available} />}
+          </> : !available ? <main className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-12 text-slate-950">
+            <section className="w-full max-w-md border-y border-slate-200 py-9">
+              <div className="mb-7 flex items-center gap-3">
+                <span className="grid size-10 place-items-center rounded-xl bg-slate-950"><img src="/evechain-mark.svg" alt="" className="size-6 brightness-0 invert"/></span>
+                <strong className="text-xs font-extrabold tracking-[.17em]">EVECHAIN</strong>
+              </div>
+              <p className="text-[10px] font-bold uppercase tracking-[.16em] text-amber-700">Session check unavailable</p>
+              <h1 className="mt-2 text-2xl font-semibold tracking-tight">Your workspace is temporarily unreachable.</h1>
+              <p className="mt-3 text-sm leading-6 text-slate-600">Evechain could not check your account session with its database. This does not sign you out or disconnect your saved provider accounts. Your browser session has been left untouched.</p>
+              <a href="/" className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-slate-950 px-4 text-sm font-semibold text-white">Try again</a>
+            </section>
+          </main> : <AccountAccess serviceAvailable={true} />}
         </ThemeProvider>
       </body>
     </html>
