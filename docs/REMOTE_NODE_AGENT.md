@@ -134,7 +134,9 @@ docker compose -f deploy/docker-compose.yml logs -f evechain-node-agent
 
 The Compose file uses `network_mode: host`, which is intended for a Linux Docker host. It does not publish ports itself. Keep the Agent and node API on loopback, route HTTPS through a host TLS proxy, and allow the P2P TCP port through the host firewall. Do not use this host-network configuration as-is on Docker Desktop for macOS or Windows.
 
-The host-mounted Core checkout must be readable/executable by the container user and its build provenance record must name the in-container path `/opt/evechain/core/target/release/evechain-node`. The host paths and file permissions must be set before starting the container.
+The host-mounted Core checkout must be readable/executable by the container user and its build provenance record must name the in-container path `/opt/evechain/core/target/release/evechain-node`. The host paths and file permissions must be set before starting the container. Copy the verified `genesis.json` and `bootstrap-peers.json` produced by the Beta network configuration process into `deploy/beta/` (or set `EVECHAIN_BETA_HOST_PATH` to the protected host directory containing them). The mounted directory must contain both files before the Agent can pass network preflight.
+
+After the first administrator is created, remove `EVECHAIN_NODE_SETUP_TOKEN` from `deploy/node-console.env` and recreate the container so the one-time credential is no longer present in its environment.
 
 ## 5. Verification
 
