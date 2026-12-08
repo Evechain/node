@@ -68,3 +68,13 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Build Next.js app and compile Cloudflare Worker without deploying
         run: npm run build:worker
+      - name: Upload compiled Cloudflare Worker bundle
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evechain-node-cloudflare-worker
+          path: |
+            .open-next/
+            wrangler.jsonc
+          include-hidden-files: true
+          retention-days: 1
