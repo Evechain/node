@@ -1,6 +1,7 @@
 FROM node:22-bookworm-slim
 
 ENV NODE_ENV=production \
+    HOME=/var/lib/evechain-node-console \
     EVECHAIN_NODE_DATA_DIR=/var/lib/evechain-node-console \
     EVECHAIN_CORE_PATH=/opt/evechain/core \
     EVECHAIN_NODE_DASHBOARD_HOST=127.0.0.1 \
