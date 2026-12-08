@@ -56,9 +56,9 @@ const PAGE_INDEX: SearchItem[] = [
   { title: "Search shortcuts", category: "Workspace", description: "Open EVE Intelligence from anywhere with Command or Control plus K.", href: "/search", keywords: "search find discover eve intelligence intelligent search keyboard shortcut", icon: Search, priority: 70 }
 ];
 
-const CONNECTABLE_PROVIDER_IDS = new Set(["digitalocean", "hetzner", "vultr", "linode", "upcloud", "scaleway"]);
+// Search only catalogue providers that have a corresponding Evechain adapter.
 const DIRECTORY = (FREE_COMPUTE_CATALOG as unknown as DirectoryEntry[]).filter(entry =>
-  entry.group === "providers" && entry.integrated === true && CONNECTABLE_PROVIDER_IDS.has(entry.providerId)
+  entry.group === "providers" && entry.integrated === true
 );
 const DIRECTORY_INDEX: SearchItem[] = DIRECTORY.map(entry => ({
   title: entry.name,
