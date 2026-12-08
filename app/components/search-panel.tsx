@@ -646,7 +646,7 @@ export default function SearchPanel() {
               aria-label="Ask Eve"
               title="Ask Eve"
             >
-              <Search size={19} strokeWidth={1.9} aria-hidden="true"/>
+              <Search size={19} strokeWidth={1.9} className="eve-intelligence-search-icon" aria-hidden="true"/>
             </button>
             <label htmlFor="eve-intelligence-search" className="sr-only">Search Evechain workspace and provider directory</label>
             <input
@@ -672,11 +672,6 @@ export default function SearchPanel() {
             />
             {query ? (
               <button type="button" onClick={() => {
-                researchControllerRef.current?.abort();
-                researchControllerRef.current = null;
-                setWebResearch(null);
-                setWebResearchError("");
-                setWebResearchBusy(false);
                 researchControllerRef.current?.abort();
                 researchControllerRef.current = null;
                 setQuery("");
