@@ -52,7 +52,7 @@
           </div>
 
           <div id="provider-grid" class="provider-grid">
-            <div class="provider-option"><span class="provider-monogram aws">a</span><span><strong>Amazon Web Services</strong><small>AWS EC2</small></span><span class="provider-status">Not enabled</span></div>
+            <div class="provider-option"><span class="provider-monogram aws">a</span><span><strong>Amazon Web Services</strong><small>AWS EC2</small></span><span class="provider-status">Connect account</span></div>
             <div class="provider-option"><span class="provider-monogram azure">A</span><span><strong>Microsoft Azure</strong><small>Azure Virtual Machines</small></span><span class="provider-status">Not enabled</span></div>
             <div class="provider-option"><span class="provider-monogram google">G</span><span><strong>Google Cloud</strong><small>Compute Engine</small></span><span class="provider-status">Not enabled</span></div>
             <div class="provider-option"><span class="provider-monogram oracle">O</span><span><strong>Oracle Cloud</strong><small>Compute Instances</small></span><span class="provider-status">Not enabled</span></div>
@@ -60,6 +60,18 @@
             <div class="provider-option"><span class="provider-monogram hetzner">H</span><span><strong>Hetzner Cloud</strong><small>Cloud Servers</small></span><span class="provider-status">Not enabled</span></div>
             <div class="provider-option"><span class="provider-monogram vultr">V</span><span><strong>Vultr</strong><small>Cloud Compute</small></span><span class="provider-status">Not enabled</span></div>
           </div>
+
+          <section id="provider-connect-panel" class="provider-connect-panel hidden" aria-labelledby="provider-connect-title">
+            <button id="provider-connect-back" class="button quiet back-link" type="button">Back to providers</button>
+            <h3 id="provider-connect-title">Connect your cloud account</h3>
+            <p id="provider-connect-description" class="muted small">Your token is sent securely to Evechain to check your account and available server options. It is not saved.</p>
+            <form id="provider-inspect-form" class="stack">
+              <div class="field"><label for="provider-api-token">Cloud API token</label><input id="provider-api-token" type="password" autocomplete="off" required minlength="12"><small>Create a scoped API token in your provider dashboard. Never use your account password.</small></div>
+              <button id="provider-inspect-submit" class="button primary full" type="submit">Verify account and load server options</button>
+            </form>
+            <div id="provider-inspect-result" class="result-box hidden" role="status"></div>
+            <p id="provider-inspect-error" class="form-error" role="alert"></p>
+          </section>
 
           <div id="deployment-status" class="deployment-status" role="status" aria-live="polite">
             <span class="deployment-status-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.2"/><path d="M10 8.5v4M10 6h.1"/></svg></span>
