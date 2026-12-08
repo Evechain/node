@@ -360,7 +360,7 @@ test("Atlantic.Net authenticates signed requests and normalizes documented VM an
     assert.equal(result.plans[0].priceMonthly, null);
     assert.equal(result.regions[0].id, "USCENTRAL1");
     assert.equal(result.regions[1].name, "Ashburn, VA");
-    assert.deepEqual(calls, ["list-instances", "list-locations", "list-instances"]);
+    assert.deepEqual(calls, ["list-instances", "list-instances", "list-locations"]);
   } finally { globalThis.fetch = originalFetch; }
 });
 
