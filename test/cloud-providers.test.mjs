@@ -1,17 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash, createHmac, generateKeyPairSync } from "node:crypto";
-import { inspectProvider, listProviders } from "../lib/cloud-providers.mjs";
+import { inspectProvider, listProviders, runProviderSessionAction } from "../lib/cloud-providers.mjs";
 
-test("provider directory exposes twenty credential-backed cloud integrations", () => {
+test("provider directory exposes twenty-one credential-backed cloud integrations", () => {
   const providers = listProviders();
   const ids = new Set(providers.map(provider => provider.id));
   for (const id of [
     "digitalocean", "hetzner", "vultr", "linode", "upcloud", "scaleway",
     "gcore", "cherry", "leaseweb", "hostinger", "kamatera", "contabo",
-    "exoscale", "atlantic", "ovhcloud", "ionos", "aws", "google-cloud", "oracle", "azure"
+    "exoscale", "atlantic", "ovhcloud", "ionos", "aws", "google-cloud", "oracle", "azure", "kaggle"
   ]) assert.ok(ids.has(id), "Missing provider adapter: " + id);
-  assert.equal(providers.length, 20);
+  assert.equal(providers.length, 21);
+  assert.equal(providers.find(provider => provider.id === "kaggle").catalogMode, "notebooks");
+  assert.equal(providers.find(provider => provider.id === "kaggle").credentialFormat, "json");
   assert.ok(providers.every(provider => ["token", "json"].includes(provider.credentialFormat)));
   assert.ok(providers.every(provider => typeof provider.credentialHint === "string" && provider.credentialHint.length > 0));
   assert.ok(providers.every(provider => provider.documentationUrl?.startsWith("https://")));
@@ -505,3 +507,95 @@ test("Azure service principal reads subscription regions and Resource SKUs", asy
     assert.equal(result.plans[0].memoryMb, 1024);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test("Kaggle authenticates the supplied API key and lists the connected user's notebooks", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  const credentials = { username: "judeibor", key: "test-kaggle-api-key" };
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), options });
+    assert.equal(options.method, "POST");
+    assert.equal(options.headers.authorization, "Basic " + Buffer.from(credentials.username + ":" + credentials.key).toString("base64"));
+    if (String(url).endsWith("/api.v1.DiagnosticsService/Hello")) {
+      return Response.json({ userName: "judeibor" });
+    }
+    if (String(url).endsWith("/kernels.KernelsApiService/ListKernels")) {
+      assert.deepEqual(JSON.parse(options.body), { user: "judeibor", group: "profile", pageSize: 100 });
+      return Response.json({ kernels: [{
+        ref: "judeibor/notebook4cbeae0222",
+        author: "judeibor",
+        slug: "notebook4cbeae0222",
+        title: "Evechain notebook",
+        language: "python",
+        currentVersionNumber: 4,
+        isPrivate: true
+      }] });
+    }
+    return Response.json({}, { status: 404 });
+  };
+  try {
+    const result = await inspectProvider("kaggle", JSON.stringify(credentials));
+    assert.equal(result.name, "Kaggle Compute");
+    assert.equal(result.catalogMode, "notebooks");
+    assert.equal(result.account.username, "judeibor");
+    assert.equal(result.notebooks.length, 1);
+    assert.equal(result.notebooks[0].ref, "judeibor/notebook4cbeae0222");
+    assert.equal(result.notebooks[0].url, "https://www.kaggle.com/code/judeibor/notebook4cbeae0222");
+    assert.equal(result.notebooks[0].isPrivate, true);
+    assert.equal(calls.length, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Kaggle starts a notebook session and returns live session status without provisioning a VPS", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  const credentials = JSON.stringify({ username: "judeibor", key: "test-kaggle-api-key" });
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), options });
+    assert.equal(options.method, "POST");
+    if (String(url).endsWith("/kernels.KernelsApiService/GetKernel")) {
+      assert.deepEqual(JSON.parse(options.body), { userName: "judeibor", kernelSlug: "notebook4cbeae0222" });
+      return Response.json({ metadata: {
+        language: "python",
+        kernelType: "notebook",
+        dockerImage: "kaggle/python",
+        machineShape: "CPU",
+        enableInternet: true
+      } });
+    }
+    if (String(url).endsWith("/kernels.KernelsApiService/CreateKernelSession")) {
+      assert.deepEqual(JSON.parse(options.body), {
+        slug: "judeibor/notebook4cbeae0222",
+        language: "python",
+        kernelType: "notebook",
+        dockerImage: "kaggle/python",
+        machineShape: "CPU",
+        enableInternet: true
+      });
+      return Response.json({ name: "operations/kaggle-session-1" });
+    }
+    if (String(url).endsWith("/kernels.KernelsApiService/GetKernelSessionStatus")) {
+      assert.deepEqual(JSON.parse(options.body), { userName: "judeibor", kernelSlug: "notebook4cbeae0222" });
+      return Response.json({ status: "RUNNING", failureMessage: "" });
+    }
+    return Response.json({}, { status: 404 });
+  };
+  try {
+    const started = await runProviderSessionAction("kaggle", credentials, "startSession", "https://www.kaggle.com/code/judeibor/notebook4cbeae0222/edit");
+    assert.equal(started.status, "START_REQUESTED");
+    assert.equal(started.operation, "operations/kaggle-session-1");
+    const status = await runProviderSessionAction("kaggle", credentials, "sessionStatus", "judeibor/notebook4cbeae0222");
+    assert.equal(status.status, "RUNNING");
+    assert.equal(calls.length, 3);
+    await assert.rejects(
+      runProviderSessionAction("kaggle", credentials, "startSession", "another-user/private-notebook"),
+      /For safety/
+    );
+    assert.equal(calls.length, 3, "non-owned notebooks must be rejected before calling Kaggle");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
