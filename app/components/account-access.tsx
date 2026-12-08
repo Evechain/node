@@ -21,7 +21,6 @@ export default function AccountAccess({ serviceAvailable=false }) {
   const [code,setCode]=useState("");
   const [challengeId,setChallengeId]=useState("");
   const [telegramUrl,setTelegramUrl]=useState("");
-  const [sentTo,setSentTo]=useState("");
   const [showPassword,setShowPassword]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -65,7 +64,6 @@ export default function AccountAccess({ serviceAvailable=false }) {
       const data=await readResponse(response);
       setChallengeId(data.challengeId);
       setTelegramUrl(data.telegramUrl||"");
-      setSentTo(data.sentTo||phone);
       setCode("");
       setPhase("verify");
       setNotice(isEmail
@@ -168,10 +166,10 @@ export default function AccountAccess({ serviceAvailable=false }) {
 
           {phase==="enter"&&method!=="password"&&<div className="mb-7 grid grid-cols-2 gap-3">
             <a href={serviceAvailable?"/api/account/oauth/github":undefined} aria-disabled={!serviceAvailable} onClick={event=>{if(!serviceAvailable)event.preventDefault();}} className={"flex min-h-12 items-center justify-center gap-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-800 hover:bg-slate-50 "+(!serviceAvailable?"pointer-events-none opacity-50":"")}>
-              <span className="grid size-5 place-items-center text-lg font-bold">⌘</span>GitHub
+              <SiGithub size={17}/>GitHub
             </a>
             <a href={serviceAvailable?"/api/account/oauth/google":undefined} aria-disabled={!serviceAvailable} onClick={event=>{if(!serviceAvailable)event.preventDefault();}} className={"flex min-h-12 items-center justify-center gap-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-800 hover:bg-slate-50 "+(!serviceAvailable?"pointer-events-none opacity-50":"")}>
-              <span className="font-bold text-base"><span className="text-blue-600">G</span></span>Google
+              <SiGoogle size={17} color="#4285F4"/>Google
             </a>
           </div>}
 
