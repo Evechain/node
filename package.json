@@ -14,6 +14,11 @@
     "build:core": "node scripts/build-core.mjs",
     "start": "node server.mjs",
     "test": "node --test",
-    "check": "node --check server.mjs && node --check lib/auth.mjs && node --check lib/core.mjs && node --check lib/node-manager.mjs && node --check lib/validation.mjs && node --check worker.mjs && node --check web/app.js && node --check scripts/build-core.mjs && node --check scripts/setup-admin.mjs"
+    "check": "node --check server.mjs && node --check lib/auth.mjs && node --check lib/core.mjs && node --check lib/node-manager.mjs && node --check lib/validation.mjs && node --check worker.mjs && node --check web/app.js && node --check scripts/build-core.mjs && node --check scripts/setup-admin.mjs",
+    "build": "wrangler deploy --dry-run",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.171.1"
   }
 }
