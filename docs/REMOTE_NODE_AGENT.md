@@ -41,6 +41,14 @@ Evechain's shared network governance continues to control:
 
 The Agent continues to fail closed when canonical Beta artifacts are missing or do not verify. A successful Agent connection is not proof that a node has synchronized or been approved as an RPC provider.
 
+## Cloudflare Workers hosting
+
+This repository includes a root-level `wrangler.jsonc` and `worker.mjs` for the Cloudflare Worker named `node`. The name intentionally matches the existing Cloudflare Workers service associated with this repository. The Worker serves only the static portal from `web/`; it does not attempt to run the Node.js Node Agent inside Cloudflare Workers.
+
+Requests to `/api/*` are handled by the Worker and return a clear `NODE_AGENT_REQUIRED` response. The portal must connect to an operator's own compatible Node Agent URL for provisioning and node management. The static files, including `web/_headers`, are uploaded as Worker Static Assets.
+
+The GitHub Actions workflow runs `wrangler deploy --dry-run` against the Wrangler configuration and static asset bundle. This compiles the Worker without deploying it or requiring Cloudflare credentials. Cloudflare Workers Builds performs the actual account deployment when its Git integration is enabled.
+
 ## 1. Host the static portal separately
 
 Publish the contents of the `web/` directory to an HTTPS static host. The included `web/_headers` file supplies browser security headers for static hosts that support the `_headers` convention (including Cloudflare Pages and Netlify).
