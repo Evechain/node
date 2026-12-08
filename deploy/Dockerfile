@@ -1,6 +1,7 @@
 FROM node:22-bookworm-slim
 
 ENV NODE_ENV=production \
+    GIT_OPTIONAL_LOCKS=0 \
     HOME=/var/lib/evechain-node-console \
     EVECHAIN_NODE_DATA_DIR=/var/lib/evechain-node-console \
     EVECHAIN_CORE_PATH=/opt/evechain/core \
