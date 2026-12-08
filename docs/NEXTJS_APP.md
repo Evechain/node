@@ -66,12 +66,14 @@ Set these in the Cloudflare Worker settings for each environment. Use secrets fo
 
 ### GitHub and Google sign-in setup
 
-Create a GitHub OAuth App and a Google OAuth client. Register these exact production callback URLs:
+Create a GitHub OAuth App and a Google OAuth client. Register these exact callback URLs for production and the Beta preview:
 
-- GitHub: `https://node.evechain.org/api/account/oauth/github/callback`
-- Google: `https://node.evechain.org/api/account/oauth/google/callback`
+- GitHub production: `https://node.evechain.org/api/account/oauth/github/callback`
+- GitHub Beta preview: `https://beta-updates-node.judeibor234.workers.dev/api/account/oauth/github/callback`
+- Google production: `https://node.evechain.org/api/account/oauth/google/callback`
+- Google Beta preview: `https://beta-updates-node.judeibor234.workers.dev/api/account/oauth/google/callback`
 
-For Beta preview testing, register the equivalent callback URLs on the stable branch-preview hostname and set that same origin as the preview Worker’s `PUBLIC_APP_URL`. OAuth redirect URIs must match exactly, including HTTPS and the path. GitHub requests profile and email access; Google requests only `openid email profile`.
+Set `PUBLIC_APP_URL=https://node.evechain.org` on production and `PUBLIC_APP_URL=https://beta-updates-node.judeibor234.workers.dev` on the branch preview. The OAuth redirect URI must match exactly, including HTTPS and the path. GitHub OAuth Apps support multiple callback URLs; add both URLs to the same app. Google OAuth clients also allow multiple authorized redirect URIs. GitHub requests profile and email access; Google requests only `openid email profile`.
 
 ### Email verification from eveschain@gmail.com
 
@@ -81,7 +83,7 @@ Enable the Gmail API in a Google Cloud project. Authorize the `eveschain@gmail.c
 - `email`
 - `https://www.googleapis.com/auth/gmail.send`
 
-Obtain an OAuth refresh token while signed in as `eveschain@gmail.com`, then save it as `GMAIL_REFRESH_TOKEN` with the matching OAuth client ID and secret. The Worker checks the verified Google account email before sending. The Gmail API uses the send-only scope; it does not need permission to read the mailbox. Google classifies `gmail.send` as a sensitive scope, so public release may require OAuth app verification. While an external OAuth app remains in Testing, refresh tokens for this Gmail scope expire after seven days; move the sender app to production and complete any required verification for ongoing operation.
+Obtain an OAuth refresh token with offline access while signed in as `eveschain@gmail.com`, then save it as `GMAIL_REFRESH_TOKEN` with the matching OAuth client ID and secret. The same Google OAuth client ID and secret can be used for both Google sign-in and the Gmail sender, provided the sender refresh token was granted the Gmail scopes listed above. The Worker checks the verified Google account email before sending. The Gmail API uses the send-only scope; it does not need permission to read the mailbox. Google classifies `gmail.send` as a sensitive scope, so public release may require OAuth app verification. While an external OAuth app remains in Testing, refresh tokens for this Gmail scope expire after seven days; move the sender app to production and complete any required verification for ongoing operation.
 
 Creating the Gmail mailbox alone does not grant the Worker permission to send from it. Until the Gmail API credentials and refresh token are added, the email-code endpoint will return a clear not-configured response.
 
