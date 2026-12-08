@@ -40,7 +40,7 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
   assert.match(search, /buildIntelligenceSummary/);
   assert.match(search, /eve-intelligence-summary/);
   assert.match(search, /runWebResearch/);
-  assert.match(search, /api\\/intelligence\\/research/);
+  assert.ok(search.includes("/api/intelligence/research"));
   assert.match(search, /Research web/);
   assert.match(search, /RELATION TO EVECHAIN INFRASTRUCTURE/);
   assert.match(search, /eve-intelligence-web-sources/);
@@ -58,7 +58,7 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
   assert.match(search, /EVE Intelligence/);
   assert.doesNotMatch(search, /Provider directory|Workspace tools|Helpful matching|START WITH A TASK|Search in natural language/);
   assert.doesNotMatch(search, /ASK EVE INTELLIGENCE|Context-aware local search|Command size=|CornerDownLeft/);
-  assert.match(search, /placeholder="Search Evechain…"/);
+  assert.match(search, /placeholder="Ask a question or search Evechain…"/);
   assert.match(search, /eve-intelligence-search-icon/);
   assert.match(search, /eve-intelligence-clear/);
   assert.match(css, /Standalone glass search composer/);
