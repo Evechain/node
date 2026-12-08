@@ -724,3 +724,77 @@ html.dark .eve-intelligence-suggestion {
 @media (prefers-reduced-motion: reduce) {
   .eve-intelligence-search,.eve-intelligence-clear,.eve-intelligence-suggestion { transition: none !important; }
 }
+
+
+/* EVE Intelligence result summaries — compact, grounded answers above the result list */
+.eve-intelligence-summary {
+  margin: 1.1rem 0 0;
+  padding: 1rem 0 1.05rem;
+  border-bottom: 1px solid rgb(148 163 184 / 0.2);
+}
+.eve-intelligence-summary-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 0.7rem;
+}
+.eve-intelligence-summary-label {
+  color: #64748b;
+  font-size: 0.61rem;
+  font-weight: 750;
+  letter-spacing: 0.13em;
+}
+.eve-intelligence-summary-heading strong {
+  color: #0f172a;
+  font-size: 0.88rem;
+  font-weight: 680;
+  letter-spacing: -0.018em;
+}
+.eve-intelligence-summary-body {
+  max-width: 76ch;
+  margin-top: 0.5rem;
+  color: #475569;
+  font-size: 0.8rem;
+  line-height: 1.7;
+}
+.eve-intelligence-summary-details {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.65rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.eve-intelligence-summary-details li {
+  position: relative;
+  padding-left: 0.85rem;
+  color: #64748b;
+  font-size: 0.74rem;
+  line-height: 1.6;
+}
+.eve-intelligence-summary-details li::before {
+  position: absolute;
+  top: 0.6em;
+  left: 0.1rem;
+  width: 0.28rem;
+  height: 0.28rem;
+  border-radius: 999px;
+  background: #94a3b8;
+  content: "";
+}
+.dark .eve-intelligence-summary {
+  border-bottom-color: rgb(71 85 105 / 0.48);
+}
+.dark .eve-intelligence-summary-label { color: #94a3b8; }
+.dark .eve-intelligence-summary-heading strong { color: #f1f5f9; }
+.dark .eve-intelligence-summary-body { color: #cbd5e1; }
+.dark .eve-intelligence-summary-details li { color: #94a3b8; }
+.dark .eve-intelligence-summary-details li::before { background: #64748b; }
+
+@media (max-width: 640px) {
+  .eve-intelligence-summary {
+    margin-top: 0.8rem;
+    padding: 0.8rem 0 0.9rem;
+  }
+  .eve-intelligence-summary-body { font-size: 0.77rem; }
+  .eve-intelligence-summary-details li { font-size: 0.72rem; }
+}
