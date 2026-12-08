@@ -97,7 +97,7 @@ test("the twenty-provider VPS showcase is progressive and appears in one place",
   assert.match(wizard, /credentials: credentials\\.trim\\(\\)/);
   assert.doesNotMatch(wizard, /filteredProviders/);
   for (const id of ["gcore", "cherry", "leaseweb", "hostinger", "kamatera", "contabo", "exoscale", "atlantic", "ovhcloud", "ionos", "aws", "google-cloud", "oracle", "azure"])
-    assert.ok(adapters.includes(id + ":"), "Missing additional provider adapter " + id);
+    assert.ok(adapters.includes(id + ":") || adapters.includes('"' + id + '":'), "Missing additional provider adapter " + id);
   const intelligence = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
   assert.match(intelligence, /entry\\.group === "providers" && entry\\.integrated === true/);
   assert.match(intelligence, /href: "\/providers"/);
