@@ -80,7 +80,7 @@ export default function FreeVpsDirectory() {
       <div className="relative mb-5 max-w-2xl">
         <Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"/>
         <label htmlFor="vps-directory-search" className="sr-only">Search supported VPS providers</label>
-        <input id="vps-directory-search" type="search" value={query} onChange={event => setQuery(event.target.value)}
+        <input id="vps-directory-search" type="search" value={query} onChange={event => { setQuery(event.target.value); setVisibleCount(8); }}
           placeholder="Search connected providers…" autoComplete="off"
           className="min-h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-blue-950"/>
       </div>
