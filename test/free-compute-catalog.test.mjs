@@ -52,6 +52,7 @@ test("connected free VPS allowances carry payment requirements and only known ta
   assert.ok(google?.tags.includes("Payment card required"));
   assert.ok(oracle?.tags.includes("Free"));
   assert.ok(oracle?.tags.includes("Payment card required"));
+  assert.ok(aws?.tags.includes("Recommended"));
   assert.ok(aws?.tags.includes("Trial"));
   assert.ok(connected.some(item => item.tags.includes("Trial")));
   assert.equal(connected.length, 20);
