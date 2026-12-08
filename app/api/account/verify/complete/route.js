@@ -17,7 +17,7 @@ export async function POST(request) {
     const {env}=getCloudflareContext();
     if(!await accountSchemaReady(env.DB)) return Response.json({error:"Account verification is not initialized."},{status:503});
     await enforceRateLimit(request,env.DB,"account-verify-complete",8);
-    const result=await completeContactVerification(env.DB,request,await readBody(request));
+    const result=await completeContactVerification(env.DB,request,env,await readBody(request));
     const response=Response.json({authenticated:true,account:result.account},{headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
     response.headers.set("Set-Cookie",result.cookie);
     return response;
