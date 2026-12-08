@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Mail,
@@ -49,7 +49,7 @@ export default function AccountAccess({ serviceAvailable=false }) {
     return data;
   }
 
-  async function startVerification(event:React.FormEvent<HTMLFormElement>) {
+  async function startVerification(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError("");
@@ -78,7 +78,7 @@ export default function AccountAccess({ serviceAvailable=false }) {
     }
   }
 
-  async function completeVerification(event:React.FormEvent<HTMLFormElement>) {
+  async function completeVerification(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError("");
@@ -98,7 +98,7 @@ export default function AccountAccess({ serviceAvailable=false }) {
     }
   }
 
-  async function passwordSignIn(event:React.FormEvent<HTMLFormElement>) {
+  async function passwordSignIn(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError("");
