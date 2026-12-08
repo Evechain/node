@@ -3,7 +3,7 @@ import Link from "next/link";
 const links = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/deployments", label: "Deployments" },
-  { href: "/deploy", label: "Providers" },
+  { href: "/providers", label: "Providers" },
   { href: "/guide", label: "Documentation" },
   { href: "/status", label: "Network status" },
   { href: "/console", label: "Operator console" },
