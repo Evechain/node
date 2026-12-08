@@ -23,7 +23,7 @@ It does not invent a network ID or peers, create signer keys, enable consensus s
 
 ## Deployment model
 
-The console is a Linux service, not a static website.
+The Node Agent is a Linux service, not a static website. The browser portal can be served by a separate static host.
 
 ~~~~text
 Browser
