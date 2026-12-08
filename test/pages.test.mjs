@@ -49,6 +49,15 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
   assert.match(css, /\.eve-intelligence-composer\s*\{[^}]*position:\s*fixed;[^}]*bottom:\s*0;/s);
   assert.match(css, /\.eve-intelligence-scroll\s*\{[^}]*overflow-y:\s*auto;/s);
   assert.match(search, /EVE Intelligence/);
+  assert.doesNotMatch(search, /Provider directory|Workspace tools|Helpful matching|START WITH A TASK|Search in natural language/);
+  assert.doesNotMatch(search, /ASK EVE INTELLIGENCE|Context-aware local search|Command size=|CornerDownLeft/);
+  assert.match(search, /placeholder="Search Evechain…"/);
+  assert.match(search, /eve-intelligence-search-icon/);
+  assert.match(search, /eve-intelligence-clear/);
+  assert.match(css, /Standalone glass search composer/);
+  assert.match(css, /background: transparent !important;/);
+  assert.match(css, /backdrop-filter: blur\(30px\) saturate\(180%\)/);
+  assert.match(css, /border-radius: 25px/);
   assert.match(search, /evechain-mark\.svg/);
   assert.doesNotMatch(search, /eve-intelligence-ai\.svg/);
   assert.doesNotMatch(search, /Evechain discovery|Ever Intelligent|Tell Ever/);
