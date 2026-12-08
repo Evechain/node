@@ -3,10 +3,10 @@ import { deploymentCapabilities } from "../../../lib/deployment-runtime.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
 const encoder=new TextEncoder();
 
 export async function GET(request) {
+  const {env}=getCloudflareContext();
   let timer=null;
   let closed=false;
   let busy=false;
@@ -23,7 +23,6 @@ export async function GET(request) {
         if(closed || busy) return;
         busy=true;
         try {
-          const {env}=getCloudflareContext();
           const state=await deploymentCapabilities(env);
           controller.enqueue(encoder.encode("event: readiness\ndata: "+JSON.stringify(state)+"\n\n"));
         } catch(error) {

@@ -1,3 +1,7 @@
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
+
+await initOpenNextCloudflareForDev();
+
 const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
