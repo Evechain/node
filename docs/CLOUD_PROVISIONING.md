@@ -92,9 +92,9 @@ The following are candidate integrations, not a claim that they are already supp
 | Microsoft Azure | Azure Compute API / scoped service principal | Not implemented |
 | Google Cloud | Compute Engine API / scoped service account | Not implemented |
 | Oracle Cloud | OCI Compute API / scoped API key | Not implemented |
-| DigitalOcean | Droplet API / scoped OAuth token | Not implemented |
-| Hetzner Cloud | Cloud API / project API token | Not implemented |
-| Vultr | Instance API / scoped API key | Not implemented |
+| DigitalOcean | Droplet API / scoped API token | Account validation and live regions/plans implemented; VM creation/bootstrap not implemented |
+| Hetzner Cloud | Cloud API / project API token | Account validation and live locations/server types/Ubuntu images implemented; VM creation/bootstrap not implemented |
+| Vultr | Instance API / scoped API key | Account validation and live regions/plans/Ubuntu images implemented; VM creation/bootstrap not implemented |
 
 Do not display a provider as deployable until its adapter and end-to-end acceptance tests are complete. A provider's API authentication must not be confused with a login/password for the VM.
 
@@ -143,11 +143,11 @@ If bootstrap fails after the VM is created, display the exact failed stage, safe
 
 ## Current repository reality
 
-The existing `worker.mjs` is currently a static-asset Worker. Its `/api/*` route returns `NODE_AGENT_REQUIRED`; it does not call a cloud provider.
+The repository now includes a provider-inspection API for DigitalOcean, Hetzner Cloud and Vultr. It validates user-supplied API tokens and retrieves provider-sourced regions, machine plans and available Ubuntu images. Tokens are sent only in the HTTPS request and are not written to the deployment database. The Cloudflare D1 database `evechain-node-deployments` has been created in the connected account with deployment, event-history and rate-limit tables. The Worker source and Wrangler configuration now include a D1 binding and provider inspection routes; the updated Worker bundle has passed CI but has not yet been deployed to the live Worker.
 
 The existing `lib/node-manager.mjs` is a local Linux controller. It assumes a Core checkout and binary already exist on the same Linux host, validates server-side Beta artifacts, creates the node identity locally and spawns the local node process. It has no AWS, Azure, GCP, Oracle, DigitalOcean, Hetzner or Vultr adapter.
 
-Therefore the current repository does **not yet** provide the intended one-click cloud deployment. The provider-first UI must not pretend it can create a working node until the serverless deployment controller, provider adapters, bootstrap image/script, durable deployment state and Beta release pins are implemented and tested.
+The repository now provides provider account inspection and live catalogues for three providers, plus the persistent deployment database schema. It still does **not yet** create a VM or boot a node. VM creation APIs, secure deployment lifecycle, cloud-init bootstrap, node identity provisioning and full end-to-end tests remain unimplemented. AWS, Azure, Google Cloud and Oracle Cloud do not yet have adapters. The canonical shared Beta genesis and seed endpoints are also not published: the Core launch procedure explicitly says those values become canonical only after at least four independent signer operators complete the ceremony, and it warns that Live provisioning is out of scope. Do not allow paid VM creation until that network launch gate is satisfied.
 
 ## Implementation sequence
 

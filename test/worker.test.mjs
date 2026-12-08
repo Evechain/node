@@ -8,7 +8,7 @@ function request(path, method = 'GET') {
 
 test('deployment capabilities clearly report that cloud provisioning is not enabled', async () => {
   const response = await worker.fetch(request('/api/deployment/capabilities'), {
-    ASSETS: { fetch: async () => new Response('static asset') }
+    DB: {}, ASSETS: { fetch: async () => new Response('static asset') }
   });
 
   assert.equal(response.status, 200);
@@ -16,10 +16,11 @@ test('deployment capabilities clearly report that cloud provisioning is not enab
   const body = await response.json();
   assert.equal(body.mode, 'cloud-provisioning');
   assert.equal(body.ready, false);
-  assert.deepEqual(body.providers, []);
-  assert.equal(body.code, 'CLOUD_PROVISIONING_NOT_CONFIGURED');
-  assert.ok(body.plannedProviders.includes('aws'));
-  assert.ok(body.plannedProviders.includes('azure'));
+  assert.equal(body.databaseReady, true);
+  assert.equal(body.betaBootstrapReady, false);
+  assert.equal(body.code, 'BETA_BOOTSTRAP_NOT_CONFIGURED');
+  assert.deepEqual(body.providers.map(provider => provider.id), ['digitalocean', 'hetzner', 'vultr']);
+  assert.ok(body.providers.every(provider => provider.enabled === true));
 });
 
 test('deployment requests fail closed before accepting or using provider credentials', async () => {
@@ -27,20 +28,26 @@ test('deployment requests fail closed before accepting or using provider credent
   const response = await worker.fetch(
     new Request('https://portal.evechain.example/api/deployments', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': '192.0.2.10' },
       body: JSON.stringify({
         provider: 'aws',
         credentials: { accessKeyId: 'must-not-be-used', secretAccessKey: 'must-not-be-used' }
       })
     }),
-    { ASSETS: { fetch: async () => { assetsCalled = true; return new Response('unexpected'); } } }
+    {
+      DB: { prepare: () => ({ bind: () => ({
+        first: async () => null,
+        run: async () => ({ success: true })
+      }) }) },
+      ASSETS: { fetch: async () => { assetsCalled = true; return new Response('unexpected'); } }
+    }
   );
 
   assert.equal(response.status, 503);
   assert.equal(assetsCalled, false);
   const body = await response.json();
-  assert.equal(body.code, 'CLOUD_PROVISIONING_NOT_CONFIGURED');
-  assert.match(body.error, /No cloud credentials were used/);
+  assert.equal(body.code, 'BETA_BOOTSTRAP_NOT_CONFIGURED');
+  assert.match(body.error, /No server was created/);
 });
 
 test('static site requests continue to be served by the assets binding', async () => {

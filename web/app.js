@@ -72,7 +72,7 @@ function toast(message) {
 }
 
 function hideStartPanels() {
-  ['deploy-panel', 'connect-panel'].forEach(id => $('#' + id).classList.add('hidden'));
+  ['deploy-panel', 'connect-panel', 'provider-connect-panel'].forEach(id => $('#' + id).classList.add('hidden'));
   $('#backend-connect-form').classList.add('hidden');
 }
 
@@ -101,6 +101,13 @@ async function loadDeploymentCapabilities() {
       cache: 'no-store'
     });
     const result = await response.json();
+    const enabledProviders = new Set((result.providers || []).filter(provider => provider.enabled).map(provider => provider.id));
+    $('.provider-option[data-provider]').forEach(button => {
+      const enabled = enabledProviders.has(button.dataset.provider);
+      button.disabled = !enabled;
+      const status = button.querySelector('.provider-status');
+      if (status) status.textContent = enabled ? 'Connect account' : 'Coming soon';
+    });
     if (result.ready === true && Array.isArray(result.providers) && result.providers.length > 0) {
       title.textContent = 'Cloud deployment is available';
       message.textContent = 'Supported provider integrations are ready. The deployment wizard will show the options enabled for this network.';
@@ -594,6 +601,76 @@ $('#backend-connect-form').addEventListener('submit', async event => {
     await initialize();
   } catch (error) {
     $('#backend-connect-error').textContent = error.message;
+  }
+});
+
+
+let selectedCloudProvider = null;
+
+function showProviderConnect(providerId) {
+  selectedCloudProvider = providerId;
+  const labels = { digitalocean: 'DigitalOcean', hetzner: 'Hetzner Cloud', vultr: 'Vultr' };
+  $('#deploy-panel').classList.add('hidden');
+  $('#provider-connect-panel').classList.remove('hidden');
+  $('#provider-connect-title').textContent = 'Connect ' + (labels[providerId] || 'cloud') + ' account';
+  $('#provider-api-token').value = '';
+  $('#provider-inspect-result').classList.add('hidden');
+  $('#provider-inspect-error').textContent = '';
+  $('#provider-api-token').focus();
+}
+
+$('#provider-grid').addEventListener('click', event => {
+  const button = event.target.closest('button[data-provider]');
+  if (!button || button.disabled) return;
+  showProviderConnect(button.dataset.provider);
+});
+
+$('#provider-connect-back').addEventListener('click', () => {
+  $('#provider-connect-panel').classList.add('hidden');
+  $('#deploy-panel').classList.remove('hidden');
+  selectedCloudProvider = null;
+});
+
+$('#provider-inspect-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!selectedCloudProvider) return;
+  const submit = $('#provider-inspect-submit');
+  const token = $('#provider-api-token').value.trim();
+  $('#provider-inspect-error').textContent = '';
+  $('#provider-inspect-result').classList.add('hidden');
+  submit.disabled = true;
+  submit.textContent = 'Verifying provider account…';
+  try {
+    const response = await fetch('/api/providers/' + encodeURIComponent(selectedCloudProvider) + '/inspect', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ token }),
+      cache: 'no-store'
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'The provider account could not be verified.');
+    const regions = (result.regions || []).slice(0, 12).map(x => x.name + ' (' + x.id + ')').join(', ');
+    const plans = (result.plans || []).slice(0, 16).map(x =>
+      x.name + ' — ' + (x.vcpus ?? '?') + ' vCPU, ' +
+      (x.memoryMb ? Math.round(x.memoryMb / 1024) + ' GB RAM' : x.memoryGb ? x.memoryGb + ' GB RAM' : 'RAM not listed') +
+      (x.priceMonthly ? ', ' + x.priceMonthly + '/month' : '')
+    ).join('\n');
+    const bootstrap = await fetch('/api/deployment/capabilities', { cache: 'no-store' }).then(r => r.json());
+    $('#provider-inspect-result').textContent =
+      result.name + ' account verified. ' + (result.account?.email || result.account?.account || '') +
+      '\n\nAvailable regions: ' + (regions || 'No regions returned') +
+      '\n\nAvailable server plans:\n' + (plans || 'No plans returned') +
+      '\n\n' + (bootstrap.betaBootstrapReady
+        ? 'The Beta bootstrap release is configured. Deployment availability is subject to the final provider creation checks.'
+        : 'Account verification works, but VM creation remains locked until Evechain publishes and pins the canonical shared Beta genesis, network ID, commitment, bootstrap peers and exact software commits.');
+    $('#provider-inspect-result').classList.remove('hidden');
+    $('#provider-api-token').value = '';
+  } catch (error) {
+    $('#provider-inspect-error').textContent = error.message;
+    $('#provider-api-token').value = '';
+  } finally {
+    submit.disabled = false;
+    submit.textContent = 'Verify account and load server options';
   }
 });
 
