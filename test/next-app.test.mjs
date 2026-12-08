@@ -18,7 +18,7 @@ const required = [
   "app/api/account/telegram/webhook/route.js", "app/api/account/oauth/[provider]/route.js", "app/api/account/oauth/[provider]/callback/route.js",
   "app/api/deployment/capabilities/route.js", "app/api/deployments/route.js", "app/api/providers/route.js",
   "app/api/providers/[provider]/inspect/route.js", "app/api/live/route.js",
-  "lib/account-auth.mjs", "lib/account-integrations.mjs", "migrations/0002_accounts.sql",
+  "lib/account-auth.mjs", "lib/account-integrations.mjs", "lib/vps-recommendations.mjs", "migrations/0002_accounts.sql",
   "migrations/0003_account_identity_verification.sql", "public/evechain-mark.svg", "tsconfig.json"
 ];
 

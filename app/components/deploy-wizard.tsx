@@ -6,6 +6,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, ExternalLink, Info, LockKeyhole,
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import ProviderLogo from "./provider-logo";
+import { recommendVpsPlan } from "../../lib/vps-recommendations.mjs";
 
 type Provider = {
   id: string;
@@ -31,12 +32,22 @@ function formatPlan(plan: any) {
 
 function DataRows({ items, kind }: { items: any[]; kind: "regions" | "plans" }) {
   if (!items?.length) return <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500">No {kind} were returned by this provider.</p>;
-  return <div className="mt-3 divide-y divide-slate-100 overflow-hidden border-y border-slate-200">
-    {items.map(item => <div key={item.id} className="flex flex-col gap-1 bg-white px-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-      <span className="text-sm font-semibold text-slate-900">{item.name}</span>
-      <span className="break-words text-xs text-slate-500 sm:text-right">{kind === "regions" ? item.id : formatPlan(item)}</span>
-    </div>)}
-  </div>;
+  const recommendation = kind === "plans" ? recommendVpsPlan(items) : null;
+  const displayItems = recommendation
+    ? [...items].sort((left, right) => Number(right.id === recommendation.id) - Number(left.id === recommendation.id))
+    : items;
+  return <>
+    {recommendation ? <p className="mt-2 text-[11px] leading-5 text-slate-500">Recommended plan is selected from this provider’s live catalogue using listed CPU, memory, storage and monthly price.</p> : null}
+    <div className="mt-3 divide-y divide-slate-100 overflow-hidden border-y border-slate-200">
+      {displayItems.map(item => <div key={item.id} className="flex flex-col gap-2 bg-white px-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <strong className="text-sm font-semibold text-slate-900">{item.name}</strong>
+          {recommendation?.id === item.id ? <span title={recommendation.reason} className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[9px] font-bold text-emerald-700"><span className="size-1.5 rounded-full bg-emerald-500"/>Recommended</span> : null}
+        </span>
+        <span className="break-words text-xs text-slate-500 sm:text-right">{kind === "regions" ? item.id : formatPlan(item)}</span>
+      </div>)}
+    </div>
+  </>;
 }
 
 function normalize(value: string) {
