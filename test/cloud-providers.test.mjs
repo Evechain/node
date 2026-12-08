@@ -516,11 +516,11 @@ test("Kaggle authenticates the supplied API key and lists the connected user's n
     calls.push({ url: String(url), options });
     assert.equal(options.method, "POST");
     assert.equal(options.headers.authorization, "Basic " + Buffer.from(credentials.username + ":" + credentials.key).toString("base64"));
-    if (String(url).endsWith("/api.v1.DiagnosticsService/Hello")) {
-      return Response.json({ userName: "judeibor" });
-    }
     if (String(url).endsWith("/kernels.KernelsApiService/ListKernels")) {
-      assert.deepEqual(JSON.parse(options.body), { user: "judeibor", group: "PROFILE", pageSize: 100 });
+      const payload = JSON.parse(options.body);
+      assert.equal(payload.user, "judeibor");
+      assert.equal(payload.group, "PROFILE");
+      assert.ok([1, 100].includes(payload.pageSize));
       return Response.json({ kernels: [{
         ref: "judeibor/notebook4cbeae0222",
         author: "judeibor",
@@ -555,8 +555,9 @@ test("Kaggle starts a notebook session and returns live session status without p
   globalThis.fetch = async (url, options) => {
     calls.push({ url: String(url), options });
     assert.equal(options.method, "POST");
-    if (String(url).endsWith("/api.v1.DiagnosticsService/Hello")) {
-      return Response.json({ userName: "judeibor" });
+    if (String(url).endsWith("/kernels.KernelsApiService/ListKernels")) {
+      assert.deepEqual(JSON.parse(options.body), { user: "judeibor", group: "PROFILE", pageSize: 1 });
+      return Response.json({ kernels: [{ ref: "judeibor/notebook4cbeae0222", author: "judeibor" }] });
     }
     if (String(url).endsWith("/kernels.KernelsApiService/GetKernel")) {
       assert.deepEqual(JSON.parse(options.body), { userName: "judeibor", kernelSlug: "notebook4cbeae0222" });
@@ -564,7 +565,7 @@ test("Kaggle starts a notebook session and returns live session status without p
         language: "python",
         kernelType: "notebook",
         dockerImage: "kaggle/python",
-        machineShape: "CPU",
+        machineShape: "",
         enableInternet: true
       } });
     }
@@ -581,7 +582,7 @@ test("Kaggle starts a notebook session and returns live session status without p
     }
     if (String(url).endsWith("/kernels.KernelsApiService/GetKernelSessionStatus")) {
       assert.deepEqual(JSON.parse(options.body), { userName: "judeibor", kernelSlug: "notebook4cbeae0222" });
-      return Response.json({ status: "RUNNING", failureMessage: "" });
+      return Response.json({ status: 1, failureMessage: "" });
     }
     return Response.json({}, { status: 404 });
   };
@@ -591,7 +592,7 @@ test("Kaggle starts a notebook session and returns live session status without p
     assert.equal(started.operation, "operations/kaggle-session-1");
     const status = await runProviderSessionAction("kaggle", credentials, "sessionStatus", "judeibor/notebook4cbeae0222");
     assert.equal(status.status, "RUNNING");
-    assert.equal(calls.length, 3);
+    assert.equal(calls.length, 5);
     await assert.rejects(
       runProviderSessionAction("kaggle", credentials, "startSession", "another-user/private-notebook"),
       /For safety/
