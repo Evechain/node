@@ -4,6 +4,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import SiteHeader from "./components/site-header";
 import SiteFooter from "./components/site-footer";
 import AccountAccess from "./components/account-access";
+import ThemeProvider from "./components/theme-provider";
 import { accountSchemaReady, getAccountFromToken } from "../lib/account-auth.mjs";
 
 export const dynamic = "force-dynamic";
@@ -37,14 +38,16 @@ async function resolveAccount() {
 export default async function RootLayout({ children }) {
   const { account, available } = await resolveAccount();
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className="min-h-screen bg-white font-sans text-slate-950 antialiased">
-        {account ? <>
-          <a href="#main-content" className="sr-only z-50 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 shadow-xl focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
-          <SiteHeader account={account} />
-          {children}
-          <SiteFooter />
-        </> : <AccountAccess serviceAvailable={available} />}
+        <ThemeProvider>
+          {account ? <>
+            <a href="#main-content" className="sr-only z-50 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 shadow-xl focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
+            <SiteHeader account={account} />
+            {children}
+            <SiteFooter />
+          </> : <AccountAccess serviceAvailable={available} />}
+        </ThemeProvider>
       </body>
     </html>
   );
