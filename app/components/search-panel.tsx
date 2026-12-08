@@ -11,6 +11,7 @@ import {
 import { FREE_COMPUTE_CATALOG } from "../../lib/free-compute-catalog.mjs";
 import { buildIntelligenceSummary } from "../../lib/eve-intelligence-summary.mjs";
 import { shouldResearchPublicWeb } from "../../lib/intelligence-routing.mjs";
+import { getKnowledgeAnswer, isDefinitionQuestion } from "../../lib/eve-knowledge.mjs";
 
 type Category = "Workspace" | "Infrastructure" | "Operations" | "Knowledge" | "Account";
 type ResearchResult = {
@@ -318,7 +319,18 @@ export default function SearchPanel() {
   const TopResultIcon = topResult?.item.icon;
   const additionalResults = results.slice(1);
   const hasQuery = query.trim().length > 0;
+  const definitionQuestion = isDefinitionQuestion(query);
+  const knowledgeAnswer = getKnowledgeAnswer(query);
+  const eveSummary = knowledgeAnswer || (definitionQuestion ? null : intelligenceSummary);
   const handleSubmit = () => {
+    if (knowledgeAnswer) {
+      researchControllerRef.current?.abort();
+      researchControllerRef.current = null;
+      setWebResearch(null);
+      setWebResearchError("");
+      setWebResearchBusy(false);
+      return;
+    }
     if (shouldResearchPublicWeb(query, matchingResults)) {
       void runWebResearch();
       return;
@@ -370,20 +382,26 @@ export default function SearchPanel() {
                 <div className="min-w-0">
                   <div className="eve-intelligence-section-label"><Search size={13}/> SEARCH RESULTS</div>
                   <h2 className="mt-2 break-words text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-                    {matchingResults.length
-                      ? matchingResults.length + " matches for “" + query.trim() + "”"
-                      : "No exact matches for “" + query.trim() + "”"}
+                    {knowledgeAnswer
+                      ? knowledgeAnswer.title
+                      : matchingResults.length
+                        ? matchingResults.length + " matches for “" + query.trim() + "”"
+                        : definitionQuestion
+                          ? "Understanding “" + query.trim() + "”"
+                          : "No exact matches for “" + query.trim() + "”"}
                   </h2>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {matchingResults.length ? "Ranked by title relevance, related terms and query coverage." : "Try a provider name, a shorter phrase or one of the suggested searches below."}
+                    {knowledgeAnswer ? "A plain-language explanation." : definitionQuestion ? "Eve is looking for reliable information about this concept." : matchingResults.length ? "Ranked by title relevance, related terms and query coverage." : "Try a provider name, a shorter phrase or one of the suggested searches below."}
                   </p>
                 </div>
-                <span className="shrink-0 text-xs font-medium tabular-nums text-slate-400">
-                  {Math.min(filteredResults.length, results.length)} of {filteredResults.length} shown
-                </span>
+                {!definitionQuestion && (
+                  <span className="shrink-0 text-xs font-medium tabular-nums text-slate-400">
+                    {Math.min(filteredResults.length, results.length)} of {filteredResults.length} shown
+                  </span>
+                )}
               </div>
 
-              {matchingResults.length ? (
+              {!definitionQuestion && matchingResults.length ? (
                 <>
                   <div className="eve-intelligence-filters" aria-label="Filter results by category">
                     <button type="button" onClick={() => setActiveCategory("All")} aria-pressed={activeCategory === "All"}
@@ -436,7 +454,7 @@ export default function SearchPanel() {
                   </span>
                 </div>
 
-                {intelligenceSummary && (intelligenceSummary.title !== "No indexed match yet" || (!webResearchBusy && !webResearch)) && (
+                {eveSummary && (
                   <div className="eve-intelligence-answer-context">
                     <strong className="eve-intelligence-answer-context-title">{intelligenceSummary.title}</strong>
                     <p className="eve-intelligence-summary-body">{intelligenceSummary.body}</p>
@@ -528,7 +546,7 @@ export default function SearchPanel() {
                 ) : null}
               </section>
 
-              {additionalResults.length > 0 ? (
+              {!definitionQuestion && additionalResults.length > 0 ? (
                 <div className="divide-y divide-slate-200 dark:divide-slate-700" aria-label="More search results" aria-live="polite">
                   {additionalResults.map(({ item }) => {
                     const Icon = item.icon;
@@ -555,12 +573,12 @@ export default function SearchPanel() {
                   })}
                 </div>
               ) : null}
-              {filteredResults.length > results.length ? (
+              {!definitionQuestion && filteredResults.length > results.length ? (
                 <p className="border-t border-slate-200 py-4 text-center text-xs text-slate-500 dark:border-slate-700">
                   Showing the top {results.length} matches. Add a detail to narrow your search.
                 </p>
               ) : null}
-              {!matchingResults.length ? (
+              {!definitionQuestion && !matchingResults.length ? (
                 <div className="py-6">
                   <p className="text-center text-xs leading-6 text-slate-500">
                     Search by a supported provider, a workspace feature or a destination such as the Node Console.
