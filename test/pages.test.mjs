@@ -49,6 +49,13 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
   assert.match(search, /className="eve-intelligence-answer"/);
   assert.match(search, /<Bot size=/);
   assert.match(search, /<strong>Eve<\/strong>/);
+  assert.match(search, /getKnowledgeAnswer/);
+  assert.match(search, /isDefinitionQuestion/);
+  assert.match(search, /!definitionQuestion && matchingResults.length/);
+  assert.match(search, /definitionQuestion && knowledgeAnswer/);
+  assert.match(search, /eve-intelligence-documentation/);
+  assert.match(search, /{eveSummary.title}/);
+  assert.doesNotMatch(search, /{intelligenceSummary.title}/);
   assert.ok(search.indexOf('className="eve-intelligence-top-result"') < search.indexOf('className="eve-intelligence-answer"'), "the top result must appear before Eve's answer");
   assert.match(search, /Eve is checking relevant public sources/);
   assert.match(search, /RELATION TO EVECHAIN INFRASTRUCTURE/);
