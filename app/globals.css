@@ -1027,3 +1027,102 @@ html.dark .eve-intelligence-suggestion {
   line-height: 1.6;
 }
 .dark .eve-intelligence-web-empty { color: #94a3b8; }
+
+
+/* Unified Eve answer and ranked first result */
+.eve-intelligence-top-result {
+  margin: 0.45rem 0 0.25rem;
+  padding: 0.35rem 0 0.8rem;
+  border-bottom: 1px solid rgb(148 163 184 / 0.22);
+}
+.eve-intelligence-top-result-label {
+  margin: 0.25rem 0 0.15rem 0.15rem;
+  color: #64748b;
+  font-size: 0.61rem;
+  font-weight: 750;
+  letter-spacing: 0.13em;
+}
+.dark .eve-intelligence-top-result { border-bottom-color: rgb(71 85 105 / 0.48); }
+.dark .eve-intelligence-top-result-label { color: #94a3b8; }
+
+.eve-intelligence-answer {
+  margin: 1rem 0 1.2rem;
+  padding: 0.9rem 0 1.15rem;
+  border-bottom: 1px solid rgb(148 163 184 / 0.22);
+}
+.eve-intelligence-answer-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+}
+.eve-intelligence-answer-icon {
+  display: grid;
+  width: 2.15rem;
+  height: 2.15rem;
+  flex: 0 0 2.15rem;
+  place-items: center;
+  border: 1px solid rgb(148 163 184 / 0.26);
+  border-radius: 0.8rem;
+  background: rgb(148 163 184 / 0.1);
+  color: #475569;
+}
+.eve-intelligence-answer-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+.eve-intelligence-answer-identity strong {
+  color: #0f172a;
+  font-size: 0.9rem;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+.eve-intelligence-answer-identity span {
+  color: #94a3b8;
+  font-size: 0.57rem;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+}
+.eve-intelligence-answer-context {
+  margin-left: 2.8rem;
+}
+.eve-intelligence-answer-context-title {
+  color: #0f172a;
+  font-size: 0.86rem;
+  font-weight: 680;
+  letter-spacing: -0.015em;
+}
+.eve-intelligence-answer-research {
+  margin: 0.85rem 0 0 2.8rem;
+}
+.eve-intelligence-answer-status,
+.eve-intelligence-answer-muted {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.75rem 0 0 2.8rem;
+  color: #64748b;
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+.eve-intelligence-answer-muted { display: block; }
+.dark .eve-intelligence-answer { border-bottom-color: rgb(71 85 105 / 0.48); }
+.dark .eve-intelligence-answer-icon {
+  border-color: rgb(71 85 105 / 0.7);
+  background: rgb(30 41 59 / 0.7);
+  color: #cbd5e1;
+}
+.dark .eve-intelligence-answer-identity strong,
+.dark .eve-intelligence-answer-context-title { color: #f1f5f9; }
+.dark .eve-intelligence-answer-status,
+.dark .eve-intelligence-answer-muted { color: #94a3b8; }
+
+@media (max-width: 640px) {
+  .eve-intelligence-answer { margin-top: 0.75rem; padding-bottom: 0.9rem; }
+  .eve-intelligence-answer-context,
+  .eve-intelligence-answer-research,
+  .eve-intelligence-answer-status,
+  .eve-intelligence-answer-muted { margin-left: 0; }
+  .eve-intelligence-answer-icon { width: 2rem; height: 2rem; flex-basis: 2rem; }
+}
