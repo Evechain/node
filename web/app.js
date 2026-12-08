@@ -19,7 +19,7 @@ try {
 function normalizeAgentUrl(value) {
   let parsed;
   try { parsed = new URL(String(value || '').trim()); } catch {
-    throw new Error('Enter a valid Node Agent URL, such as https://node.yourdomain.tld.');
+    throw new Error('Enter the full secure web address for your server, such as https://node.yourdomain.tld.');
   }
   const localHttp = parsed.protocol === 'http:' &&
     (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]');
@@ -28,7 +28,7 @@ function normalizeAgentUrl(value) {
   }
   if (parsed.username || parsed.password || parsed.search || parsed.hash ||
       (parsed.pathname !== '/' && parsed.pathname !== '')) {
-    throw new Error('Enter the Node Agent origin only, without credentials, paths, query strings or fragments.');
+    throw new Error('Enter only the server address, such as https://node.yourdomain.tld. Remove anything after the domain name.');
   }
   return parsed.origin;
 }
@@ -50,11 +50,14 @@ async function api(path, options = {}) {
   try { payload = await response.json(); } catch {}
   if (payload.sessionToken) sessionToken = payload.sessionToken;
   if (!response.ok) {
+    if (payload.code === 'NODE_AGENT_REQUIRED') {
+      throw new Error('That address opens the public Evechain website, not your server management service. Enter the secure address created when the Node Agent was installed.');
+    }
     if (response.status === 401 && path !== '/api/setup' && path !== '/api/recover') {
       sessionToken = null;
       showLogin();
     }
-    throw new Error(payload.error || 'Request failed with HTTP ' + response.status);
+    throw new Error(payload.error || 'The server could not complete the request. Check the address and try again.');
   }
   return payload;
 }
