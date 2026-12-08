@@ -516,6 +516,11 @@ $('#backend-connect-form').addEventListener('submit', async event => {
 async function initialize() {
   $('#backend-url').value = apiBaseUrl;
   try {
+    const agent = await api('/api/healthz');
+    if (agent.service !== 'evechain-node-agent' || agent.apiVersion !== 1 ||
+        !Array.isArray(agent.capabilities) || !agent.capabilities.includes('remote-portal')) {
+      throw new Error('The selected endpoint is not a compatible Evechain Node Agent API v1.');
+    }
     const session = await api('/api/session');
     if (session.authenticated) {
       showApp();
@@ -530,9 +535,8 @@ async function initialize() {
       );
     }
   } catch (error) {
-    showSetupUnavailable(
-      'The Node Agent could not be reached. Check the URL, HTTPS certificate, network access and the configured EVECHAIN_NODE_ALLOWED_ORIGINS setting. The portal can be hosted separately from the agent.'
-    );
+    showSetupUnavailable(error.message ||
+      'The Node Agent could not be reached. Check the URL, HTTPS certificate, network access and the configured EVECHAIN_NODE_ALLOWED_ORIGINS setting. The portal can be hosted separately from the agent.');
   }
 }
 initialize();
