@@ -24,7 +24,7 @@ npm run dev
 ```sh
 npm run check
 npm test
-npm run build
+npm run build:worker
 npm run preview
 ```
 

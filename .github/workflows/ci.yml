@@ -64,5 +64,5 @@ jobs:
           package-manager-cache: false
       - name: Install pinned Worker tooling
         run: npm install --no-audit --no-fund
-      - name: Compile Worker and static assets without deploying
-        run: npm run build
+      - name: Build Next.js app and compile Cloudflare Worker without deploying
+        run: npm run build:worker

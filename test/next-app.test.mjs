@@ -36,7 +36,8 @@ test("Cloudflare Worker is configured to run the Next.js OpenNext output",async(
   assert.match(config,/"binding":\s*"DB"/);
   assert.equal(pkg.dependencies.next,"16.5.1");
   assert.equal(pkg.devDependencies["@opennextjs/cloudflare"],"1.20.20");
-  assert.match(pkg.scripts.build,/opennextjs-cloudflare build/);
+  assert.equal(pkg.scripts.build,"next build");
+  assert.match(pkg.scripts["build:worker"],/opennextjs-cloudflare build/);
 });
 
 test("provider portal has a real-time event stream and fail-closed create route",async()=>{
