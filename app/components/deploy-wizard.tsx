@@ -232,7 +232,7 @@ export default function DeployWizard() {
                 <p className="mt-1 text-xs leading-5 text-emerald-800">Its verified credential is encrypted in your account vault and remains available throughout this workspace, including after you sign out and return.</p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => { setEditingCredential(true); setError(""); setCredentials(""); }}>{editingCredential ? "Updating…" : "Update credentials"}</Button>
+                <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={() => { setEditingCredential(true); setError(""); setCredentials(""); }}>{editingCredential ? "Change credentials" : "Update credentials"}</Button>
                 <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={disconnectProvider}>{loading ? "Working…" : "Disconnect"}</Button>
               </div>
             </div> : null}
