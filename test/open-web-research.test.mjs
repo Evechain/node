@@ -53,7 +53,10 @@ Content-Signal: search=yes, ai-input=no
   assert.equal(isRobotsAllowed("/public", policy), true);
   assert.equal(policy.crawlDelay, 5);
   assert.equal(policy.searchAllowed, true);
-  const blocked = parseRobotsTxt("User-agent: *\\nAllow: /\\nContent-Signal: search=no");
+  const blocked = parseRobotsTxt(`User-agent: *
+Allow: /
+Content-Signal: search=no
+`);
   assert.equal(isRobotsAllowed("/anywhere", blocked), false);
 });
 
