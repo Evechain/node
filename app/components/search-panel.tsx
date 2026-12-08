@@ -618,7 +618,6 @@ export default function SearchPanel() {
                 className="eve-intelligence-clear"
                 aria-label="Clear search"><X size={17}/></button>
             ) : null}
-   </button>
           </div>
         </div>
       </div>
