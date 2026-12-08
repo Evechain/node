@@ -137,6 +137,10 @@ test("manual email/password registration is independent of email and Telegram ve
  assert.doesNotMatch(register,/beginEmailVerification/);
  assert.match(ui,/Telegram phone verification is optional/);
  assert.match(ui,/You can create an account without Telegram/);
+ assert.match(ui,/useState<Method>\("email"\)/);
+ assert.match(ui,/Use Telegram instead \(optional\)/);
+ assert.match(ui,/\/api\/account\/register/);
+ assert.match(ui,/\/api\/account\/login/);
 });
 
 
