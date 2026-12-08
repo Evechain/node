@@ -86,17 +86,31 @@ Adapters must validate provider identifiers server-side rather than trusting arb
 
 The following are candidate integrations, not a claim that they are already supported:
 
-| Provider | Intended integration | Current repository status |
+| Provider | Current connection capability | VM creation + Evechain bootstrap |
 |---|---|---|
-| AWS | EC2 API / narrowly scoped IAM role | Not implemented |
-| Microsoft Azure | Azure Compute API / scoped service principal | Not implemented |
-| Google Cloud | Compute Engine API / scoped service account | Not implemented |
-| Oracle Cloud | OCI Compute API / scoped API key | Not implemented |
-| DigitalOcean | Droplet API / scoped API token | Account validation and live regions/plans implemented; VM creation/bootstrap not implemented |
-| Hetzner Cloud | Cloud API / project API token | Account validation and live locations/server types/Ubuntu images implemented; VM creation/bootstrap not implemented |
-| Vultr | Instance API / scoped API key | Account validation and live regions/plans/Ubuntu images implemented; VM creation/bootstrap not implemented |
+| DigitalOcean | Account, regions, sizes and OS inspection | Not implemented |
+| Hetzner Cloud | Account, locations, server types and Ubuntu image inspection | Not implemented |
+| Vultr | Account, regions, plans and OS inspection | Not implemented |
+| Akamai Cloud (Linode) | Account, regions and instance type inspection | Not implemented |
+| UpCloud | Account, zones and server plan inspection | Not implemented |
+| Scaleway | Account, zones and server type inspection | Not implemented |
+| Gcore Cloud | Project, KVM region and instance flavour inspection | Not implemented |
+| Cherry Servers | Team, regions and virtual plan inspection | Not implemented |
+| Leaseweb | Public Cloud regions and instance type inspection | Not implemented |
+| Hostinger VPS | Existing VPS inventory only; no public plan catalogue | Not implemented |
+| Kamatera | Account, existing servers and configuration options | Not implemented |
+| Contabo | Existing VPS inventory only; no public plan catalogue | Not implemented |
+| Exoscale | Account, zones and instance type inspection | Not implemented |
+| Atlantic.Net | Existing server inventory only; no public plan catalogue | Not implemented |
+| OVHcloud VPS | Existing VPS inventory only; no public plan catalogue | Not implemented |
+| IONOS Cloud | Existing server inventory only; no public plan catalogue | Not implemented |
+| AWS EC2 | STS identity, regions and EC2 instance type inspection | Not implemented |
+| Google Cloud | Service-account validation, zones and machine type inspection | Not implemented |
+| Oracle Cloud Infrastructure | API signing validation, availability domains and compute shapes | Not implemented |
+| Microsoft Azure | Service-principal validation, regions and Resource SKU inspection | Not implemented |
+| Kaggle Compute | Owned notebook listing and temporary notebook session controls; not a VM provider | Not applicable; cannot host a persistent VPS node |
 
-Do not display a provider as deployable until its adapter and end-to-end acceptance tests are complete. A provider's API authentication must not be confused with a login/password for the VM.
+The 20 cloud-provider adapters above currently validate credentials and inspect plans or existing inventory; none currently creates a VM or installs/starts an Evechain node. Hostinger, Contabo, Atlantic.Net, OVHcloud and IONOS expose existing inventory only. Kaggle is a separate temporary notebook runtime and must never be counted as a VPS or persistent Beta node. Do not display any of these integrations as deployable until that provider's create, status, bootstrap and delete operations and real end-to-end acceptance tests are complete. A provider's API authentication must not be confused with permission to create billable infrastructure or with a login/password for the VM.
 
 Examples of provider first-boot mechanisms include [DigitalOcean Droplet user data](https://docs.digitalocean.com/products/droplets/how-to/provide-user-data/), [Hetzner server user data](https://docs.hetzner.com/cloud/servers/faq/), and [Google Compute Engine startup scripts](https://docs.cloud.google.com/compute/docs/instances/startup-scripts). AWS and Azure expose their own instance-creation APIs; these require provider-specific permissions and networking configuration.
 
@@ -147,7 +161,9 @@ The repository now includes a provider-inspection API for DigitalOcean, Hetzner 
 
 The existing `lib/node-manager.mjs` is a local Linux controller. It assumes a Core checkout and binary already exist on the same Linux host, validates server-side Beta artifacts, creates the node identity locally and spawns the local node process. It has no AWS, Azure, GCP, Oracle, DigitalOcean, Hetzner or Vultr adapter.
 
-The repository now provides provider account inspection and live catalogues for three providers, plus the persistent deployment database schema. It still does **not yet** create a VM or boot a node. VM creation APIs, secure deployment lifecycle, cloud-init bootstrap, node identity provisioning and full end-to-end tests remain unimplemented. AWS, Azure, Google Cloud and Oracle Cloud do not yet have adapters. The canonical shared Beta genesis and seed endpoints are also not published: the Core launch procedure explicitly says those values become canonical only after at least four independent signer operators complete the ceremony, and it warns that Live provisioning is out of scope. Do not allow paid VM creation until that network launch gate is satisfied.
+The repository now provides 20 cloud-provider account/catalogue or inventory adapters and one separate Kaggle notebook adapter, plus the persistent deployment database schema. The cloud APIs are still read-only at this integration layer: the repository does **not yet** create a VM or boot a node on any cloud provider. The Kaggle adapter can list owned notebooks and request temporary notebook sessions, but it cannot provision a persistent server or replace a VPS. Provider-specific create/status/delete operations, the secure deployment lifecycle, cloud-init bootstrap, node identity provisioning, post-create reconciliation and real end-to-end acceptance tests remain unimplemented.
+
+The canonical shared Beta genesis and seed endpoints are also not published. Core's launch procedure requires at least four independently operated signers, a verified shared genesis, an independently pinned commitment, and real public bootstrap peers before another node can safely join Beta. The deployment service must keep paid VM creation disabled until this network launch gate is satisfied. Even after that gate, each provider must separately pass create → bootstrap → verify → health/sync → delete acceptance before its deploy button is enabled.
 
 ## Implementation sequence
 
