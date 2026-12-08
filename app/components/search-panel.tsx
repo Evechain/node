@@ -230,6 +230,7 @@ function scoreItem(item: SearchItem, query: string) {
 
 export default function SearchPanel() {
   const [query, setQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<"All" | Category>("All");
   const inputRef = useRef<HTMLInputElement>(null);
   const researchControllerRef = useRef<AbortController | null>(null);
@@ -237,12 +238,8 @@ export default function SearchPanel() {
   const [webResearchError, setWebResearchError] = useState("");
   const [webResearchBusy, setWebResearchBusy] = useState(false);
 
-  const runWebResearch = async () => {
-    const question = query.trim();
-    if (question.length < 3) {
-      inputRef.current?.focus();
-      return;
-    }
+  const runWebResearch = async (question: string) => {
+    if (question.length < 3) return;
     researchControllerRef.current?.abort();
     const controller = new AbortController();
     researchControllerRef.current = controller;
@@ -258,9 +255,9 @@ export default function SearchPanel() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error || "EVE could not complete web research.");
-      if (inputRef.current?.value.trim() === question) setWebResearch(payload as ResearchResult);
+      if (researchControllerRef.current === controller) setWebResearch(payload as ResearchResult);
     } catch (error) {
-      if ((error as Error)?.name !== "AbortError" && inputRef.current?.value.trim() === question) {
+      if ((error as Error)?.name !== "AbortError" && researchControllerRef.current === controller) {
         setWebResearchError((error as Error)?.message || "EVE could not complete web research.");
       }
     } finally {
@@ -288,7 +285,13 @@ export default function SearchPanel() {
         inputRef.current?.focus();
       }
       if (event.key === "Escape" && document.activeElement === inputRef.current) {
+        researchControllerRef.current?.abort();
+        researchControllerRef.current = null;
         setQuery("");
+        setSubmittedQuery("");
+        setWebResearch(null);
+        setWebResearchError("");
+        setWebResearchBusy(false);
         inputRef.current?.blur();
       }
     };
@@ -296,13 +299,32 @@ export default function SearchPanel() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const matchingResults = useMemo(() => {
-    if (!query.trim()) return [];
-    return INDEX
-      .map(item => ({ item, score: scoreItem(item, query) }))
+  // Eve quietly classifies the draft as it is typed. This is local preparation only:
+  // no answer is rendered and no public research request starts until submission.
+  const draftAnalysis = useMemo(() => {
+    const question = query.trim();
+    if (!question) return null;
+    const matches = INDEX
+      .map(item => ({ item, score: scoreItem(item, question) }))
       .filter(result => result.score > 0)
       .sort((left, right) => right.score - left.score || right.item.priority - left.item.priority);
+    const knowledge = getKnowledgeAnswer(question);
+    return {
+      question,
+      matchingResults: matches,
+      knowledgeAnswer: knowledge,
+      shouldResearch: !knowledge && shouldResearchPublicWeb(question, matches)
+    };
   }, [query]);
+  const isThinking = !!query.trim() && query.trim() !== submittedQuery.trim();
+
+  const matchingResults = useMemo(() => {
+    if (!submittedQuery.trim()) return [];
+    return INDEX
+      .map(item => ({ item, score: scoreItem(item, submittedQuery) }))
+      .filter(result => result.score > 0)
+      .sort((left, right) => right.score - left.score || right.item.priority - left.item.priority);
+  }, [submittedQuery]);
 
   const categoryCounts = useMemo(() => {
     const counts = new Map<Category, number>();
@@ -318,32 +340,39 @@ export default function SearchPanel() {
   const topResult = results[0] || null;
   const TopResultIcon = topResult?.item.icon;
   const additionalResults = results.slice(1);
-  const hasQuery = query.trim().length > 0;
+  const hasSubmittedQuery = submittedQuery.trim().length > 0;
   const intelligenceSummary = useMemo(
-    () => buildIntelligenceSummary(query, matchingResults.map(({ item }) => item), DIRECTORY),
-    [query, matchingResults]
+    () => buildIntelligenceSummary(submittedQuery, matchingResults.map(({ item }) => item), DIRECTORY),
+    [submittedQuery, matchingResults]
   );
-  const definitionQuestion = isDefinitionQuestion(query);
-  const knowledgeAnswer = getKnowledgeAnswer(query);
+  const definitionQuestion = isDefinitionQuestion(submittedQuery);
+  const knowledgeAnswer = getKnowledgeAnswer(submittedQuery);
   const eveSummary = knowledgeAnswer || (definitionQuestion ? null : intelligenceSummary);
   const handleSubmit = () => {
-    if (knowledgeAnswer) {
-      researchControllerRef.current?.abort();
-      researchControllerRef.current = null;
-      setWebResearch(null);
-      setWebResearchError("");
-      setWebResearchBusy(false);
+    const question = query.trim();
+    if (!question) {
+      inputRef.current?.focus();
       return;
     }
-    if (shouldResearchPublicWeb(query, matchingResults)) {
-      void runWebResearch();
-      return;
-    }
+
+    const analysis = draftAnalysis?.question === question ? draftAnalysis : null;
+    const matches = analysis?.matchingResults ?? INDEX
+      .map(item => ({ item, score: scoreItem(item, question) }))
+      .filter(result => result.score > 0)
+      .sort((left, right) => right.score - left.score || right.item.priority - left.item.priority);
+    const knowledge = analysis?.knowledgeAnswer ?? getKnowledgeAnswer(question);
+
     researchControllerRef.current?.abort();
     researchControllerRef.current = null;
+    setSubmittedQuery(question);
+    setActiveCategory("All");
     setWebResearch(null);
     setWebResearchError("");
     setWebResearchBusy(false);
+
+    if (!knowledge && (analysis?.shouldResearch ?? shouldResearchPublicWeb(question, matches))) {
+      void runWebResearch(question);
+    }
   };
   const suggestions = [
     "Connect a VPS provider",
@@ -363,7 +392,7 @@ export default function SearchPanel() {
             <h1 className="font-display text-3xl font-semibold tracking-[-.045em] text-slate-950 dark:text-slate-50 sm:text-4xl">EVE Intelligence</h1>
           </header>
 
-          {!hasQuery ? (
+          {!hasSubmittedQuery && !query.trim() ? (
             <section className="eve-intelligence-welcome" aria-label="Search suggestions">
               <p className="text-base font-medium tracking-tight text-slate-700 dark:text-slate-200">What are you looking for?</p>
               <div className="mt-4 flex flex-wrap gap-2">
@@ -602,14 +631,23 @@ export default function SearchPanel() {
                 </div>
               ) : null}
             </section>
-          )}
+          ) : null}
         </div>
       </div>
 
       <div className="eve-intelligence-composer">
         <div className="eve-intelligence-composer-inner">
           <div className="eve-intelligence-search">
-            <Search size={20} strokeWidth={1.8} className="eve-intelligence-search-icon" aria-hidden="true"/>
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={!query.trim()}
+              className="eve-intelligence-submit"
+              aria-label="Ask Eve"
+              title="Ask Eve"
+            >
+              <Search size={19} strokeWidth={1.9} aria-hidden="true"/>
+            </button>
             <label htmlFor="eve-intelligence-search" className="sr-only">Search Evechain workspace and provider directory</label>
             <input
               ref={inputRef}
@@ -617,16 +655,10 @@ export default function SearchPanel() {
               type="search"
               value={query}
               onChange={event => {
-                researchControllerRef.current?.abort();
-                researchControllerRef.current = null;
-                setWebResearch(null);
-                setWebResearchError("");
-                setWebResearchBusy(false);
                 setQuery(event.target.value);
-                setActiveCategory("All");
               }}
               onKeyDown={event => {
-                if (event.key === "Enter" && !event.shiftKey) {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   handleSubmit();
                 }
@@ -645,7 +677,13 @@ export default function SearchPanel() {
                 setWebResearch(null);
                 setWebResearchError("");
                 setWebResearchBusy(false);
+                researchControllerRef.current?.abort();
+                researchControllerRef.current = null;
                 setQuery("");
+                setSubmittedQuery("");
+                setWebResearch(null);
+                setWebResearchError("");
+                setWebResearchBusy(false);
                 setActiveCategory("All");
                 inputRef.current?.focus();
               }}
@@ -653,6 +691,13 @@ export default function SearchPanel() {
                 aria-label="Clear search"><X size={17}/></button>
             ) : null}
           </div>
+          {isThinking ? (
+            <div className="eve-intelligence-thinking" role="status" aria-live="polite">
+              <LoaderCircle size={13} className="animate-spin" aria-hidden="true"/>
+              <span>Eve is thinking through your question…</span>
+              <span className="eve-intelligence-thinking-hint">Press Enter or tap search to get the answer</span>
+            </div>
+          ) : null}
         </div>
       </div>
     </main>
