@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Activity, ArrowRight, Boxes, CheckCircle2, Cloud, Database, FileText,
   Search, ShieldCheck, Sparkles, TerminalSquare
@@ -49,9 +49,8 @@ export default function DashboardPanel() {
     return () => { active = false; };
   }, []);
 
-  const supportedCount = useMemo(() => providers.filter(provider => provider.accountInspection).length, [providers]);
   const metrics = [
-    { label: "Supported providers", value: loading ? "—" : String(supportedCount), detail: "Live account inspection catalogues", icon: Cloud },
+    { label: "Cloud integrations", value: loading ? "Checking" : providers.length ? "Available" : "Unavailable", detail: "Choose a provider to get started", icon: Cloud },
     { label: "Deployment database", value: loading ? "Checking" : capabilities?.databaseReady ? "Connected" : "Not ready", detail: "Workspace deployment data service", icon: Database },
     { label: "VM provisioning", value: loading ? "Checking" : capabilities?.provisioningEnabled ? "Enabled" : "Safely gated", detail: "No machine is created by account inspection", icon: ShieldCheck }
   ];

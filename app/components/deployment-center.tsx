@@ -77,9 +77,9 @@ export default function DeploymentCenter() {
             <span className="text-[10px] tabular-nums text-slate-400">Updated {updatedAt || "when connected"}</span>
           </div>
           <div className="divide-y divide-slate-200 border-y border-slate-200">
-            {stages.map(({ label, description, value, state, icon: Icon }, index) => <article key={label} className="grid gap-3 py-5 sm:grid-cols-[36px_minmax(0,1fr)_auto] sm:items-center">
+            {stages.map(({ label, description, value, state, icon: Icon }) => <article key={label} className="grid gap-3 py-5 sm:grid-cols-[36px_minmax(0,1fr)_auto] sm:items-center">
               <span className="grid size-9 place-items-center rounded-xl bg-slate-100 text-slate-600"><Icon size={17}/></span>
-              <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-slate-900">{label}</p><span className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">Step {index + 1}</span></div><p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">{description}</p></div>
+              <div className="min-w-0"><p className="text-sm font-semibold text-slate-900">{label}</p><p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">{description}</p></div>
               <span className={"inline-flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-[10px] font-semibold " + (state === "ready" ? "bg-emerald-50 text-emerald-700" : state === "blocked" ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-500")}><span className="size-1.5 rounded-full bg-current"/>{value}</span>
             </article>)}
           </div>
