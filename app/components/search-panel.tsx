@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
-  Activity, ArrowUpRight, BookOpen, Boxes, CheckCircle2, Cloud,
-  ExternalLink, FileText, Globe, LayoutDashboard, LoaderCircle, LockKeyhole, Network, Search,
+  Activity, ArrowUpRight, BookOpen, Bot, Boxes, CheckCircle2, Cloud,
+  ExternalLink, FileText, LayoutDashboard, LoaderCircle, LockKeyhole, Network, Search,
   Server, ShieldCheck, SlidersHorizontal, TerminalSquare, X
 } from "lucide-react";
 import { FREE_COMPUTE_CATALOG } from "../../lib/free-compute-catalog.mjs";
 import { buildIntelligenceSummary } from "../../lib/eve-intelligence-summary.mjs";
+import { shouldResearchPublicWeb } from "../../lib/intelligence-routing.mjs";
 
 type Category = "Workspace" | "Infrastructure" | "Operations" | "Knowledge" | "Account";
 type ResearchResult = {
@@ -313,7 +314,21 @@ export default function SearchPanel() {
     ? matchingResults
     : matchingResults.filter(result => result.item.category === activeCategory);
   const results = filteredResults.slice(0, 12);
+  const topResult = results[0] || null;
+  const TopResultIcon = topResult?.item.icon;
+  const additionalResults = results.slice(1);
   const hasQuery = query.trim().length > 0;
+  const handleSubmit = () => {
+    if (shouldResearchPublicWeb(query, matchingResults)) {
+      void runWebResearch();
+      return;
+    }
+    researchControllerRef.current?.abort();
+    researchControllerRef.current = null;
+    setWebResearch(null);
+    setWebResearchError("");
+    setWebResearchBusy(false);
+  };
   const intelligenceSummary = useMemo(
     () => buildIntelligenceSummary(query, matchingResults.map(({ item }) => item), DIRECTORY),
     [query, matchingResults]
@@ -368,43 +383,88 @@ export default function SearchPanel() {
                 </span>
               </div>
 
-              {intelligenceSummary ? (
-                <section className="eve-intelligence-summary" aria-label="EVE summary" aria-live="polite">
-                  <div className="eve-intelligence-summary-heading">
-                    <span className="eve-intelligence-summary-label">EVE SUMMARY</span>
-                    <strong>{intelligenceSummary.title}</strong>
+              {matchingResults.length ? (
+                <>
+                  <div className="eve-intelligence-filters" aria-label="Filter results by category">
+                    <button type="button" onClick={() => setActiveCategory("All")} aria-pressed={activeCategory === "All"}
+                      className={"eve-intelligence-filter " + (activeCategory === "All" ? "is-active" : "")}>
+                      All <span>{matchingResults.length}</span>
+                    </button>
+                    {categories.filter(category => categoryCounts.has(category)).map(category => (
+                      <button key={category} type="button" onClick={() => setActiveCategory(category)}
+                        aria-pressed={activeCategory === category}
+                        className={"eve-intelligence-filter " + (activeCategory === category ? "is-active" : "")}>
+                        {category} <span>{categoryCounts.get(category)}</span>
+                      </button>
+                    ))}
                   </div>
-                  <p className="eve-intelligence-summary-body">{intelligenceSummary.body}</p>
-                  {intelligenceSummary.details.length ? (
-                    <ul className="eve-intelligence-summary-details">
-                      {intelligenceSummary.details.map((detail, index) => (
-                        <li key={index}>{detail}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </section>
+
+                  {topResult && TopResultIcon ? (
+                    <section className="eve-intelligence-top-result" aria-label="Top result">
+                      <div className="eve-intelligence-top-result-label">TOP RESULT</div>
+                      <Link href={topResult.item.href} className="eve-intelligence-result group">
+                        <span className="eve-intelligence-result-icon"><TopResultIcon size={18}/></span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <strong className="text-sm font-semibold text-slate-900 dark:text-slate-100">{topResult.item.title}</strong>
+                            <span className="text-[10px] text-slate-400">{topResult.item.category}</span>
+                          </span>
+                          <span className="mt-1 block text-xs leading-5 text-slate-500 dark:text-slate-400">{topResult.item.description}</span>
+                          {topResult.item.badges?.length ? (
+                            <span className="mt-2 flex flex-wrap gap-1.5">
+                              {topResult.item.badges.map(badge => (
+                                <span key={badge} className="eve-intelligence-tag">{badge}</span>
+                              ))}
+                            </span>
+                          ) : null}
+                        </span>
+                        <ArrowUpRight size={16} className="shrink-0 text-slate-300 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-blue-700 dark:text-slate-600 dark:group-hover:text-blue-300"/>
+                      </Link>
+                    </section>
+                  ) : (
+                    <p className="py-5 text-sm text-slate-500">No matches in this category. Choose All to see the other results.</p>
+                  )}
+                </>
               ) : null}
 
-              {webResearchBusy ? (
-                <section className="eve-intelligence-web-status" role="status" aria-live="polite">
-                  <LoaderCircle size={16} className="animate-spin"/>
-                  <span>Researching public sources and checking their connection to Evechain infrastructure…</span>
-                </section>
-              ) : null}
-              {webResearchError ? (
-                <section className="eve-intelligence-web-error" role="alert">
-                  <strong>Web research could not be completed.</strong>
-                  <span>{webResearchError}</span>
-                </section>
-              ) : null}
-              {webResearch && webResearch.sources.length > 0 && webResearch.keyPoints.length > 0 ? (
-                <section className="eve-intelligence-web-research" aria-label="Web research answer">
-                  <div className="eve-intelligence-web-header">
-                    <div>
-                      <h3 className="eve-intelligence-web-title">Research findings</h3>
-                    </div>
+              <section className="eve-intelligence-answer" aria-label="Eve answer" aria-live="polite">
+                <div className="eve-intelligence-answer-heading">
+                  <span className="eve-intelligence-answer-icon" aria-hidden="true"><Bot size={18}/></span>
+                  <span className="eve-intelligence-answer-identity">
+                    <strong>Eve</strong>
+                    <span>ANSWER</span>
+                  </span>
+                </div>
+
+                {intelligenceSummary && (
+                  <div className="eve-intelligence-answer-context">
+                    <strong className="eve-intelligence-answer-context-title">{intelligenceSummary.title}</strong>
+                    <p className="eve-intelligence-summary-body">{intelligenceSummary.body}</p>
+                    {intelligenceSummary.details.length ? (
+                      <ul className="eve-intelligence-summary-details">
+                        {intelligenceSummary.details.map((detail, index) => (
+                          <li key={index}>{detail}</li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </div>
-                  {webResearch.keyPoints.length ? (
+                )}
+
+                {webResearchBusy ? (
+                  <div className="eve-intelligence-answer-status" role="status">
+                    <LoaderCircle size={15} className="animate-spin"/>
+                    <span>Eve is checking relevant public sources…</span>
+                  </div>
+                ) : null}
+                {webResearchError ? (
+                  <div className="eve-intelligence-web-error" role="alert">
+                    <strong>Public research could not be completed.</strong>
+                    <span>{webResearchError}</span>
+                  </div>
+                ) : null}
+
+                {webResearch && webResearch.keyPoints.length > 0 && webResearch.sources.length > 0 ? (
+                  <div className="eve-intelligence-answer-research">
                     <div className="eve-intelligence-web-points">
                       {webResearch.keyPoints.map((point, index) => (
                         <p key={index} className="eve-intelligence-web-point">
@@ -422,22 +482,20 @@ export default function SearchPanel() {
                         </p>
                       ))}
                     </div>
-                  ) : null}
 
-                  <div className={"eve-intelligence-relation is-" + webResearch.relationship.level}>
-                    <div className="eve-intelligence-relation-heading">
-                      <span className="eve-intelligence-summary-label">RELATION TO EVECHAIN INFRASTRUCTURE</span>
-                      <strong>{webResearch.relationship.label}</strong>
-                    </div>
-                    <p>{webResearch.relationship.explanation}</p>
-                    {webResearch.relationship.components.length ? (
-                      <div className="eve-intelligence-relation-tags">
-                        {webResearch.relationship.components.map(item => <span key={item}>{item}</span>)}
+                    <div className={"eve-intelligence-relation is-" + webResearch.relationship.level}>
+                      <div className="eve-intelligence-relation-heading">
+                        <strong>{webResearch.relationship.label}</strong>
+                        <span className="eve-intelligence-summary-label">RELATION TO EVECHAIN INFRASTRUCTURE</span>
                       </div>
-                    ) : null}
-                  </div>
+                      <p>{webResearch.relationship.explanation}</p>
+                      {webResearch.relationship.components.length ? (
+                        <div className="eve-intelligence-relation-tags">
+                          {webResearch.relationship.components.map(item => <span key={item}>{item}</span>)}
+                        </div>
+                      ) : null}
+                    </div>
 
-                  {webResearch.sources.length ? (
                     <div className="eve-intelligence-web-sources">
                       <div className="eve-intelligence-web-sources-heading">Sources</div>
                       <ol>
@@ -457,85 +515,58 @@ export default function SearchPanel() {
                         ))}
                       </ol>
                     </div>
-                  ) : null}
-                  <p className="eve-intelligence-web-footnote">
-                    {webResearch.coverage.pagesRead} pages read · {webResearch.coverage.feedsChecked} public feeds checked · Retrieved {new Date(webResearch.coverage.fetchedAt).toLocaleString()}.
-                    {" " + webResearch.coverage.scope}
+                    <p className="eve-intelligence-web-footnote">
+                      {webResearch.coverage.pagesRead} pages read · {webResearch.coverage.feedsChecked} public feeds checked · Retrieved {new Date(webResearch.coverage.fetchedAt).toLocaleString()}.
+                      {" " + webResearch.coverage.scope}
+                    </p>
+                  </div>
+                ) : null}
+                {webResearch && (webResearch.sources.length === 0 || webResearch.keyPoints.length === 0) ? (
+                  <p className="eve-intelligence-answer-muted" role="status">
+                    I could not find enough relevant public source material to verify this answer.
                   </p>
-                </section>
+                ) : null}
+              </section>
+
+              {additionalResults.length > 0 ? (
+                <div className="divide-y divide-slate-200 dark:divide-slate-700" aria-label="More search results" aria-live="polite">
+                  {additionalResults.map(({ item }) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link key={item.title + item.href} href={item.href} className="eve-intelligence-result group">
+                        <span className="eve-intelligence-result-icon"><Icon size={18}/></span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <strong className="text-sm font-semibold text-slate-900 dark:text-slate-100">{item.title}</strong>
+                            <span className="text-[10px] text-slate-400">{item.category}</span>
+                          </span>
+                          <span className="mt-1 block text-xs leading-5 text-slate-500 dark:text-slate-400">{item.description}</span>
+                          {item.badges?.length ? (
+                            <span className="mt-2 flex flex-wrap gap-1.5">
+                              {item.badges.map(badge => (
+                                <span key={badge} className="eve-intelligence-tag">{badge}</span>
+                              ))}
+                            </span>
+                          ) : null}
+                        </span>
+                        <ArrowUpRight size={16} className="shrink-0 text-slate-300 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-blue-700 dark:text-slate-600 dark:group-hover:text-blue-300"/>
+                      </Link>
+                    );
+                  })}
+                </div>
               ) : null}
-              {webResearch && (webResearch.sources.length === 0 || webResearch.keyPoints.length === 0) ? (
-                <p className="eve-intelligence-web-empty" role="status">
-                  No relevant public sources matched this question.
+              {filteredResults.length > results.length ? (
+                <p className="border-t border-slate-200 py-4 text-center text-xs text-slate-500 dark:border-slate-700">
+                  Showing the top {results.length} matches. Add a detail to narrow your search.
                 </p>
               ) : null}
-
-              {matchingResults.length ? (
-                <>
-                  <div className="eve-intelligence-filters" aria-label="Filter results by category">
-                    <button type="button" onClick={() => setActiveCategory("All")} aria-pressed={activeCategory === "All"}
-                      className={"eve-intelligence-filter " + (activeCategory === "All" ? "is-active" : "")}>
-                      All <span>{matchingResults.length}</span>
-                    </button>
-                    {categories.filter(category => categoryCounts.has(category)).map(category => (
-                      <button key={category} type="button" onClick={() => setActiveCategory(category)}
-                        aria-pressed={activeCategory === category}
-                        className={"eve-intelligence-filter " + (activeCategory === category ? "is-active" : "")}>
-                        {category} <span>{categoryCounts.get(category)}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {results.length ? (
-                    <div className="divide-y divide-slate-200 dark:divide-slate-700" aria-live="polite">
-                      {results.map(({ item }) => {
-                        const Icon = item.icon;
-                        return (
-                          <Link key={item.title + item.href} href={item.href} className="eve-intelligence-result group">
-                            <span className="eve-intelligence-result-icon"><Icon size={18}/></span>
-                            <span className="min-w-0 flex-1">
-                              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                <strong className="text-sm font-semibold text-slate-900 dark:text-slate-100">{item.title}</strong>
-                                <span className="text-[10px] text-slate-400">{item.category}</span>
-                              </span>
-                              <span className="mt-1 block text-xs leading-5 text-slate-500 dark:text-slate-400">{item.description}</span>
-                              {item.badges?.length ? (
-                                <span className="mt-2 flex flex-wrap gap-1.5">
-                                  {item.badges.map(badge => (
-                                    <span key={badge} className="eve-intelligence-tag">{badge}</span>
-                                  ))}
-                                </span>
-                              ) : null}
-                            </span>
-                            <ArrowUpRight size={16} className="shrink-0 text-slate-300 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-blue-700 dark:text-slate-600 dark:group-hover:text-blue-300"/>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <p className="py-8 text-sm text-slate-500">No matches in this category. Choose All to see the other results.</p>
-                  )}
-                  {filteredResults.length > results.length ? (
-                    <p className="border-t border-slate-200 py-4 text-center text-xs text-slate-500 dark:border-slate-700">
-                      Showing the top {results.length} matches. Add a detail to narrow your search.
-                    </p>
-                  ) : null}
-                </>
-              ) : (
-                <div className="py-10">
-                  <div className="mx-auto max-w-xl text-center">
-                    <Search size={24} className="mx-auto text-slate-300 dark:text-slate-600"/>
-                    <p className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-200">Try a different phrase</p>
-                    <p className="mt-1 text-xs leading-6 text-slate-500">For example: “DigitalOcean”, “Hetzner”, “VPS regions”, “RAM”, “cannot sign in”, “network health” or “SSH console”.</p>
-                  </div>
-                  <div className="mt-6 flex flex-wrap justify-center gap-2">
-                    {suggestions.slice(0, 3).map(suggestion => (
-                      <button key={suggestion} type="button" onClick={() => { setQuery(suggestion); setActiveCategory("All"); }}
-                        className="eve-intelligence-suggestion">{suggestion}<ArrowUpRight size={13}/></button>
-                    ))}
-                  </div>
+              {!matchingResults.length ? (
+                <div className="py-6">
+                  <p className="text-center text-xs leading-6 text-slate-500">
+                    Search by a supported provider, a workspace feature or a destination such as the Node Console.
+                  </p>
                 </div>
-              )}
+              ) : null}
             </section>
           )}
         </div>
@@ -563,7 +594,7 @@ export default function SearchPanel() {
               onKeyDown={event => {
                 if (event.key === "Enter" && !event.shiftKey) {
                   event.preventDefault();
-                  void runWebResearch();
+                  handleSubmit();
                 }
               }}
               placeholder="Ask a question or search Evechain…"
@@ -587,16 +618,7 @@ export default function SearchPanel() {
                 className="eve-intelligence-clear"
                 aria-label="Clear search"><X size={17}/></button>
             ) : null}
-            <button
-              type="button"
-              onClick={() => void runWebResearch()}
-              disabled={query.trim().length < 3 || webResearchBusy}
-              className="eve-intelligence-web-button"
-              aria-label="Research this question on the public web"
-            >
-              {webResearchBusy ? <LoaderCircle size={16} className="animate-spin"/> : <Globe size={16}/>}
-              <span>Research web</span>
-            </button>
+   </button>
           </div>
         </div>
       </div>
