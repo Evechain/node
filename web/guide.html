@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fbfafc">
+  <meta name="description" content="Learn how Evechain node deployment works and what you need to join the Beta network.">
+  <title>How Node Deployment Works · Evechain</title>
+  <link rel="icon" href="/evechain-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <script type="module" src="/assets/js/site-shell.js"></script>
+</head>
+<body data-page="guide">
+  <div data-site-header></div>
+  <main id="main-content" class="page-wrap">
+    <header class="page-heading">
+      <p class="eyebrow">GETTING STARTED</p>
+      <h1>What happens when you create a node?</h1>
+      <p>You choose the cloud account and machine. Evechain's deployment service is designed to handle the technical setup, so you do not have to configure Linux yourself.</p>
+    </header>
+    <section class="guide-list">
+      <article class="guide-step"><span class="step-number">01</span><div><h2>Choose a cloud provider</h2><p>A cloud provider rents you a server connected to the internet. You use your own account, approve the machine and pay the provider directly. You do not need to own a physical server.</p></div></article>
+      <article class="guide-step"><span class="step-number">02</span><div><h2>Connect your provider account</h2><p>For providers supported by the current portal, you can verify access using a scoped API token. Evechain never needs your cloud account password. A token used for account inspection is not saved by the portal.</p></div></article>
+      <article class="guide-step"><span class="step-number">03</span><div><h2>Review the server options</h2><p>The provider supplies available locations, CPU, memory, storage and pricing. Before a real deployment is enabled, the portal will show the selected machine and its estimated charges for your approval.</p></div></article>
+      <article class="guide-step"><span class="step-number">04</span><div><h2>Evechain prepares the node</h2><p>The planned automated process creates the server in your account, installs the required Linux packages, deploys a pinned Evechain Core build and Node Agent, installs the verified Beta network configuration and starts a non-signing node.</p></div></article>
+      <article class="guide-step"><span class="step-number">05</span><div><h2>Monitor your node</h2><p>Once the deployment system is operational, you will be able to follow server setup, node startup, peer connectivity and synchronization from your deployment dashboard. Existing operators can use the separate Node Agent console today.</p></div></article>
+    </section>
+    <section class="section">
+      <div class="section-heading"><p class="eyebrow">COMMON QUESTIONS</p><h2>Before you start</h2></div>
+      <div class="faq-grid">
+        <article class="faq-item"><h3>Do I need to know Linux?</h3><p>No. The aim of this service is to automate server setup. The manual Node Agent instructions are for experienced operators and support staff.</p></article>
+        <article class="faq-item"><h3>Who pays for the server?</h3><p>You pay the cloud provider directly. The provider sets the price and bills your account for compute, storage and any additional services.</p></article>
+        <article class="faq-item"><h3>Do I need an Evechain API key?</h3><p>No. Provider authorization is separate from Evechain network identity. The portal currently uses provider account tokens only for supported account checks.</p></article>
+        <article class="faq-item"><h3>Can I create a node right now?</h3><p>Provider account checks are available for selected providers. Actual VM creation remains gated until the shared Beta genesis, network identity, approved peers and verified software pins are published and the provisioning controller is enabled.</p></article>
+      </div>
+    </section>
+    <div class="callout">A verified cloud account is not yet a deployed node. The portal displays this distinction so you will not be charged for a server before Evechain can complete the network setup.</div>
+    <section class="section">
+      <div class="actions"><a class="button-link button-primary" href="/deploy.html">Review cloud providers</a><a class="button-link button-secondary" href="/status.html">Check service status</a></div>
+    </section>
+  </main>
+  <div data-site-footer></div>
+</body>
+</html>
