@@ -43,6 +43,24 @@ test("wide VPS catalogue has official sites and no unsupported speed/security cl
 });
 
 
+test("connected free VPS allowances carry payment requirements and only known tags", () => {
+  const connected = FREE_COMPUTE_CATALOG.filter(item => item.group === "providers" && item.integrated);
+  const google = connected.find(item => item.providerId === "google-cloud");
+  const oracle = connected.find(item => item.providerId === "oracle");
+  const aws = connected.find(item => item.providerId === "aws");
+  assert.ok(google?.tags.includes("Free"));
+  assert.ok(google?.tags.includes("Payment card required"));
+  assert.ok(oracle?.tags.includes("Free"));
+  assert.ok(oracle?.tags.includes("Payment card required"));
+  assert.ok(aws?.tags.includes("Trial"));
+  assert.ok(connected.some(item => item.tags.includes("Trial")));
+  assert.equal(connected.length, 20);
+  for (const item of connected) {
+    assert.ok(!item.tags.includes("Fast"), item.id + " has unverified speed tag");
+    assert.ok(!item.tags.includes("Secure"), item.id + " has unverified security tag");
+  }
+});
+
 test("Evechain VPS directory and intelligence catalogue follow the real provider adapter registry", () => {
   const adapterIds = new Set(listProviders().map(provider => provider.id));
   const integratedIds = new Set(
