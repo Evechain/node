@@ -44,6 +44,9 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
   assert.match(search, /Research web/);
   assert.match(search, /RELATION TO EVECHAIN INFRASTRUCTURE/);
   assert.match(search, /eve-intelligence-web-sources/);
+  assert.match(search, /webResearch\.sources\.length > 0 && webResearch\.keyPoints\.length > 0/);
+  assert.match(search, /No relevant public sources matched this question/);
+  assert.doesNotMatch(search, /WEB RESEARCH · MODEL-FREE|0 sources|There was not enough matching source text to draft an answer/);
   assert.match(search, /if \(!query\.trim\(\)\) return \[\]/);
   assert.match(search, /activeCategory/);
   assert.match(search, /aria-live="polite"/);
@@ -69,6 +72,8 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
   assert.match(css, /\.eve-intelligence-summary-body/);
   assert.match(css, /EVE Intelligence public web research/);
   assert.match(css, /\.eve-intelligence-web-button/);
+  assert.match(css, /Quiet empty state for unsuccessful public research lookups/);
+  assert.match(css, /\.eve-intelligence-web-empty/);
   assert.match(search, /evechain-mark\.svg/);
   assert.doesNotMatch(search, /eve-intelligence-ai\.svg/);
   assert.doesNotMatch(search, /Evechain discovery|Ever Intelligent|Tell Ever/);
