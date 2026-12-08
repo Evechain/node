@@ -138,12 +138,49 @@ test("all protected portal APIs re-check the server account session", async () =
   }
 });
 
-test("provider credentials are size-limited, request-only and never persisted", async () => {
+test("provider credentials are verified then stored only as account-scoped encrypted ciphertext", async () => {
   const route = await fs.readFile(path.join(root, "app/api/providers/[provider]/inspect/route.js"), "utf8");
-  assert.match(route, /readLimitedJson\(request,24576\)/);
-  assert.match(route, /credentials\.length>16384/);
-  assert.match(route, /inspectProvider\(provider,credentials\)/);
-  assert.doesNotMatch(route, /INSERT INTO.*credential|UPDATE.*credential|INSERT INTO.*token|UPDATE.*token/i);
+  const vault = await fs.readFile(path.join(root, "lib/provider-connections.mjs"), "utf8");
+  const schema = await fs.readFile(path.join(root, "migrations/0004_persistent_provider_connections.sql"), "utf8");
+  assert.match(route, /readLimitedJson\\(request,24576\\)/);
+  assert.match(route, /credentials\\.length>16384/);
+  assert.match(route, /inspectProvider\\(provider,credentials\\)/);
+  assert.match(route, /saveProviderConnection\\(env\\.DB,env,account\\.id,provider,credentials/);
+  assert.match(vault, /AES-GCM/);
+  assert.match(vault, /additionalData:\\s*associatedData\\(accountId, provider\\)/);
+  assert.match(vault, /credential_ciphertext/);
+  assert.match(schema, /PRIMARY KEY \\(account_id, provider\\)/);
+  assert.doesNotMatch(route, /Response\\.json\\(.*credentials/);
+});
+
+test("provider connections are visible in the workspace, restorable and manually disconnectable", async () => {
+  const listing = await fs.readFile(path.join(root, "app/api/providers/route.js"), "utf8");
+  const connection = await fs.readFile(path.join(root, "app/api/providers/[provider]/connection/route.js"), "utf8");
+  const panel = await fs.readFile(path.join(root, "app/components/provider-connections-panel.tsx"), "utf8");
+  const header = await fs.readFile(path.join(root, "app/components/site-header.tsx"), "utf8");
+  const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
+  assert.match(listing, /listProviderConnections/);
+  assert.match(listing, /connected:Boolean\\(connection\\)/);
+  assert.match(connection, /getProviderConnectionCredential/);
+  assert.match(connection, /deleteProviderConnection/);
+  assert.match(panel, /Disconnect/);
+  assert.match(header, /connectedProviders/);
+  assert.match(header, /Provider connections/);
+  assert.match(wizard, /body: JSON\\.stringify\\(\\{ action, notebook \\}\\)/);
+  assert.doesNotMatch(wizard, /kaggleCredentialsRef|credentialsForAction/);
+});
+
+test("Evechain account sessions renew while active and retain a bounded absolute expiry", async () => {
+  const auth = await fs.readFile(path.join(root, "lib/account-auth.mjs"), "utf8");
+  const migration = await fs.readFile(path.join(root, "migrations/0004_persistent_provider_connections.sql"), "utf8");
+  const sessionRoute = await fs.readFile(path.join(root, "app/api/account/session/route.js"), "utf8");
+  assert.match(auth, /SESSION_DURATION_MS = 30 \\* 24 \\* 60 \\* 60 \\* 1000/);
+  assert.match(auth, /SESSION_ABSOLUTE_DURATION_MS = 180 \\* 24 \\* 60 \\* 60 \\* 1000/);
+  assert.match(auth, /SESSION_TOUCH_INTERVAL_MS/);
+  assert.match(auth, /getAccountSessionFromRequest/);
+  assert.match(auth, /absolute_expires_at/);
+  assert.match(migration, /absolute_expires_at/);
+  assert.match(sessionRoute, /getAccountSessionFromRequest/);
 });
 
 test("live readiness remains event-driven and VM provisioning remains fail-closed", async () => {
