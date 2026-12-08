@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash, createHmac, generateKeyPairSync } from "node:crypto";
 import { inspectProvider, listProviders } from "../lib/cloud-providers.mjs";
 
 test("provider directory exposes twenty credential-backed cloud integrations", () => {
@@ -41,14 +42,14 @@ test("Linode token inspection returns account, regions and instance types", asyn
 test("UpCloud token inspection returns account, public zones and server plans", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
-    assert.equal(options.headers.Authorization, "Basic " + btoa("evechain-test:ucat_test_password"));
+    assert.equal(options.headers.Authorization, "Bearer ucat_test_token_123456");
     if (String(url).endsWith("/account")) return Response.json({ account: { username: "evechain-test", credits: "0" } });
     if (String(url).endsWith("/zone")) return Response.json({ zones: { zone: [{ id: "de-fra1", description: "Frankfurt", public: "yes" }] } });
     if (String(url).endsWith("/plan")) return Response.json({ plans: { plan: [{ name: "1xCPU-2GB", core_number: "1", memory_amount: "2048", storage_size: "25" }] } });
     return Response.json({}, { status: 404 });
   };
   try {
-    const result = await inspectProvider("upcloud", JSON.stringify({ username: "evechain-test", password: "ucat_test_password" }));
+    const result = await inspectProvider("upcloud", "ucat_test_token_123456");
     assert.equal(result.account.account, "evechain-test");
     assert.equal(result.regions[0].id, "de-fra1");
     assert.equal(result.plans[0].memoryMb, 2048);
@@ -92,7 +93,7 @@ test("Gcore connection authenticates an API key and returns regions and flavour 
   };
   try {
     const result = await inspectProvider("gcore", "gcore-read-token-12345");
-    assert.equal(result.account, "Evechain Gcore account");
+    assert.equal(result.account.account, "Evechain Gcore account");
     assert.equal(result.regions.length, 1);
     assert.equal(result.plans[0].vcpus, 2);
     assert.equal(calls.length, 3);
@@ -135,4 +136,304 @@ test("Contabo JSON credentials are exchanged and account inventory is read witho
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+test("DigitalOcean connection uses a bearer token and reads droplet sizes", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(options.headers.Authorization, "Bearer do-test-token-123456");
+    if (String(url).endsWith("/account")) return Response.json({ account: { uuid: "do-account-1", email: "ops@example.test" } });
+    if (String(url).includes("/regions")) return Response.json({ regions: [{ slug: "nyc1", name: "New York", available: true }] });
+    if (String(url).includes("/sizes")) return Response.json({ sizes: [{ slug: "s-1vcpu-1gb", description: "Basic 1 GB", vcpus: 1, memory: 1024, disk: 25, price_monthly: 6, available: true }] });
+    return Response.json({}, { status: 404 });
+  };
+  try {
+    const result = await inspectProvider("digitalocean", "do-test-token-123456");
+    assert.equal(result.account.account, "do-account-1");
+    assert.equal(result.regions[0].id, "nyc1");
+    assert.equal(result.plans[0].vcpus, 1);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("Hetzner connection reads account servers, locations and current server types", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(options.headers.Authorization, "Bearer hetzner-read-token-123");
+    if (String(url).includes("/servers")) return Response.json({ meta: { pagination: { total_entries: 2 } } });
+    if (String(url).includes("/locations")) return Response.json({ locations: [{ name: "fsn1", description: "Falkenstein" }] });
+    if (String(url).includes("/server_types")) return Response.json({ server_types: [{
+      name: "cx22", description: "CX22", cores: 2, memory: 4, disk: 40, deprecated: false,
+      prices: [{ price_monthly: { gross: "4.99" } }]
+    }] });
+    if (String(url).includes("/images")) return Response.json({ images: [{ id: 1, name: "ubuntu-24.04" }] });
+    return Response.json({}, { status: 404 });
+  };
+  try {
+    const result = await inspectProvider("hetzner", "hetzner-read-token-123");
+    assert.equal(result.regions[0].id, "fsn1");
+    assert.equal(result.plans[0].memoryGb, 4);
+    assert.equal(result.plans[0].priceMonthly, "4.99");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("Vultr connection reads account identity, active regions and priced compute plans", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(options.headers.Authorization, "Bearer vultr-read-token-12345");
+    if (String(url).endsWith("/account")) return Response.json({ account: { name: "Eve test account", email: "ops@example.test" } });
+    if (String(url).endsWith("/regions")) return Response.json({ regions: [{ id: "ewr", city: "Newark", country: "US", status: "active" }] });
+    if (String(url).endsWith("/plans")) return Response.json({ plans: [{ id: "vc2-1c-1gb", name: "Cloud Compute", type: "vc2", vcpu_count: 1, ram: 1024, disk: 25, monthly_cost: 6 }] });
+    if (String(url).endsWith("/os")) return Response.json({ os: [{ id: 2284, name: "Ubuntu 24.04 x64" }] });
+    return Response.json({}, { status: 404 });
+  };
+  try {
+    const result = await inspectProvider("vultr", "vultr-read-token-12345");
+    assert.equal(result.regions[0].id, "ewr");
+    assert.equal(result.plans[0].priceMonthly, 6);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("Cherry Servers uses documented team, region and virtual-plan response fields", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(options.headers.authorization, "Bearer cherry-read-token-123");
+    if (String(url).includes("/teams")) return Response.json([{ id: 17, name: "Evechain team" }]);
+    if (String(url).includes("/regions")) return Response.json([{ id: 1, name: "Germany", slug: "DE-FRA", location: "Frankfurt" }]);
+    if (String(url).includes("/plans")) return Response.json([{
+      id: 4, slug: "cloud-small", title: "Cloud Small", type: "virtual",
+      specs: { vcpus: { value: 2 }, memory: { value: 4, unit: "GB" }, storage: { value: 60, unit: "GB" } },
+      pricing: [{ unit: "Monthly", price: 12, currency: "EUR" }]
+    }]);
+    return Response.json({}, { status: 404 });
+  };
+  try {
+    const result = await inspectProvider("cherry", "cherry-read-token-123");
+    assert.equal(result.account.teamId, 17);
+    assert.equal(result.regions[0].id, "DE-FRA");
+    assert.equal(result.plans[0].vcpus, 2);
+    assert.equal(result.plans[0].memoryMb, 4096);
+    assert.equal(result.plans[0].diskGb, 60);
+    assert.equal(result.plans[0].priceMonthly, 12);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("Leaseweb reads authenticated Public Cloud regions and their instance types", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(options.headers["X-LSW-Auth"], "leaseweb-read-token-123");
+    if (String(url).includes("/regions")) return Response.json({ regions: [{ name: "eu-west-3", location: "Paris" }] });
+    if (String(url).includes("/instanceTypes")) return Response.json({ instanceTypes: [{
+      name: "lsw.m3.large",
+      resources: { cpu: { value: 2 }, memory: { value: 7, unit: "GiB" }, storage: { value: 80, unit: "GB" } },
+      pricing: { monthly: 19 }
+    }] });
+    return Response.json({}, { status: 404 });
+  };
+  try {
+    const result = await inspectProvider("leaseweb", "leaseweb-read-token-123");
+    assert.equal(result.regions[0].id, "eu-west-3");
+    assert.equal(result.plans[0].vcpus, 2);
+    assert.equal(result.plans[0].memoryMb, 7168);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("Kamatera API key exchange and read-only catalogue calls work without creating a server", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), options });
+    if (String(url).endsWith("/service/authenticate")) return Response.json({ authentication: "kamatera-session" });
+    assert.equal(options.headers.authorization, "Bearer kamatera-session");
+    if (String(url).endsWith("/service/servers")) return Response.json([{ id: "existing-1", datacenter: "US" }]);
+    if (String(url).endsWith("/service/server")) return Response.json({
+      datacenter: { US: "United States", DE: "Germany" },
+      cpu: ["1B", "2B"],
+      ram: { B: [2048, 4096] }
+    });
+    return Response.json({}, { status: 404 });
+  };
+  try {
+    const result = await inspectProvider("kamatera", JSON.stringify({ clientId: "kamatera-client", secret: "kamatera-secret" }));
+    assert.equal(result.account.existingServers, 1);
+    assert.equal(result.regions.length, 2);
+    assert.equal(result.plans.length, 4);
+    assert.ok(calls.every(call => call.options.method !== "POST" || String(call.url).endsWith("/service/authenticate")));
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("Exoscale request signatures and instance type fields match the documented API format", async () => {
+  const originalFetch = globalThis.fetch;
+  const seen = [];
+  const secret = "exoscale-test-secret";
+  globalThis.fetch = async (url, options) => {
+    seen.push({ url: String(url), options });
+    const auth = options.headers.authorization;
+    assert.match(auth, /^EXO2-HMAC-SHA256 credential=exoscale-test-key,expires=/);
+    const expiry = auth.match(/expires=(\\d+)/)[1];
+    const pathname = new URL(String(url)).pathname;
+    const expected = createHmac("sha256", secret).update("GET " + pathname + "\\n\\n\\n\\n" + expiry).digest("base64");
+    assert.equal(auth.match(/signature=([^,]+)/)[1], expected);
+    if (pathname.endsWith("/instance")) return Response.json({ instances: [] });
+    if (pathname.endsWith("/zone")) return Response.json({ zones: [{ name: "ch-gva-2", description: "Geneva" }] });
+    if (pathname.endsWith("/instance-type")) return Response.json({ "instance-types": [{ id: "standard.small", family: "standard", size: "small", cpus: 2, memory: 4, zones: ["ch-gva-2"] }] });
+    return Response.json({}, { status: 404 });
+  };
+  try {
+    const result = await inspectProvider("exoscale", JSON.stringify({ key: "exoscale-test-key", secret, zone: "ch-gva-2" }));
+    assert.equal(result.regions[0].id, "ch-gva-2");
+    assert.equal(result.plans[0].vcpus, 2);
+    assert.equal(result.plans[0].memoryMb, 4096);
+    assert.equal(seen.length, 3);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("Atlantic.Net request signature follows timestamp plus random GUID HMAC", async () => {
+  const originalFetch = globalThis.fetch;
+  const secret = "atlantic-test-secret";
+  globalThis.fetch = async url => {
+    const parsed = new URL(String(url));
+    assert.equal(parsed.searchParams.get("Action"), "list-instances");
+    const timestamp = parsed.searchParams.get("Timestamp");
+    const guid = parsed.searchParams.get("Rndguid");
+    const expected = createHmac("sha256", secret).update(timestamp + guid).digest("base64");
+    assert.equal(parsed.searchParams.get("Signature"), expected);
+    return Response.json({ instances: [{ InstanceId: 22, InstanceName: "atlantic-vm", CPU: 2, Memory: 4096, Disk: 50, Region: "US" }] });
+  };
+  try {
+    const result = await inspectProvider("atlantic", JSON.stringify({ accessKey: "atlantic-key", privateKey: secret }));
+    assert.equal(result.catalogMode, "inventory");
+    assert.equal(result.plans[0].vcpus, 2);
+    assert.equal(result.regions[0].id, "US");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("OVHcloud request signature uses the documented application secret, consumer key and URL", async () => {
+  const originalFetch = globalThis.fetch;
+  const appSecret = "ovh-app-secret";
+  const consumerKey = "ovh-consumer-key";
+  globalThis.fetch = async (url, options) => {
+    if (String(url).endsWith("/1.0/auth/time")) return new Response("123456", { status: 200 });
+    const expected = "$1$" + createHash("sha1").update(appSecret + "+" + consumerKey + "+GET+" + String(url) + "++123456").digest("hex");
+    assert.equal(options.headers["X-Ovh-Signature"], expected);
+    assert.equal(options.headers["X-Ovh-Application"], "ovh-app-key");
+    assert.equal(options.headers["X-Ovh-Consumer"], consumerKey);
+    if (String(url).endsWith("/1.0/vps")) return Response.json(["vps-1"]);
+    return Response.json({ model: "vps-1", name: "OVH VPS", region: "GRA", vcore: 2, memory: 4096, disk: 40 });
+  };
+  try {
+    const result = await inspectProvider("ovhcloud", JSON.stringify({
+      applicationKey: "ovh-app-key", applicationSecret: appSecret, consumerKey
+    }));
+    assert.equal(result.catalogMode, "inventory");
+    assert.equal(result.plans[0].vcpus, 2);
+    assert.equal(result.regions[0].id, "GRA");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("IONOS Cloud Basic Auth reads datacentre and server inventory", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, options) => {
+    assert.equal(options.headers.authorization, "Basic " + btoa("evechain-api:ionos-api-password"));
+    return Response.json({ items: [{
+      id: "dc-1",
+      properties: { name: "Evechain DC", location: "de/fra" },
+      entities: { servers: { items: [{ id: "server-1", properties: { name: "node-vm", cores: 4, ram: 8192, bootVolume: { size: 80 } } }] } }
+    }] });
+  };
+  try {
+    const result = await inspectProvider("ionos", JSON.stringify({ username: "evechain-api", password: "ionos-api-password" }));
+    assert.equal(result.catalogMode, "inventory");
+    assert.equal(result.regions[0].id, "de/fra");
+    assert.equal(result.plans[0].vcpus, 4);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("AWS signed Query API reads account identity, regions and EC2 instance types", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), options });
+    assert.match(options.headers.authorization, /^AWS4-HMAC-SHA256 /);
+    const host = new URL(String(url)).hostname;
+    if (host.startsWith("sts.")) return new Response("<GetCallerIdentityResponse><Account>123456789012</Account><Arn>arn:aws:iam::123456789012:user/eve</Arn></GetCallerIdentityResponse>", { status: 200 });
+    const body = String(options.body);
+    if (body.includes("Action=DescribeRegions")) return new Response("<DescribeRegionsResponse><regionName>us-east-1</regionName><regionName>eu-west-1</regionName></DescribeRegionsResponse>", { status: 200 });
+    return new Response("<DescribeInstanceTypesResponse><item><instanceType>t3.micro</instanceType><defaultVCpus>2</defaultVCpus><sizeInMiB>1024</sizeInMiB></item></DescribeInstanceTypesResponse>", { status: 200 });
+  };
+  try {
+    const result = await inspectProvider("aws", JSON.stringify({ accessKeyId: "AKIATEST", secretAccessKey: "aws-test-secret", region: "us-east-1" }));
+    assert.equal(result.account.account, "123456789012");
+    assert.equal(result.regions[0].id, "us-east-1");
+    assert.equal(result.plans[0].id, "t3.micro");
+    assert.equal(calls.length, 3);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("Google Cloud service-account credentials exchange a read-only token and list VM sizes", async () => {
+  const originalFetch = globalThis.fetch;
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const privateKeyPem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  const serviceAccount = { project_id: "evechain-test", client_email: "eve-svc@example.test", private_key: privateKeyPem };
+  globalThis.fetch = async (url, options) => {
+    if (String(url).includes("oauth2.googleapis.com/token")) {
+      assert.equal(options.method, "POST");
+      return Response.json({ access_token: "google-read-token" });
+    }
+    assert.equal(options.headers.authorization, "Bearer google-read-token");
+    if (String(url).includes("/zones")) return Response.json({ items: [{ name: "us-central1-a", description: "us-central1-a" }] });
+    if (String(url).includes("/aggregated/machineTypes")) return Response.json({ items: { "zones/us-central1-a": {
+      machineTypes: [{ name: "e2-micro", guestCpus: 2, memoryMb: 1024 }]
+    } } });
+    return Response.json({}, { status: 404 });
+  };
+  try {
+    const result = await inspectProvider("google-cloud", JSON.stringify(serviceAccount));
+    assert.equal(result.account.project, "evechain-test");
+    assert.equal(result.regions[0].id, "us-central1-a");
+    assert.equal(result.plans[0].id, "e2-micro");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("Oracle Cloud API request signing lists availability domains and compute shapes", async () => {
+  const originalFetch = globalThis.fetch;
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const privateKeyPem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  const credentials = {
+    tenancy: "ocid1.tenancy.test", user: "ocid1.user.test", fingerprint: "aa:bb:cc",
+    privateKey: privateKeyPem, region: "us-ashburn-1", compartmentId: "ocid1.compartment.test"
+  };
+  globalThis.fetch = async (url, options) => {
+    assert.match(options.headers.authorization, /^Signature version="1"/);
+    if (String(url).includes("/availabilityDomains")) return Response.json([{ name: "Uocm:US-ASHBURN-AD-1" }]);
+    if (String(url).includes("/shapes")) return Response.json({ items: [{ shape: "VM.Standard.A1.Flex", ocpus: 1, memoryInGB: 6 }] });
+    return Response.json({}, { status: 404 });
+  };
+  try {
+    const result = await inspectProvider("oracle", JSON.stringify(credentials));
+    assert.equal(result.account.account, "ocid1.tenancy.test");
+    assert.equal(result.regions.length, 1);
+    assert.equal(result.plans[0].memoryMb, 6144);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("Azure service principal reads subscription regions and VM sizes", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).includes("login.microsoftonline.com")) {
+      assert.equal(options.method, "POST");
+      return Response.json({ access_token: "azure-read-token" });
+    }
+    assert.equal(options.headers.authorization, "Bearer azure-read-token");
+    if (String(url).includes("/locations?")) return Response.json({ value: [{ name: "eastus", displayName: "East US", metadata: { regionType: "Physical" } }] });
+    if (String(url).includes("/vmSizes?")) return Response.json({ value: [{ name: "Standard_B1s", numberOfCores: 1, memoryInMB: 1024, osDiskSizeInMB: 30 * 1024 }] });
+    return Response.json({}, { status: 404 });
+  };
+  try {
+    const result = await inspectProvider("azure", JSON.stringify({
+      tenantId: "tenant-id", clientId: "client-id", clientSecret: "client-secret", subscriptionId: "subscription-id"
+    }));
+    assert.equal(result.regions[0].id, "eastus");
+    assert.equal(result.plans[0].id, "Standard_B1s");
+  } finally { globalThis.fetch = originalFetch; }
 });
