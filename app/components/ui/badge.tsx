@@ -1,4 +1,5 @@
-import { cva } from "class-variance-authority";
+import type { HTMLAttributes } from "react";
+import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva("inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold tracking-wide", {
@@ -14,6 +15,8 @@ const badgeVariants = cva("inline-flex w-fit items-center gap-1.5 rounded-full p
   defaultVariants: { tone: "neutral" }
 });
 
-export function Badge({ className, tone, children, ...props }) {
+type BadgeProps = HTMLAttributes<HTMLSpanElement> & VariantProps<typeof badgeVariants>;
+
+export function Badge({ className, tone, children, ...props }: BadgeProps) {
   return <span className={cn(badgeVariants({ tone }), className)} {...props}>{children}</span>;
 }

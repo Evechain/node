@@ -202,11 +202,11 @@ export default function DeployWizard() {
           <div className="flex items-center justify-between gap-3"><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Deployment readiness</p><LiveIndicator compact /></div>
           <div className="mt-4 space-y-4">
             {[
-              ["Provider account checks", "Available", true],
-              ["Deployment database", capabilities?.databaseReady ? "Connected" : "Checking", Boolean(capabilities?.databaseReady)],
-              ["Shared Beta bootstrap", capabilities?.betaBootstrapReady ? "Configured" : "Awaiting launch", Boolean(capabilities?.betaBootstrapReady)],
-              ["VM creation", capabilities?.provisioningEnabled ? "Enabled" : "Held safely", canProvision]
-            ].map(([label, value, ready]) => <div key={label} className="flex items-center justify-between gap-3"><span className="text-xs text-slate-600">{label}</span><Badge tone={ready ? "success" : "warning"}>{value}</Badge></div>)}
+              { label:"Provider account checks", value:"Available", ready:true },
+              { label:"Deployment database", value:capabilities?.databaseReady ? "Connected" : "Checking", ready:Boolean(capabilities?.databaseReady) },
+              { label:"Shared Beta bootstrap", value:capabilities?.betaBootstrapReady ? "Configured" : "Awaiting launch", ready:Boolean(capabilities?.betaBootstrapReady) },
+              { label:"VM creation", value:capabilities?.provisioningEnabled ? "Enabled" : "Held safely", ready:canProvision }
+            ].map(({label,value,ready}) => <div key={label} className="flex items-center justify-between gap-3"><span className="text-xs text-slate-600">{label}</span><Badge tone={ready ? "success" : "warning"}>{value}</Badge></div>)}
           </div>
           <Link href="/status" className="mt-5 inline-flex items-center gap-1.5 border-t border-slate-100 pt-4 text-xs font-semibold text-blue-700 hover:text-blue-800">View full service status <ExternalLink size={13} /></Link>
         </section>
