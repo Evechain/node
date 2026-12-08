@@ -21,6 +21,7 @@ test("Eve automatically researches external facts and questions that need curren
 test("Eve does not start public research for empty text or ordinary search phrases", () => {
   assert.equal(shouldResearchPublicWeb("", []), false);
   assert.equal(shouldResearchPublicWeb("Hetzner VPS", [{ score: 32 }]), false);
+  assert.equal(shouldResearchPublicWeb("Ethereum", []), true);
   assert.equal(shouldResearchPublicWeb("free VPS no card", [{ score: 45 }]), false);
   assert.equal(shouldResearchPublicWeb("cloud providers", [{ score: 38 }]), false);
 });
