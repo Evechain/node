@@ -5,6 +5,19 @@ import { finishOAuth } from "../../../../../../lib/account-integrations.mjs";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 
+function redirectResponse(location, cookies = []) {
+  const headers = new Headers({
+    Location: location,
+    "Cache-Control": "no-store"
+  });
+  const cookieValues = Array.isArray(cookies) ? cookies : (typeof cookies === "string" ? [cookies] : []);
+  for (let index = 0; index < cookieValues.length; index += 1) {
+    const cookie = cookieValues[index];
+    if (typeof cookie === "string" && cookie.length > 0) headers.append("Set-Cookie", cookie);
+  }
+  return new Response(null, { status: 302, headers });
+}
+
 export async function GET(request,{params}) {
   let provider="github";
   try {
@@ -15,17 +28,13 @@ export async function GET(request,{params}) {
     if(!await accountSchemaReady(env.DB)) return new Response("Account identity storage is not initialized.",{status:503});
     const result=await finishOAuth(env.DB,request,env,provider);
     const origin=String(env.PUBLIC_APP_URL||new URL(request.url).origin);
-    const response=Response.redirect(new URL("/",origin),302);
-    response.headers.append("Set-Cookie",result.clearCookie);
-    response.headers.append("Set-Cookie",result.cookie);
-    response.headers.set("Cache-Control","no-store");
-    return response;
+    return redirectResponse(new URL("/",origin).toString(), [result.clearCookie, result.cookie]);
   } catch(error) {
     const message=error.message||"Sign-in could not be completed.";
     const origin=new URL(request.url).origin;
-    const response=Response.redirect(new URL("/?auth_error="+encodeURIComponent(message),origin),302);
-    response.headers.append("Set-Cookie","evechain_oauth_"+provider+"_state=; HttpOnly; SameSite=Lax; Path=/api/account/oauth/"+provider+"/callback; Max-Age=0; Secure");
-    response.headers.set("Cache-Control","no-store");
-    return response;
+    const destination=new URL("/",origin);
+    destination.searchParams.set("auth_error",message);
+    const clearCookie="evechain_oauth_"+provider+"_state=; HttpOnly; SameSite=Lax; Path=/api/account/oauth/"+provider+"/callback; Max-Age=0; Secure";
+    return redirectResponse(destination.toString(), [clearCookie]);
   }
 }
