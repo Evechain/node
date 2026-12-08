@@ -13,11 +13,81 @@
   --color-ink: #172033;
   --color-muted: #64748b;
 }
-:root{color-scheme:light;font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
-html{min-width:320px;scroll-behavior:smooth;background:#fff}
-body{min-height:100vh;margin:0;background:#fff}
-h1,h2,h3,h4{font-family:"DM Sans Variable","Inter Variable",ui-sans-serif,sans-serif}
-button,input,select,textarea{font:inherit}
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgb(37 99 235 / 25%);outline-offset:3px}
-::selection{color:#172033;background:#bfdbfe}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+:root {
+  color-scheme: light;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+html { min-width: 320px; scroll-behavior: smooth; background: #fff; }
+body { min-height: 100vh; margin: 0; background: #fff; }
+h1,h2,h3,h4 { font-family: "DM Sans Variable","Inter Variable",ui-sans-serif,sans-serif; }
+button,input,select,textarea { font: inherit; }
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible {
+  outline: 3px solid rgb(37 99 235 / 25%); outline-offset: 3px;
+}
+::selection { color: #172033; background: #bfdbfe; }
+
+/* The theme provider follows the OS appearance unless the user selects an override. */
+html.dark { color-scheme: dark; background: #0b1018; }
+html.dark body { color: #e5eaf2; background: #0b1018; }
+html.dark .bg-white { background-color: #111925 !important; }
+html.dark .bg-slate-50 { background-color: #151e2a !important; }
+html.dark .bg-slate-100 { background-color: #202b39 !important; }
+html.dark .bg-blue-50,
+html.dark [class*="bg-blue-50/"] { background-color: #152b47 !important; }
+html.dark .bg-amber-50,
+html.dark [class*="bg-amber-50/"] { background-color: #352b17 !important; }
+html.dark .bg-rose-50 { background-color: #351d28 !important; }
+html.dark .bg-emerald-50 { background-color: #153329 !important; }
+html.dark .text-slate-950,
+html.dark .text-slate-900 { color: #f1f5f9 !important; }
+html.dark .text-slate-800 { color: #e2e8f0 !important; }
+html.dark .text-slate-700 { color: #cbd5e1 !important; }
+html.dark .text-slate-600 { color: #aebccc !important; }
+html.dark .text-slate-500 { color: #93a2b5 !important; }
+html.dark .text-slate-400 { color: #8392a6 !important; }
+html.dark .text-blue-700,
+html.dark .text-blue-800 { color: #8bbcff !important; }
+html.dark .text-emerald-700 { color: #6ee7b7 !important; }
+html.dark .text-amber-800,
+html.dark .text-amber-900 { color: #fcd78a !important; }
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-300,
+html.dark [class*="border-slate-"] { border-color: #2b3746 !important; }
+html.dark [class*="divide-slate-"] > :not([hidden]) ~ :not([hidden]) { border-color: #2b3746 !important; }
+html.dark input,
+html.dark select,
+html.dark textarea { color: #f1f5f9; background-color: #111925; border-color: #39475a; }
+html.dark input::placeholder,
+html.dark textarea::placeholder { color: #8190a4; }
+html.dark .hover\\:bg-slate-50:hover,
+html.dark .hover\\:bg-slate-100:hover { background-color: #202b39 !important; }
+html.dark .hover\\:text-slate-950:hover { color: #fff !important; }
+html.dark .shadow-sm { --tw-shadow: 0 1px 2px 0 rgb(0 0 0 / .28), 0 1px 1px -1px rgb(0 0 0 / .28); }
+html.dark ::selection { color: #f8fafc; background: #1e4b80; }
+
+html.compact main { scroll-margin-top: 76px; }
+html.compact main > section { scroll-margin-top: 76px; }
+html.compact .py-5 { padding-top: .85rem !important; padding-bottom: .85rem !important; }
+html.compact .py-6 { padding-top: 1rem !important; padding-bottom: 1rem !important; }
+html.compact .gap-8 { gap: 1.25rem !important; }
+html.compact .gap-7 { gap: 1rem !important; }
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  scroll-behavior: auto !important;
+  animation-duration: .01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not(.reduce-motion) { scroll-behavior: auto; }
+  html:not(.reduce-motion) *,html:not(.reduce-motion) *::before,html:not(.reduce-motion) *::after {
+    scroll-behavior: auto !important; animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important; transition-duration: .01ms !important;
+  }
+}
