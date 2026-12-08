@@ -8,6 +8,14 @@
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "evechain-node-deployments",
+      "database_id": "75fc6474-b4d2-45d1-ad64-522033039552",
+      "migrations_dir": "migrations"
+    }
+  ],
   "observability": {
     "enabled": true
   }
