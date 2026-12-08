@@ -520,7 +520,7 @@ test("Kaggle authenticates the supplied API key and lists the connected user's n
       return Response.json({ userName: "judeibor" });
     }
     if (String(url).endsWith("/kernels.KernelsApiService/ListKernels")) {
-      assert.deepEqual(JSON.parse(options.body), { user: "judeibor", group: "profile", pageSize: 100 });
+      assert.deepEqual(JSON.parse(options.body), { user: "judeibor", group: "PROFILE", pageSize: 100 });
       return Response.json({ kernels: [{
         ref: "judeibor/notebook4cbeae0222",
         author: "judeibor",
