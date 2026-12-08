@@ -12,6 +12,15 @@ const bindHost = process.env.EVECHAIN_NODE_DASHBOARD_HOST || '127.0.0.1';
 const port = Number(process.env.EVECHAIN_NODE_DASHBOARD_PORT || 8787);
 const remoteAllowed = process.env.EVECHAIN_NODE_DASHBOARD_ALLOW_REMOTE === 'true';
 const publicUrl = process.env.EVECHAIN_NODE_DASHBOARD_PUBLIC_URL || '';
+let dashboardOrigin = null;
+if (publicUrl) {
+  let parsed;
+  try { parsed = new URL(publicUrl); } catch { throw new Error('EVECHAIN_NODE_DASHBOARD_PUBLIC_URL must be a valid HTTPS origin.'); }
+  if (parsed.protocol !== 'https:' || parsed.origin !== publicUrl || parsed.username || parsed.password) {
+    throw new Error('EVECHAIN_NODE_DASHBOARD_PUBLIC_URL must be an exact HTTPS origin without a path or credentials.');
+  }
+  dashboardOrigin = parsed.origin;
+}
 const allowedOrigins = new Set((process.env.EVECHAIN_NODE_ALLOWED_ORIGINS || '')
   .split(',').map(value => value.trim()).filter(Boolean).map(value => {
     let parsed;
@@ -34,7 +43,7 @@ await fs.mkdir(dataDir, { recursive: true, mode: 0o700 });
 const manager = new NodeManager({ dataDir });
 await manager.initialize();
 const secureCookies = process.env.EVECHAIN_NODE_DASHBOARD_COOKIE_SECURE === 'true' || publicUrl.startsWith('https://') || !isLoopback;
-const auth = await createAuth(dataDir, { secureCookies: secureCookies || allowedOrigins.size > 0, allowedOrigins: [...allowedOrigins] });
+const auth = await createAuth(dataDir, { secureCookies: secureCookies || allowedOrigins.size > 0, allowedOrigins: [...allowedOrigins], sameOriginOrigin: dashboardOrigin });
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -99,8 +108,9 @@ function applyCors(request, response) {
   let parsed;
   try { parsed = new URL(origin); } catch { return false; }
   const host = (request.headers.host || '').toLowerCase();
-  const sameOrigin = parsed.host.toLowerCase() === host &&
-    (parsed.protocol === 'http:' || parsed.protocol === 'https:');
+  const sameOrigin = dashboardOrigin
+    ? parsed.origin === dashboardOrigin
+    : parsed.host.toLowerCase() === host && (parsed.protocol === 'http:' || parsed.protocol === 'https:');
   if (!sameOrigin && !allowedOrigins.has(parsed.origin)) return false;
   response.setHeader('Access-Control-Allow-Origin', parsed.origin);
   response.setHeader('Vary', 'Origin');
