@@ -18,8 +18,16 @@
       <div class="brand-mark">E</div>
       <p class="eyebrow">EVECHAIN / NODE</p>
       <h1>Operator console</h1>
-      <p class="muted">Secure access to your self-hosted Beta node.</p>
+      <p class="muted">Connect securely to a Beta node running on infrastructure you control.</p>
       <div id="backend-message" class="result-box hidden" role="status"></div>
+      <form id="backend-connect-form" class="stack">
+        <p class="eyebrow">YOUR INFRASTRUCTURE</p>
+        <label for="backend-url">Connect to your Node Agent</label>
+        <input id="backend-url" type="url" inputmode="url" placeholder="https://node.yourdomain.tld" autocomplete="url" required>
+        <button class="button secondary full" type="submit">Connect backend <span>↗</span></button>
+        <p id="backend-connect-error" class="form-error" role="alert"></p>
+        <p class="small-note">Your node backend runs on infrastructure you control. This portal does not host your node or store your cloud credentials.</p>
+      </form>
       <form id="setup-form" class="stack hidden">
         <p class="eyebrow">FIRST-TIME SETUP</p>
         <h2>Create your administrator</h2>
@@ -54,7 +62,7 @@
         <button class="button quiet full" id="back-to-login" type="button">Back to sign in</button>
         <p id="recovery-error" class="form-error" role="alert"></p>
       </form>
-      <p class="small-note">Your operator console runs on the machine that hosts the Evechain node. Remote access should use the secure HTTPS dashboard or an SSH tunnel.</p>
+      <p class="small-note">The Node Agent manages the node on your own Linux host. Remote portal access requires HTTPS and an explicitly allowed portal origin.</p>
     </section>
   </main>
 
@@ -74,7 +82,7 @@
       </nav>
 
       <div class="sidebar-bottom">
-        <div class="security-chip"><span class="status-dot green"></span><span>Local control plane</span></div>
+        <div class="security-chip"><span class="status-dot green"></span><span>Operator-owned Node Agent</span></div>
         <p>Keys stay on this host.<br>Signer mode is disabled.</p>
         <button id="logout-button" class="logout-button">Sign out <span>↗</span></button>
       </div>
