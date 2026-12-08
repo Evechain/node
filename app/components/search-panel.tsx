@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   Activity, ArrowUpRight, BookOpen, Boxes, CheckCircle2, Cloud, Command,
-  FileText, LayoutDashboard, LockKeyhole, Network, Search, Server,
-  ShieldCheck, SlidersHorizontal, Sparkles, TerminalSquare, X
+  CornerDownLeft, FileText, LayoutDashboard, LockKeyhole, Network, Search,
+  Server, ShieldCheck, SlidersHorizontal, Sparkles, TerminalSquare, X
 } from "lucide-react";
+import { FREE_COMPUTE_CATALOG } from "../../lib/free-compute-catalog.mjs";
 
 type Category = "Workspace" | "Infrastructure" | "Operations" | "Knowledge" | "Account";
 type SearchItem = {
@@ -18,30 +19,57 @@ type SearchItem = {
   keywords: string;
   icon: LucideIcon;
   priority: number;
+  badges?: string[];
 };
 
-const INDEX: SearchItem[] = [
+type DirectoryEntry = {
+  id: string;
+  name: string;
+  providerId: string;
+  group: string;
+  kind: string;
+  tags: string[];
+  summary: string;
+  specs: string;
+  terms: string;
+  caveat?: string;
+  officialUrl: string;
+  integrated?: boolean;
+};
+
+const PAGE_INDEX: SearchItem[] = [
   { title: "Dashboard", category: "Workspace", description: "Your Evechain workspace, service readiness and shortcuts.", href: "/dashboard", keywords: "home overview start activity metrics summary main page", icon: LayoutDashboard, priority: 100 },
   { title: "Deployments", category: "Workspace", description: "Review deployment eligibility, launch gates and the current deployment state.", href: "/deployments", keywords: "deployment history vm instance create launch provision status jobs", icon: Boxes, priority: 96 },
-  { title: "Cloud providers", category: "Infrastructure", description: "Browse supported VPS providers and inspect your cloud account.", href: "/deploy", keywords: "cloud hosting infrastructure provider catalogue connect token api", icon: Cloud, priority: 94 },
-  { title: "DigitalOcean", category: "Infrastructure", description: "Inspect DigitalOcean account access, regions and Droplet sizes.", href: "/deploy", keywords: "digital ocean droplet vps server api provider", icon: Cloud, priority: 88 },
-  { title: "Hetzner Cloud", category: "Infrastructure", description: "Inspect Hetzner Cloud locations, server types and Ubuntu images.", href: "/deploy", keywords: "hetzner cloud servers cx cpx cax vps europe", icon: Cloud, priority: 87 },
-  { title: "Vultr", category: "Infrastructure", description: "Inspect Vultr regions, Cloud Compute plans and operating systems.", href: "/deploy", keywords: "vultr high frequency vc2 cloud compute vps", icon: Cloud, priority: 86 },
-  { title: "Akamai Cloud (Linode)", category: "Infrastructure", description: "Inspect Linode regions and shared or dedicated CPU instance types.", href: "/deploy", keywords: "akamai linode vps cloud compute virtual server", icon: Cloud, priority: 85 },
-  { title: "UpCloud", category: "Infrastructure", description: "Inspect UpCloud public zones and available server plans.", href: "/deploy", keywords: "upcloud vps cloud server plan zone", icon: Cloud, priority: 84 },
-  { title: "Scaleway", category: "Infrastructure", description: "Inspect Scaleway instance zones and machine types.", href: "/deploy", keywords: "scaleway instance server cloud france netherlands poland europe", icon: Cloud, priority: 83 },
-  { title: "Provider account verification", category: "Infrastructure", description: "Use a scoped cloud API token to inspect account access and live server catalogues.", href: "/deploy", keywords: "connect verify authorize token credential secret key permissions", icon: ShieldCheck, priority: 78 },
-  { title: "Network status", category: "Operations", description: "Review live database, Beta bootstrap and VM provisioning readiness.", href: "/status", keywords: "network beta health live readiness peers sync service uptime diagnostics", icon: Activity, priority: 92 },
-  { title: "Operator console", category: "Operations", description: "Connect to and manage an existing Evechain Node Agent.", href: "/console", keywords: "node agent admin operations terminal logs manage host server", icon: TerminalSquare, priority: 91 },
-  { title: "Node operations", category: "Operations", description: "Open the Node Agent interface for an existing host.", href: "/console", keywords: "operate node existing backend machine ssh console", icon: Server, priority: 74 },
-  { title: "Deployment readiness", category: "Operations", description: "Check which parts of the deployment pipeline are ready or safely gated.", href: "/deployments", keywords: "launch gates vm provisioning beta bootstrap safe no charges", icon: CheckCircle2, priority: 80 },
-  { title: "How deployment works", category: "Knowledge", description: "Understand provider access, server review, network setup and node monitoring.", href: "/guide", keywords: "guide documentation onboarding tutorial how setup start learn", icon: BookOpen, priority: 82 },
-  { title: "Provider billing and ownership", category: "Knowledge", description: "Understand who owns the cloud account and where infrastructure charges are billed.", href: "/guide", keywords: "price cost pricing billing payment ownership cheap affordable budget free", icon: FileText, priority: 68 },
-  { title: "Network launch requirements", category: "Knowledge", description: "Learn why shared Beta network identity and bootstrap details are checked before provisioning.", href: "/guide", keywords: "genesis commitment bootstrap beta signer launch requirement", icon: Network, priority: 65 },
-  { title: "Workspace settings", category: "Account", description: "Control appearance, device theme, density, motion and account preferences.", href: "/settings", keywords: "preferences profile settings dark light system theme appearance compact density reduce motion", icon: SlidersHorizontal, priority: 76 },
-  { title: "Account security", category: "Account", description: "Review your Evechain account and session safety information.", href: "/settings", keywords: "login sign in signup register password email account session security", icon: LockKeyhole, priority: 75 },
+  { title: "Cloud providers", category: "Infrastructure", description: "Browse the provider directory, inspect supported cloud accounts and compare free compute options.", href: "/deploy#free-vps-directory-title", keywords: "cloud hosting infrastructure provider catalogue connect token api server vps free trial no card", icon: Cloud, priority: 97 },
+  { title: "Provider account verification", category: "Infrastructure", description: "Use a scoped cloud API token to inspect account access, regions and live server catalogues.", href: "/deploy", keywords: "connect verify authorize token credential secret key permissions access api", icon: ShieldCheck, priority: 78 },
+  { title: "Network status", category: "Operations", description: "Review live database, Beta bootstrap and VM provisioning readiness.", href: "/status", keywords: "network beta health live readiness peers sync service uptime diagnostics", icon: Activity, priority: 95 },
+  { title: "Operator console", category: "Operations", description: "Connect to and manage an existing Evechain Node Agent.", href: "/console", keywords: "node agent admin operations terminal logs manage host server", icon: TerminalSquare, priority: 94 },
+  { title: "Node operations", category: "Operations", description: "Open the Node Agent interface for an existing host.", href: "/console", keywords: "operate node existing backend machine ssh console remote host", icon: Server, priority: 79 },
+  { title: "Deployment readiness", category: "Operations", description: "Check which parts of the deployment pipeline are ready or safely gated.", href: "/deployments", keywords: "launch gates vm provisioning beta bootstrap safe no charges eligibility", icon: CheckCircle2, priority: 84 },
+  { title: "How deployment works", category: "Knowledge", description: "Understand provider access, server review, network setup and node monitoring.", href: "/guide", keywords: "guide documentation onboarding tutorial how setup start learn", icon: BookOpen, priority: 84 },
+  { title: "Provider billing and ownership", category: "Knowledge", description: "Understand who owns the cloud account and where infrastructure charges are billed.", href: "/guide", keywords: "price cost pricing billing payment ownership cheap affordable budget free charges", icon: FileText, priority: 76 },
+  { title: "Network launch requirements", category: "Knowledge", description: "Learn why shared Beta network identity and bootstrap details are checked before provisioning.", href: "/guide", keywords: "genesis commitment bootstrap beta signer launch requirement network id", icon: Network, priority: 73 },
+  { title: "Workspace settings", category: "Account", description: "Control appearance, device theme, density, motion and account preferences.", href: "/settings", keywords: "preferences profile settings dark light system theme appearance compact density reduce motion", icon: SlidersHorizontal, priority: 80 },
+  { title: "Account security", category: "Account", description: "Review your Evechain account, sign-in options and session safety information.", href: "/settings", keywords: "login sign in signup register password email account session security github google oauth verification", icon: LockKeyhole, priority: 80 },
   { title: "Search shortcuts", category: "Workspace", description: "Open EVE Intelligence from anywhere with Command or Control plus K.", href: "/search", keywords: "search find discover eve intelligence intelligent search keyboard shortcut", icon: Sparkles, priority: 70 }
 ];
+
+const DIRECTORY = FREE_COMPUTE_CATALOG as unknown as DirectoryEntry[];
+const DIRECTORY_INDEX: SearchItem[] = DIRECTORY.map(entry => ({
+  title: entry.name,
+  category: "Infrastructure",
+  description: entry.summary + " " + entry.specs,
+  href: "/deploy#free-vps-directory-title",
+  keywords: [
+    entry.providerId, entry.group, entry.kind, entry.tags.join(" "), entry.specs,
+    entry.terms, entry.caveat || "", entry.id, "provider cloud compute hosting"
+  ].join(" "),
+  icon: Cloud,
+  priority: entry.group === "no-card" ? 99 : entry.group === "trial" ? 91 : entry.integrated ? 88 : 75,
+  badges: [...entry.tags, ...(entry.integrated ? ["Account inspection"] : [])].slice(0, 3)
+}));
+
+const INDEX: SearchItem[] = [...PAGE_INDEX, ...DIRECTORY_INDEX];
 
 const EXPANSIONS: Record<string, string[]> = {
   vps: ["virtual", "private", "server", "instance", "compute", "hosting", "cloud"],
@@ -49,41 +77,82 @@ const EXPANSIONS: Record<string, string[]> = {
   virtual: ["vps", "server", "machine", "instance"],
   machine: ["server", "vps", "vm", "instance", "compute"],
   vm: ["server", "vps", "virtual", "machine", "instance"],
-  cheap: ["low", "cost", "affordable", "budget", "price"],
-  free: ["no", "cost", "budget", "free", "pricing"],
+  cheap: ["low", "cost", "affordable", "budget", "price", "free"],
+  free: ["no", "cost", "budget", "complimentary", "allowance", "zero", "trial"],
+  nocard: ["no", "card", "without", "payment", "free"],
+  card: ["payment", "billing", "verification", "signup"],
+  payment: ["card", "billing", "verification", "cost"],
   affordable: ["cheap", "budget", "price", "cost"],
   deploy: ["deployment", "provision", "create", "launch", "setup", "install"],
   deployment: ["deploy", "provision", "launch", "create", "setup"],
-  create: ["deploy", "provision", "launch", "new"],
+  create: ["deploy", "provision", "launch", "new", "start"],
   launch: ["deploy", "create", "provision", "start"],
   connect: ["verify", "authorize", "provider", "token", "account"],
-  login: ["sign", "account", "password", "email", "github", "google"],
+  login: ["sign", "account", "password", "email", "github", "google", "oauth"],
+  signin: ["login", "account", "password", "email", "verification"],
+  cant: ["cannot", "unable", "problem", "trouble", "error", "login"],
+  cannot: ["cant", "unable", "problem", "trouble", "error"],
   help: ["guide", "documentation", "tutorial", "setup"],
   guide: ["help", "documentation", "tutorial", "setup"],
   logs: ["activity", "operations", "console", "agent"],
-  terminal: ["console", "operator", "agent", "logs"],
-  network: ["beta", "status", "readiness", "bootstrap", "peers"],
+  terminal: ["console", "operator", "agent", "logs", "ssh"],
+  ssh: ["terminal", "shell", "remote", "server", "access"],
+  network: ["beta", "status", "readiness", "bootstrap", "peers", "sync"],
   live: ["status", "health", "readiness", "uptime"],
-  region: ["location", "zone", "europe", "availability"],
+  region: ["location", "zone", "availability", "datacenter"],
   price: ["cost", "cheap", "affordable", "budget", "billing"],
   dark: ["theme", "appearance", "night"],
-  theme: ["appearance", "dark", "light", "device"]
+  theme: ["appearance", "dark", "light", "device"],
+  digitalocean: ["digital", "ocean", "droplet"],
+  hetzner: ["cloud", "server", "vps"],
+  vultr: ["cloud", "compute", "server"],
+  linode: ["akamai", "cloud", "compute"],
+  akamai: ["linode", "cloud", "compute"],
+  aws: ["amazon", "ec2", "lightsail"],
+  amazon: ["aws", "ec2", "lightsail"],
+  gcp: ["google", "cloud", "compute"],
+  google: ["gcp", "cloud", "compute"],
+  oci: ["oracle", "cloud", "infrastructure"],
+  oracle: ["oci", "cloud", "compute"],
+  azure: ["microsoft", "cloud", "virtual", "machine"],
+  ram: ["memory", "gb", "gigabyte"],
+  memory: ["ram", "gb", "gigabyte"],
+  cpu: ["processor", "core", "vcpu", "compute"],
+  vcpu: ["cpu", "processor", "core"],
+  nigeria: ["country", "payment", "card", "verification"]
 };
 
-const STOP_WORDS = new Set(["a", "an", "the", "for", "to", "on", "and", "or", "of", "in", "at", "with", "from", "is", "are", "i", "me", "my", "we", "our", "please", "can", "could", "would", "want", "need", "show", "find", "look", "looking", "how", "do", "does", "what", "where", "which", "about"]);
+const STOP_WORDS = new Set([
+  "a", "an", "the", "for", "to", "on", "and", "or", "of", "in", "at", "with",
+  "from", "is", "are", "i", "me", "my", "we", "our", "please", "can", "could",
+  "would", "want", "need", "show", "find", "look", "looking", "how", "do",
+  "does", "what", "where", "which", "about", "please", "it", "its", "this",
+  "that", "there", "any", "me", "get", "should", "the", "into", "use"
+]);
 
 function normalize(value: string) {
-  return value.toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  return value.toLocaleLowerCase().normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/can't/g, "cannot")
+    .replace(/won't/g, "will not")
+    .replace(/n't\b/g, " not")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 }
 
 function editDistance(left: string, right: string) {
+  if (Math.abs(left.length - right.length) > 2) return 3;
   const row = Array.from({ length: right.length + 1 }, (_, index) => index);
   for (let i = 1; i <= left.length; i++) {
     let diagonal = row[0];
     row[0] = i;
     for (let j = 1; j <= right.length; j++) {
       const previous = row[j];
-      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, diagonal + (left[i - 1] === right[j - 1] ? 0 : 1));
+      row[j] = Math.min(
+        row[j] + 1,
+        row[j - 1] + 1,
+        diagonal + (left[i - 1] === right[j - 1] ? 0 : 1)
+      );
       diagonal = previous;
     }
   }
@@ -92,7 +161,7 @@ function editDistance(left: string, right: string) {
 
 function tokenMatch(term: string, token: string) {
   if (token === term) return 12;
-  if (term.length === 1) return token.startsWith(term) ? 2 : 0;
+  if (term.length < 2) return token.startsWith(term) ? 2 : 0;
   if (token.startsWith(term) || term.startsWith(token)) return 8;
   if (term.length >= 5 && token.length >= 5 && editDistance(term, token) <= (term.length >= 8 ? 2 : 1)) return 4;
   return 0;
@@ -108,35 +177,70 @@ function scoreItem(item: SearchItem, query: string) {
   const title = normalize(item.title);
   const description = normalize(item.description);
   const keywords = normalize(item.keywords);
+  const category = normalize(item.category);
   const titleTokens = title.split(" ");
   const descriptionTokens = description.split(" ");
   const keywordTokens = keywords.split(" ");
-  let score = title === normalizedQuery ? 80 : title.includes(normalizedQuery) ? 42 : 0;
+  const categoryTokens = category.split(" ");
+  let score = 0;
 
+  if (title === normalizedQuery) score += 64;
+  else if (title.includes(normalizedQuery)) score += 34;
+  if (keywords.includes(normalizedQuery)) score += 12;
+
+  let matchedTerms = 0;
   for (const term of queryTerms) {
     const variants = [term, ...(EXPANSIONS[term] || [])];
     let best = 0;
     for (const variant of variants) {
-      for (const token of titleTokens) best = Math.max(best, tokenMatch(variant, token) * (variant === term ? 1 : 0.62));
-      for (const token of keywordTokens) best = Math.max(best, tokenMatch(variant, token) * (variant === term ? 0.52 : 0.34));
-      for (const token of descriptionTokens) best = Math.max(best, tokenMatch(variant, token) * (variant === term ? 0.3 : 0.2));
+      for (const token of titleTokens) best = Math.max(best, tokenMatch(variant, token) * (variant === term ? 1.65 : 0.86));
+      for (const token of keywordTokens) best = Math.max(best, tokenMatch(variant, token) * (variant === term ? 1 : 0.7));
+      for (const token of categoryTokens) best = Math.max(best, tokenMatch(variant, token) * 0.76);
+      for (const token of descriptionTokens) best = Math.max(best, tokenMatch(variant, token) * (variant === term ? 0.58 : 0.42));
     }
-    score += best;
+    if (best > 0) {
+      matchedTerms += 1;
+      score += best;
+    }
   }
 
-  if (queryTerms.length > 1 && queryTerms.every(term => {
-    const variants = [term, ...(EXPANSIONS[term] || [])];
-    return variants.some(variant => (title + " " + keywords + " " + description).includes(variant));
-  })) score += 9;
+  if (!matchedTerms) return 0;
+  const coverage = matchedTerms / queryTerms.length;
+  if (queryTerms.length > 1 && coverage < 0.5) return 0;
+  score += coverage * 22;
+  score -= (queryTerms.length - matchedTerms) * 5;
+  if (queryTerms.length > 1 && coverage === 1) score += 12;
   return score > 0 ? score + item.priority / 1000 : 0;
 }
 
 export default function SearchPanel() {
   const [query, setQuery] = useState("");
+  const [activeCategory, setActiveCategory] = useState<"All" | Category>("All");
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const initial = new URLSearchParams(window.location.search).get("q") || "";
     setQuery(initial);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const editing = !!target && (
+        target.tagName === "INPUT" || target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" || target.isContentEditable
+      );
+      if (event.key === "/" && !editing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        inputRef.current?.focus();
+      }
+      if (event.key === "Escape" && document.activeElement === inputRef.current) {
+        setQuery("");
+        inputRef.current?.blur();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   const matchingResults = useMemo(() => {
@@ -147,86 +251,191 @@ export default function SearchPanel() {
       .sort((left, right) => right.score - left.score || right.item.priority - left.item.priority);
   }, [query]);
 
-  const progressiveLimit = query.trim().length < 2 ? 2 : query.trim().length < 4 ? 4 : query.trim().length < 7 ? 6 : 9;
-  const results = matchingResults.slice(0, progressiveLimit);
-  const summary = useMemo(() => {
+  const categoryCounts = useMemo(() => {
     const counts = new Map<Category, number>();
-    for (const result of results) counts.set(result.item.category, (counts.get(result.item.category) || 0) + 1);
-    return Array.from(counts.entries()).map(([name, count]) => ({ name, count }));
-  }, [results]);
+    for (const { item } of matchingResults) counts.set(item.category, (counts.get(item.category) || 0) + 1);
+    return counts;
+  }, [matchingResults]);
 
+  const categories: Category[] = ["Workspace", "Infrastructure", "Operations", "Knowledge", "Account"];
+  const filteredResults = activeCategory === "All"
+    ? matchingResults
+    : matchingResults.filter(result => result.item.category === activeCategory);
+  const results = filteredResults.slice(0, 12);
   const hasQuery = query.trim().length > 0;
 
+  const suggestions = [
+    "Find free VPS without a card",
+    "Check network readiness",
+    "Connect a cloud provider",
+    "Open node operator console"
+  ];
+
   return (
-    <main id="main-content" className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-8 sm:px-7 lg:px-10 lg:pt-12">
-      <header className="mb-8 max-w-4xl">
-        <div className="flex items-center gap-4">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-slate-950 shadow-sm" aria-label="Evechain logo">
-            <img src="/evechain-mark.svg" width="27" height="27" alt="Evechain" className="size-7 brightness-0 invert" />
-          </span>
-          <h1 className="font-display text-3xl font-semibold tracking-[-.045em] text-slate-950 dark:text-slate-50 sm:text-5xl">EVE Intelligence</h1>
-        </div>
-      </header>
-
-      <section className="max-w-5xl" aria-label="EVE Intelligence search">
-        <div className="eve-intelligence-search flex min-h-[76px] items-center gap-3 px-3 py-2.5 sm:gap-4 sm:px-5">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-600/10 text-blue-600 dark:bg-blue-400/10 dark:text-blue-300">
-            <Search size={22} strokeWidth={2} />
-          </span>
-          <label htmlFor="eve-intelligence-search" className="sr-only">Search EVE Intelligence</label>
-          <input
-            id="eve-intelligence-search"
-            type="search"
-            value={query}
-            onChange={event => setQuery(event.target.value)}
-            placeholder="Search Evechain…"
-            autoComplete="off"
-            spellCheck={false}
-            className="eve-intelligence-input min-h-[54px] w-full min-w-0 flex-1 border-0 bg-transparent text-base font-medium text-slate-950 outline-none ring-0 placeholder:font-normal placeholder:text-slate-400 focus:border-0 focus:outline-none focus:ring-0 sm:text-lg dark:text-slate-50"
-          />
-          {query ? <button type="button" onClick={() => setQuery("")} className="grid size-10 shrink-0 place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200" aria-label="Clear search"><X size={18}/></button> : null}
-          <span className="hidden shrink-0 items-center gap-1 rounded-lg border border-slate-200/80 px-2.5 py-2 text-[10px] text-slate-400 dark:border-slate-700 sm:inline-flex"><Command size={12}/> K</span>
-        </div>
-
-        {hasQuery ? <>
-          <section className="mt-5 border-b border-slate-200 pb-4 dark:border-slate-700" aria-label="Search summary">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[.16em] text-slate-500">Quick summary</p>
-                <p className="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  {matchingResults.length ? (matchingResults.length + " matching results for “" + query.trim() + "”") : ("No matches yet for “" + query.trim() + "”")}
-                  {matchingResults.length > results.length ? " · showing top " + results.length : ""}
-                </p>
-              </div>
-              {summary.length ? <div className="flex flex-wrap gap-3" aria-label="Result summary by area">
-                {summary.map(entry => <span key={entry.name} className="inline-flex items-center gap-1.5 text-[10px] font-medium text-slate-500">
-                  <span>{entry.name}</span><strong className="tabular-nums text-slate-900 dark:text-slate-100">{entry.count}</strong>
-                </span>)}
-              </div> : null}
+    <main id="main-content" className="eve-intelligence-page">
+      <div className="eve-intelligence-scroll">
+        <div className="eve-intelligence-shell">
+          <header className="eve-intelligence-heading">
+            <span className="eve-intelligence-brand-mark" aria-label="Evechain">
+              <img src="/evechain-mark.svg" width="30" height="30" alt="Evechain" />
+            </span>
+            <div className="min-w-0">
+              <p className="eve-intelligence-eyebrow">EVECHAIN WORKSPACE</p>
+              <h1 className="font-display text-3xl font-semibold tracking-[-.045em] text-slate-950 dark:text-slate-50 sm:text-4xl">EVE Intelligence</h1>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+                Find providers, compare compute options and move straight to the right workspace tool.
+              </p>
             </div>
-          </section>
+          </header>
 
-          <div className="mt-1" aria-live="polite">
-            {results.length ? <div className="divide-y divide-slate-200 dark:divide-slate-700">
-              {results.map(({ item }) => {
-                const Icon = item.icon;
-                return <Link key={item.title} href={item.href} className="group flex min-h-[78px] min-w-0 items-center gap-4 py-4 transition hover:bg-slate-50/60 dark:hover:bg-slate-900/50">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600 transition group-hover:bg-blue-50 group-hover:text-blue-700 dark:bg-slate-800 dark:text-slate-300 dark:group-hover:bg-blue-950 dark:group-hover:text-blue-300"><Icon size={18}/></span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2"><strong className="text-sm font-semibold text-slate-900 dark:text-slate-100">{item.title}</strong><span className="text-[10px] text-slate-400">{item.category}</span></span>
-                    <span className="mt-1 block text-xs leading-5 text-slate-500 dark:text-slate-400">{item.description}</span>
-                  </span>
-                  <ArrowUpRight size={16} className="shrink-0 text-slate-300 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-blue-700 dark:text-slate-600 dark:group-hover:text-blue-300"/>
-                </Link>;
-              })}
-            </div> : <div className="py-10 text-center">
-              <Search size={23} className="mx-auto text-slate-300 dark:text-slate-600"/>
-              <p className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-200">Keep typing to refine your search</p>
-              <p className="mt-1 text-xs leading-6 text-slate-500">Try a provider name, “low-cost VPS”, “network status” or “node console”.</p>
-            </div>}
+          {!hasQuery ? (
+            <section className="eve-intelligence-welcome" aria-label="Search suggestions">
+              <div className="eve-intelligence-section-label"><Sparkles size={14}/> START WITH A TASK</div>
+              <p className="mt-3 text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">What are you trying to do?</p>
+              <p className="mt-1 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400">
+                Search in natural language. EVE Intelligence understands common infrastructure terms, related words and provider names.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {suggestions.map(suggestion => (
+                  <button key={suggestion} type="button" onClick={() => setQuery(suggestion)}
+                    className="eve-intelligence-suggestion">
+                    {suggestion}<ArrowUpRight size={13}/>
+                  </button>
+                ))}
+              </div>
+              <div className="mt-8 grid gap-4 border-t border-slate-200 pt-5 dark:border-slate-700 sm:grid-cols-3">
+                <div><p className="text-xs font-semibold text-slate-800 dark:text-slate-200">Provider directory</p><p className="mt-1 text-xs leading-5 text-slate-500">Search free offers, card requirements, providers and server specifications.</p></div>
+                <div><p className="text-xs font-semibold text-slate-800 dark:text-slate-200">Workspace tools</p><p className="mt-1 text-xs leading-5 text-slate-500">Find deployments, network status, account settings and the operator console.</p></div>
+                <div><p className="text-xs font-semibold text-slate-800 dark:text-slate-200">Helpful matching</p><p className="mt-1 text-xs leading-5 text-slate-500">Typo tolerance, aliases, related terms and multi-word relevance ranking.</p></div>
+              </div>
+            </section>
+          ) : (
+            <section className="eve-intelligence-results" aria-label="Search results">
+              <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 dark:border-slate-700 sm:flex-row sm:items-end sm:justify-between">
+                <div className="min-w-0">
+                  <div className="eve-intelligence-section-label"><Search size={13}/> SEARCH RESULTS</div>
+                  <h2 className="mt-2 break-words text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+                    {matchingResults.length
+                      ? matchingResults.length + " matches for “" + query.trim() + "”"
+                      : "No exact matches for “" + query.trim() + "”"}
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    {matchingResults.length ? "Ranked by title relevance, related terms and query coverage." : "Try a provider name, a shorter phrase or one of the suggested searches below."}
+                  </p>
+                </div>
+                <span className="shrink-0 text-xs font-medium tabular-nums text-slate-400">
+                  {filteredResults.length} shown in this view
+                </span>
+              </div>
+
+              {matchingResults.length ? (
+                <>
+                  <div className="eve-intelligence-filters" aria-label="Filter results by category">
+                    <button type="button" onClick={() => setActiveCategory("All")} aria-pressed={activeCategory === "All"}
+                      className={"eve-intelligence-filter " + (activeCategory === "All" ? "is-active" : "")}>
+                      All <span>{matchingResults.length}</span>
+                    </button>
+                    {categories.filter(category => categoryCounts.has(category)).map(category => (
+                      <button key={category} type="button" onClick={() => setActiveCategory(category)}
+                        aria-pressed={activeCategory === category}
+                        className={"eve-intelligence-filter " + (activeCategory === category ? "is-active" : "")}>
+                        {category} <span>{categoryCounts.get(category)}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {results.length ? (
+                    <div className="divide-y divide-slate-200 dark:divide-slate-700" aria-live="polite">
+                      {results.map(({ item }) => {
+                        const Icon = item.icon;
+                        return (
+                          <Link key={item.title + item.href} href={item.href} className="eve-intelligence-result group">
+                            <span className="eve-intelligence-result-icon"><Icon size={18}/></span>
+                            <span className="min-w-0 flex-1">
+                              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <strong className="text-sm font-semibold text-slate-900 dark:text-slate-100">{item.title}</strong>
+                                <span className="text-[10px] text-slate-400">{item.category}</span>
+                              </span>
+                              <span className="mt-1 block text-xs leading-5 text-slate-500 dark:text-slate-400">{item.description}</span>
+                              {item.badges?.length ? (
+                                <span className="mt-2 flex flex-wrap gap-1.5">
+                                  {item.badges.map(badge => (
+                                    <span key={badge} className="eve-intelligence-tag">{badge}</span>
+                                  ))}
+                                </span>
+                              ) : null}
+                            </span>
+                            <ArrowUpRight size={16} className="shrink-0 text-slate-300 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-blue-700 dark:text-slate-600 dark:group-hover:text-blue-300"/>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="py-8 text-sm text-slate-500">No matches in this category. Choose All to see the other results.</p>
+                  )}
+                  {filteredResults.length > results.length ? (
+                    <p className="border-t border-slate-200 py-4 text-center text-xs text-slate-500 dark:border-slate-700">
+                      Showing the top {results.length} matches. Add a detail to narrow your search.
+                    </p>
+                  ) : null}
+                </>
+              ) : (
+                <div className="py-10">
+                  <div className="mx-auto max-w-xl text-center">
+                    <Search size={24} className="mx-auto text-slate-300 dark:text-slate-600"/>
+                    <p className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-200">Try a different phrase</p>
+                    <p className="mt-1 text-xs leading-6 text-slate-500">For example: “free VPS”, “AWS trial”, “RAM”, “cannot sign in”, “network health” or “SSH console”.</p>
+                  </div>
+                  <div className="mt-6 flex flex-wrap justify-center gap-2">
+                    {suggestions.slice(0, 3).map(suggestion => (
+                      <button key={suggestion} type="button" onClick={() => setQuery(suggestion)}
+                        className="eve-intelligence-suggestion">{suggestion}<ArrowUpRight size={13}/></button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+      </div>
+
+      <div className="eve-intelligence-composer">
+        <div className="eve-intelligence-composer-inner">
+          <div className="mb-2 flex items-center justify-between gap-3 px-1">
+            <span className="eve-intelligence-composer-label"><Sparkles size={13}/> ASK EVE INTELLIGENCE</span>
+            <span className="hidden items-center gap-1.5 text-[10px] text-slate-400 sm:inline-flex"><Command size={12}/> K to open · / to focus</span>
           </div>
-        </> : null}
-      </section>
+          <div className="eve-intelligence-search flex min-h-[68px] items-center gap-3 px-3 py-2 sm:gap-4 sm:px-4">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-600/10 text-blue-600 dark:bg-blue-400/10 dark:text-blue-300">
+              <Search size={20} strokeWidth={2}/>
+            </span>
+            <label htmlFor="eve-intelligence-search" className="sr-only">Search Evechain workspace and provider directory</label>
+            <input
+              ref={inputRef}
+              id="eve-intelligence-search"
+              type="search"
+              value={query}
+              onChange={event => { setQuery(event.target.value); setActiveCategory("All"); }}
+              placeholder="Ask about a provider, free VPS, deployment, network status…"
+              autoComplete="off"
+              autoCorrect="on"
+              spellCheck={true}
+              enterKeyHint="search"
+              className="eve-intelligence-input min-h-[48px] w-full min-w-0 flex-1 border-0 bg-transparent text-base font-medium text-slate-950 outline-none ring-0 placeholder:font-normal placeholder:text-slate-400 focus:border-0 focus:outline-none focus:ring-0 sm:text-[17px] dark:text-slate-50"
+            />
+            {query ? (
+              <button type="button" onClick={() => { setQuery(""); setActiveCategory("All"); inputRef.current?.focus(); }}
+                className="grid size-9 shrink-0 place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                aria-label="Clear search"><X size={18}/></button>
+            ) : (
+              <span className="hidden shrink-0 items-center gap-1.5 rounded-lg border border-slate-200/80 px-2.5 py-2 text-[10px] text-slate-400 dark:border-slate-700 sm:inline-flex"><CornerDownLeft size={12}/> Search</span>
+            )}
+          </div>
+          <p className="mt-2 px-1 text-[10px] leading-4 text-slate-400">
+            Context-aware local search across Evechain pages and the provider directory. Results are navigation and catalogue matches, not AI-generated answers.
+          </p>
+        </div>
+      </div>
     </main>
   );
 }
