@@ -83,7 +83,7 @@ test("branded loading states and the VPS directory are wired into the app", asyn
   for (const id of ["digitalocean", "hetzner", "vultr", "linode", "upcloud", "scaleway"])
     assert.ok(directory.includes('"'+id+'"'), "directory must expose the supported provider " + id);
   assert.match(directory, /Connect to Evechain/);
-  assert.match(directory, /No server or charge is created by connecting/);
+  assert.match(directory, /no server or charge is created by connecting/i);
   assert.doesNotMatch(directory, /Start without a payment card|Free trials and cloud credits|More VPS and cloud server providers/);
   assert.match(deploy, /FreeVpsDirectory/);
   assert.match(wizard, /Loading VPS providers/);
