@@ -548,6 +548,29 @@ test("Kaggle authenticates the supplied API key and lists the connected user's n
   }
 });
 
+test("Kaggle also accepts the current bearer API access-token format", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push(String(url));
+    assert.equal(options.headers.authorization, "Bearer test-kaggle-access-token");
+    const payload = JSON.parse(options.body);
+    assert.equal(payload.user, "judeibor");
+    return Response.json({ kernels: [{ ref: "judeibor/notebook4cbeae0222", author: "judeibor", title: "Evechain notebook" }] });
+  };
+  try {
+    const result = await inspectProvider("kaggle", JSON.stringify({
+      username: "judeibor",
+      token: "test-kaggle-access-token"
+    }));
+    assert.equal(result.account.username, "judeibor");
+    assert.equal(result.notebooks.length, 1);
+    assert.equal(calls.length, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Kaggle starts a notebook session and returns live session status without provisioning a VPS", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
