@@ -114,7 +114,7 @@ test("OAuth and contact verification use verified providers and the configured G
  assert.match(integration,/gmail\.googleapis\.com\/gmail\/v1\/users\/me\/messages\/send/);
  assert.match(integration,/request_contact:true/);
  assert.match(integration,/contact\.user_id/);
- assert.match(integration,/x-telegram-api/);
+ assert.match(integration,/TELEGRAM_WEBHOOK_SECRET/);
  assert.match(webhook,/verifyTelegramWebhookSecret/);
  assert.match(migration,/evechain_account_identities/);
  assert.match(migration,/evechain_oauth_states/);
