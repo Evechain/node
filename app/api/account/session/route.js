@@ -1,5 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { accountSchemaReady, destroyAccountSession, getAccountFromRequest } from "../../../../lib/account-auth.mjs";
+import { accountSchemaReady, destroyAccountSession, getAccountFromRequest, getAccountSessionFromRequest } from "../../../../lib/account-auth.mjs";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -7,8 +7,10 @@ export async function GET(request) {
   try {
     const {env}=getCloudflareContext();
     if(!await accountSchemaReady(env.DB)) return Response.json({authenticated:false,available:false},{status:503,headers:{"Cache-Control":"no-store"}});
-    const account=await getAccountFromRequest(env.DB,request);
-    return Response.json({authenticated:Boolean(account),account},{headers:{"Cache-Control":"no-store"}});
+    const {account,cookie}=await getAccountSessionFromRequest(env.DB,request);
+    const response=Response.json({authenticated:Boolean(account),account},{headers:{"Cache-Control":"no-store"}});
+    if(cookie) response.headers.set("Set-Cookie",cookie);
+    return response;
   } catch(error) {
     return Response.json({authenticated:false,available:false,error:error.message},{status:503,headers:{"Cache-Control":"no-store"}});
   }
