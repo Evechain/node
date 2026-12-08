@@ -1,50 +1,55 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
-const publicPages = ['index.html', 'deploy.html', 'guide.html', 'status.html'];
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 
-test('public website is split into independent pages with a shared shell', async () => {
-  for (const page of publicPages) {
-    const html = await fs.readFile(path.join(root, page), 'utf8');
-    assert.match(html, /data-site-header/, page + ' must mount the shared header');
-    assert.match(html, /data-site-footer/, page + ' must mount the shared footer');
-    assert.match(html, /assets\/css\/site\.css/, page + ' must use the public site stylesheet');
-    assert.match(html, /<script type="module" src="\/assets\/js\//, page + ' must load a page module');
-    assert.doesNotMatch(html, /<script type="module">/, page + ' must not embed page logic inline');
-    assert.match(html, /id="main-content"/, page + ' must provide a main content landmark');
-  }
+test("the public website is built from independent Next.js TSX routes",async()=>{
+  const routes=["app/page.tsx","app/deploy/page.tsx","app/guide/page.tsx","app/status/page.tsx","app/console/page.tsx"];
+  for(const route of routes) await fs.access(path.join(root,route));
+  const tree=await fs.readdir(path.join(root,"app"));
+  assert.ok(tree.includes("layout.tsx"));
+  assert.ok(tree.includes("globals.css"));
 });
 
-test('all internal page links resolve to a checked-in page', async () => {
-  for (const page of [...publicPages, 'console.html']) {
-    const html = await fs.readFile(path.join(root, page), 'utf8');
-    for (const match of html.matchAll(/href="\/([^"#?]+\.html)"/g)) {
-      await fs.access(path.join(root, match[1]));
-    }
-  }
+test("all site navigation targets resolve to a Next.js route",async()=>{
+  const routeFolders=["app","app/deploy","app/guide","app/status","app/console"];
+  for(const folder of routeFolders) await fs.access(path.join(root,folder,"page.tsx"));
+  const header=await fs.readFile(path.join(root,"app/components/site-header.tsx"),"utf8");
+  for(const href of ['href: "/"','href: "/deploy"','href: "/guide"','href: "/status"','href: "/console"'])
+    assert.ok(header.includes(href),`navigation must include ${href}`);
 });
 
-test('shared components and page modules are present', async () => {
-  const paths = [
-    'components/site-header.js',
-    'components/site-footer.js',
-    'components/provider-card.js',
-    'assets/js/site-shell.js',
-    'assets/js/home.js',
-    'assets/js/deploy.js',
-    'assets/js/status.js',
-    'assets/css/site.css'
-  ];
-  for (const item of paths) await fs.access(path.join(root, item));
+test("the retired static HTML website and public console files are absent",async()=>{
+  await assert.rejects(fs.access(path.join(root,"web")));
+  for(const file of ["public/console.html","public/app.js","public/styles.css"])
+    await assert.rejects(fs.access(path.join(root,file)));
+  const publicAssets=await fs.readdir(path.join(root,"public"));
+  assert.ok(publicAssets.includes("evechain-mark.svg"));
 });
 
-test('public pages do not load the operator console application bundle', async () => {
-  for (const page of publicPages) {
-    const html = await fs.readFile(path.join(root, page), 'utf8');
-    assert.doesNotMatch(html, /<script[^>]+src="\/app\.js"/, page + ' must not load the operator console bundle');
-  }
+test("operator controls are mounted through the React console and keep their Node Agent controller",async()=>{
+  const page=await fs.readFile(path.join(root,"app/console/page.tsx"),"utf8");
+  const component=await fs.readFile(path.join(root,"app/console/operator-console.tsx"),"utf8");
+  const markup=await fs.readFile(path.join(root,"app/console/operator-console-markup.tsx"),"utf8");
+  const controller=await fs.readFile(path.join(root,"app/console/operator-controller.js"),"utf8");
+  assert.match(page,/OperatorConsole/);
+  assert.match(component,/operator-controller/);
+  assert.match(markup,/id="create-form"/);
+  assert.match(markup,/id="login-form"/);
+  assert.match(controller,/api\('\/api\/session'/);
+  assert.match(controller,/initialize\(\)/);
+});
+
+test("every public page is protected by the Evechain account session",async()=>{
+  const layout=await fs.readFile(path.join(root,"app/layout.tsx"),"utf8");
+  const access=await fs.readFile(path.join(root,"app/components/account-access.tsx"),"utf8");
+  const header=await fs.readFile(path.join(root,"app/components/site-header.tsx"),"utf8");
+  assert.match(layout,/getAccountFromToken/);
+  assert.match(layout,/AccountAccess/);
+  assert.match(access,/api\/account\/login/);
+  assert.match(access,/api\/account\/register/);
+  assert.match(header,/api\/account\/session/);
 });
