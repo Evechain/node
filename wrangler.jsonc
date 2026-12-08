@@ -6,7 +6,9 @@
   "assets": {
     "directory": "./web",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": [
+      "/api/*"
+    ]
   },
   "d1_databases": [
     {
@@ -18,5 +20,15 @@
   ],
   "observability": {
     "enabled": true
+  },
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "evechain-node-deployments-preview",
+        "database_id": "6ef5556e-a8ce-43ce-ba0f-4800386fc214",
+        "migrations_dir": "migrations"
+      }
+    ]
   }
 }
