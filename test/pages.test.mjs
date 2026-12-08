@@ -42,6 +42,14 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
   assert.match(search, /runWebResearch/);
   assert.match(search, /shouldResearchPublicWeb/);
   assert.match(search, /handleSubmit/);
+  assert.match(search, /const \[submittedQuery, setSubmittedQuery\] = useState\(" "\)/);
+  assert.match(search, /const draftAnalysis = useMemo/);
+  assert.match(search, /setSubmittedQuery\(question\)/);
+  assert.match(search, /onClick=\{handleSubmit\}/);
+  assert.match(search, /className="eve-intelligence-submit"/);
+  assert.match(search, /Eve is thinking through your question/);
+  assert.match(search, /const hasSubmittedQuery = submittedQuery\.trim\(\)\.length > 0/);
+  assert.match(search, /!hasSubmittedQuery && !query\.trim\(\)/);
   assert.ok(search.includes("/api/intelligence/research"));
   assert.doesNotMatch(search, /Research web|eve-intelligence-web-button|<Globe/);
   assert.match(search, /TOP RESULT/);
@@ -64,7 +72,7 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
   assert.match(search, /RELATION TO EVECHAIN INFRASTRUCTURE/);
   assert.match(search, /eve-intelligence-web-sources/);
   assert.doesNotMatch(search, /WEB RESEARCH · MODEL-FREE|EVE draft answer|0 sources|There was not enough matching source text to draft an answer|Research findings/);
-  assert.match(search, /if \(!query\.trim\(\)\) return \[\]/);
+  assert.match(search, /if \(!submittedQuery\.trim\(\)\) return \[\]/);
   assert.match(search, /activeCategory/);
   assert.match(search, /aria-live="polite"/);
   assert.match(search, /eve-intelligence-scroll/);
@@ -74,6 +82,8 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
     "the search composer must follow the scrollable results in the layout"
   );
   assert.match(css, /\.eve-intelligence-composer\s*\{[^}]*position:\s*fixed;[^}]*bottom:\s*0;/s);
+  assert.match(css, /\.eve-intelligence-submit/);
+  assert.match(css, /\.eve-intelligence-thinking/);
   assert.match(css, /\.eve-intelligence-scroll\s*\{[^}]*overflow-y:\s*auto;/s);
   assert.match(search, /EVE Intelligence/);
   assert.doesNotMatch(search, /Provider directory|Workspace tools|Helpful matching|START WITH A TASK|Search in natural language/);
