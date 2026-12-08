@@ -1,6 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { listProviders } from "../../../lib/cloud-providers.mjs";
 import { accountSchemaReady, getAccountFromRequest } from "../../../lib/account-auth.mjs";
+import { listProviderConnections } from "../../../lib/provider-connections.mjs";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
