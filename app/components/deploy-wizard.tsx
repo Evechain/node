@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowRight, CheckCircle2, ExternalLink, Info, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Badge } from "./ui/badge";
@@ -17,6 +17,8 @@ type Provider = {
   credentialHint?: string;
   documentationUrl?: string | null;
   catalogMode?: "plans" | "inventory" | "notebooks";
+  connected?: boolean;
+  connection?: { accountLabel?: string | null; connectedAt?: number; verifiedAt?: number } | null;
 };
 
 function formatMemory(plan: any) {
@@ -63,7 +65,6 @@ export default function DeployWizard() {
   const [loading, setLoading] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [canProvision, setCanProvision] = useState(false);
-  const kaggleCredentialsRef = useRef("");
   const [kaggleSessions, setKaggleSessions] = useState<Record<string, any>>({});
   const [kaggleBusy, setKaggleBusy] = useState<Record<string, boolean>>({});
   const [kaggleErrors, setKaggleErrors] = useState<Record<string, string>>({});
@@ -86,6 +87,12 @@ export default function DeployWizard() {
           provider.id === requestedId && provider.accountInspection === true
         );
         setSelected(requestedProvider || null);
+        if (requestedProvider?.connected) {
+          const savedResponse = await fetch("/api/providers/" + encodeURIComponent(requestedProvider.id) + "/connection", { cache: "no-store" });
+          const savedData = await savedResponse.json().catch(() => ({}));
+          if (!savedResponse.ok) throw new Error(savedData.error || "The saved provider connection could not be restored.");
+          if (active) setResult(savedData);
+        }
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "The provider directory could not be loaded.");
       } finally {
@@ -109,7 +116,6 @@ export default function DeployWizard() {
 
   function resetConnection() {
     setSelected(null);
-    kaggleCredentialsRef.current = "";
     setKaggleSessions({});
     setKaggleBusy({});
     setKaggleErrors({});
@@ -134,7 +140,7 @@ export default function DeployWizard() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Provider account verification failed.");
       setResult(data);
-      if (selected.id === "kaggle") kaggleCredentialsRef.current = credentials.trim();
+      setSelected(previous => previous ? { ...previous, connected: true, connection: data.connection || null } : previous);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Provider verification failed.");
     } finally {
@@ -144,19 +150,37 @@ export default function DeployWizard() {
   }
 
 
-  async function kaggleSessionAction(action: "startSession" | "sessionStatus", notebook: string) {
-    const credentialsForAction = kaggleCredentialsRef.current;
-    if (!credentialsForAction) {
-      setKaggleErrors(previous => ({ ...previous, [notebook]: "Reconnect Kaggle to start or check a session. Your key is not saved." }));
-      return;
+  async function disconnectProvider() {
+    if (!selected) return;
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/providers/" + encodeURIComponent(selected.id) + "/connection", {
+        method: "DELETE",
+        headers: { accept: "application/json" },
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Provider disconnect failed.");
+      setSelected(previous => previous ? { ...previous, connected: false, connection: null } : previous);
+      setResult(null);
+      setKaggleSessions({});
+      setKaggleErrors({});
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Provider disconnect failed.");
+    } finally {
+      setLoading(false);
     }
+  }
+
+  async function kaggleSessionAction(action: "startSession" | "sessionStatus", notebook: string) {
     setKaggleBusy(previous => ({ ...previous, [notebook]: true }));
     setKaggleErrors(previous => ({ ...previous, [notebook]: "" }));
     try {
       const response = await fetch("/api/providers/kaggle/session", {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ action, credentials: credentialsForAction, notebook }),
+        body: JSON.stringify({ action, notebook }),
         cache: "no-store"
       });
       const data = await response.json();
@@ -197,11 +221,18 @@ export default function DeployWizard() {
               </div>
             </div>
 
-            <div className="px-4 py-6 sm:px-6">
+            {selected.connected ? <div className="mx-4 my-5 flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 sm:mx-6 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold text-emerald-900">{selected.name} is connected to this Evechain account</p>
+                <p className="mt-1 text-xs leading-5 text-emerald-800">Its verified credential is encrypted in your account vault and remains available throughout this workspace, including after you sign out and return.</p>
+              </div>
+              <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={disconnectProvider}>{loading ? "Working…" : "Disconnect"}</Button>
+            </div> : null}
+            <div hidden={Boolean(selected.connected)} className="px-4 py-6 sm:px-6">
               <div className="mb-5 flex items-start gap-3 rounded-xl bg-blue-50/70 p-4">
                 <LockKeyhole size={17} className="mt-0.5 shrink-0 text-blue-700"/>
                 <div className="min-w-0">
-                  <p className="text-xs leading-6 text-slate-700">{selected.credentialFormat === "json" ? "This provider uses a credential bundle. Paste the requested JSON fields exactly as described below." : "Use an API token from your provider. Never enter your account password."} {selected.id === "kaggle" ? "Evechain does not persist your Kaggle key. It stays only in this open page memory for notebook-session actions." : "Evechain uses these credentials only for the current request and does not persist them."}</p>
+                  <p className="text-xs leading-6 text-slate-700">{selected.credentialFormat === "json" ? "This provider uses a credential bundle. Paste the requested JSON fields exactly as described below." : "Use an API token from your provider. Never enter your account password."} "Evechain encrypts verified provider credentials before saving them to your Evechain account. Only your signed-in account can reuse or disconnect this connection."</p>
                   {selected.documentationUrl ? <a href={selected.documentationUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-8 items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-blue-900">Provider API documentation <ExternalLink size={12}/></a> : null}
                 </div>
               </div>
@@ -233,7 +264,7 @@ export default function DeployWizard() {
                     placeholder="Paste your provider API token"
                   />}
                   <p className="text-xs leading-5 text-slate-500">{selected.credentialHint || "Use a scoped credential with the minimum permissions needed for account and resource inspection."}</p>
-                  <p className="text-[11px] leading-5 text-slate-500">Credentials are cleared from the input after the request. For Kaggle only, the key remains in this open page memory for session actions and is cleared when you leave this page or choose another provider; it is never stored in Evechain.</p>
+                  <p className="text-[11px] leading-5 text-slate-500">The credential input is cleared after verification. Evechain stores only an encrypted account-scoped copy so this connection remains available throughout your workspace; signing out does not remove it.</p>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Button type="submit" disabled={loading || !credentials.trim()}>{loading ? "Verifying…" : "Verify connection"}</Button>
@@ -250,7 +281,7 @@ export default function DeployWizard() {
               <h3 className="text-lg font-semibold text-slate-950">{result.name} connection verified</h3>
               <Badge tone="success">Verified</Badge>
             </div>
-            <p className="mt-2 text-sm text-slate-500">{result.account?.email || result.account?.account || result.account?.project || "Provider account authorized"}. Credentials cleared; nothing has been stored.</p>
+            <p className="mt-2 text-sm text-slate-500">{result.account?.email || result.account?.account || result.account?.project || result.account?.username || "Provider account authorized"}. The verified credential is encrypted and saved to your Evechain account.</p>
             {result.catalogMode === "inventory" ? <p className="mt-3 text-xs leading-5 text-slate-600">This provider adapter returns existing VPS inventory for your account rather than public plans to purchase.</p> : null}
             {result.catalogMode === "notebooks" ? <div className="mt-6 space-y-5">
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -283,7 +314,7 @@ export default function DeployWizard() {
                   </article>)}
                 </div> : <p className="mt-3 border-y border-slate-200 py-5 text-xs text-slate-500">No notebooks were returned. Check that this Kaggle account owns notebooks and the API key can access them.</p>}
               </div>
-              <p className="border-t border-slate-200 pt-4 text-xs leading-6 text-slate-500">Kaggle compute is a temporary notebook runtime, not a permanent VPS. Session length, GPU/TPU access, concurrent sessions and availability are controlled by Kaggle. Your API key is kept only in this open page's memory for session actions, sent over HTTPS when you request an action, and cleared when you leave or choose another provider; it is never written to Evechain storage.</p>
+              <p className="border-t border-slate-200 pt-4 text-xs leading-6 text-slate-500">Kaggle compute is a temporary notebook runtime, not a permanent VPS. Session length, GPU/TPU access, concurrent sessions and availability are controlled by Kaggle. Your API key is encrypted in your Evechain account vault. Evechain uses it server-side for notebook actions after checking your account session. Kaggle still controls the runtime limits and may stop a notebook session at any time.</p>
             </div> : <div className="mt-6 grid gap-6 lg:grid-cols-2">
               <div><h4 className="text-sm font-semibold text-slate-900">Available regions</h4><DataRows items={result.regions || []} kind="regions"/></div>
               <div><h4 className="text-sm font-semibold text-slate-900">{result.catalogMode === "inventory" ? "Existing VPS inventory" : "Available VPS plans"}</h4><DataRows items={result.plans || []} kind="plans"/></div>
@@ -296,7 +327,7 @@ export default function DeployWizard() {
             <p className="text-[10px] font-bold uppercase tracking-[.16em] text-slate-500">Billing and ownership</p>
             <h3 className="mt-2 text-lg font-semibold tracking-tight text-slate-950">{selected?.id === "kaggle" ? "Your Kaggle account stays yours." : "Your cloud account stays yours."}</h3>
             <p className="mt-2 text-sm leading-6 text-slate-600">{selected?.id === "kaggle" ? "Kaggle supplies the notebook runtime under its free usage limits. Availability, accelerators and session duration are controlled by Kaggle; Evechain does not host or resell the runtime." : "Your provider bills for compute, storage, public IP addresses, bandwidth, backups and applicable taxes. Evechain does not resell your server."}</p>
-            <div className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-700"/> Credentials are not stored by Evechain.</div>
+            <div className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-700"/> Verified credentials are encrypted in your account vault.</div>
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
