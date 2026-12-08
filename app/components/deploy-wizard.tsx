@@ -144,6 +144,7 @@ export default function DeployWizard() {
       setResult(data);
       setEditingCredential(false);
       setSelected(previous => previous ? { ...previous, connected: true, connection: data.connection || null } : previous);
+      window.dispatchEvent(new Event("evechain-provider-connections-changed"));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Provider verification failed.");
     } finally {
@@ -169,6 +170,7 @@ export default function DeployWizard() {
       setResult(null);
       setKaggleSessions({});
       setKaggleErrors({});
+      window.dispatchEvent(new Event("evechain-provider-connections-changed"));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Provider disconnect failed.");
     } finally {
