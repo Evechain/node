@@ -42,8 +42,11 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
   assert.match(search, /runWebResearch/);
   assert.match(search, /shouldResearchPublicWeb/);
   assert.match(search, /handleSubmit/);
-  assert.match(search, /const \[submittedQuery, setSubmittedQuery\] = useState\(" "\)/);
+  assert.ok(search.includes('const [submittedQuery, setSubmittedQuery] = useState("");'));
   assert.match(search, /const draftAnalysis = useMemo/);
+  assert.match(search, /onChange=\{event => \{\s*setQuery\(event\.target\.value\);\s*\}\}/s);
+  assert.match(search, /event\.key === "Enter"[^\n]*handleSubmit\(\)/);
+  assert.match(search, /className="eve-intelligence-search-icon"/);
   assert.match(search, /setSubmittedQuery\(question\)/);
   assert.match(search, /onClick=\{handleSubmit\}/);
   assert.match(search, /className="eve-intelligence-submit"/);
