@@ -319,6 +319,10 @@ export default function SearchPanel() {
   const TopResultIcon = topResult?.item.icon;
   const additionalResults = results.slice(1);
   const hasQuery = query.trim().length > 0;
+  const intelligenceSummary = useMemo(
+    () => buildIntelligenceSummary(query, matchingResults.map(({ item }) => item), DIRECTORY),
+    [query, matchingResults]
+  );
   const definitionQuestion = isDefinitionQuestion(query);
   const knowledgeAnswer = getKnowledgeAnswer(query);
   const eveSummary = knowledgeAnswer || (definitionQuestion ? null : intelligenceSummary);
@@ -341,11 +345,6 @@ export default function SearchPanel() {
     setWebResearchError("");
     setWebResearchBusy(false);
   };
-  const intelligenceSummary = useMemo(
-    () => buildIntelligenceSummary(query, matchingResults.map(({ item }) => item), DIRECTORY),
-    [query, matchingResults]
-  );
-
   const suggestions = [
     "Connect a VPS provider",
     "Network status",
@@ -450,21 +449,38 @@ export default function SearchPanel() {
                   <span className="eve-intelligence-answer-icon" aria-hidden="true"><Bot size={18}/></span>
                   <span className="eve-intelligence-answer-identity">
                     <strong>Eve</strong>
-                    <span>ANSWER</span>
+                    <span>{definitionQuestion ? "DOCUMENTATION" : "ANSWER"}</span>
                   </span>
                 </div>
 
                 {eveSummary && (
                   <div className="eve-intelligence-answer-context">
-                    <strong className="eve-intelligence-answer-context-title">{intelligenceSummary.title}</strong>
-                    <p className="eve-intelligence-summary-body">{intelligenceSummary.body}</p>
-                    {intelligenceSummary.details.length ? (
-                      <ul className="eve-intelligence-summary-details">
-                        {intelligenceSummary.details.map((detail, index) => (
-                          <li key={index}>{detail}</li>
-                        ))}
-                      </ul>
-                    ) : null}
+                    {definitionQuestion && knowledgeAnswer ? (
+                      <article className="eve-intelligence-documentation">
+                        <h3 className="eve-intelligence-documentation-title">{eveSummary.title}</h3>
+                        <p className="eve-intelligence-documentation-lead">{eveSummary.body}</p>
+                        <div className="eve-intelligence-documentation-sections">
+                          {knowledgeAnswer.sections.map((section, index) => (
+                            <section key={section.heading || index} className="eve-intelligence-documentation-section">
+                              <h4>{section.heading}</h4>
+                              <p>{section.body}</p>
+                            </section>
+                          ))}
+                        </div>
+                      </article>
+                    ) : (
+                      <>
+                        <strong className="eve-intelligence-answer-context-title">{eveSummary.title}</strong>
+                        <p className="eve-intelligence-summary-body">{eveSummary.body}</p>
+                        {eveSummary.details.length ? (
+                          <ul className="eve-intelligence-summary-details">
+                            {eveSummary.details.map((detail, index) => (
+                              <li key={index}>{detail}</li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </>
+                    )}
                   </div>
                 )}
 
