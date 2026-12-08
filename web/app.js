@@ -13,7 +13,7 @@ try {
   const savedAgentUrl = localStorage.getItem(API_STORAGE_KEY);
   if (savedAgentUrl) apiBaseUrl = normalizeAgentUrl(savedAgentUrl);
 } catch {
-  localStorage.removeItem(API_STORAGE_KEY);
+  // Browser storage may be unavailable; keep the current-origin default.
 }
 
 function normalizeAgentUrl(value) {
