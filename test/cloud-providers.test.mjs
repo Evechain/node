@@ -516,20 +516,27 @@ test("Kaggle authenticates the supplied API key and lists the connected user's n
     calls.push({ url: String(url), options });
     assert.equal(options.method, "POST");
     assert.equal(options.headers.authorization, "Basic " + Buffer.from(credentials.username + ":" + credentials.key).toString("base64"));
+    if (String(url).endsWith("/api.v1.DiagnosticsService/Hello")) {
+      assert.deepEqual(JSON.parse(options.body), {});
+      return Response.json({ userName: "judeibor" });
+    }
     if (String(url).endsWith("/kernels.KernelsApiService/ListKernels")) {
       const payload = JSON.parse(options.body);
       assert.equal(payload.user, "judeibor");
       assert.equal(payload.group, "PROFILE");
       assert.ok([1, 100].includes(payload.pageSize));
-      return Response.json({ kernels: [{
-        ref: "judeibor/notebook4cbeae0222",
-        author: "judeibor",
-        slug: "notebook4cbeae0222",
-        title: "Evechain notebook",
-        language: "python",
-        currentVersionNumber: 4,
-        isPrivate: true
-      }] });
+      return Response.json({ kernels: [
+        { ref: "another-user/shared-notebook", author: "another-user", slug: "shared-notebook", title: "Shared notebook" },
+        {
+          ref: "judeibor/notebook4cbeae0222",
+          author: "judeibor",
+          slug: "notebook4cbeae0222",
+          title: "Evechain notebook",
+          language: "python",
+          currentVersionNumber: 4,
+          isPrivate: true
+        }
+      ] });
     }
     return Response.json({}, { status: 404 });
   };
@@ -542,7 +549,7 @@ test("Kaggle authenticates the supplied API key and lists the connected user's n
     assert.equal(result.notebooks[0].ref, "judeibor/notebook4cbeae0222");
     assert.equal(result.notebooks[0].url, "https://www.kaggle.com/code/judeibor/notebook4cbeae0222");
     assert.equal(result.notebooks[0].isPrivate, true);
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 3);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -554,6 +561,10 @@ test("Kaggle also accepts the current bearer API access-token format", async () 
   globalThis.fetch = async (url, options) => {
     calls.push(String(url));
     assert.equal(options.headers.authorization, "Bearer test-kaggle-access-token");
+    if (String(url).endsWith("/api.v1.DiagnosticsService/Hello")) {
+      assert.deepEqual(JSON.parse(options.body), {});
+      return Response.json({ userName: "judeibor" });
+    }
     const payload = JSON.parse(options.body);
     assert.equal(payload.user, "judeibor");
     return Response.json({ kernels: [{ ref: "judeibor/notebook4cbeae0222", author: "judeibor", title: "Evechain notebook" }] });
@@ -571,6 +582,26 @@ test("Kaggle also accepts the current bearer API access-token format", async () 
   }
 });
 
+test("Kaggle rejects a username that does not belong to the authenticated API token", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(String(url), "https://api.kaggle.com/v1/api.v1.DiagnosticsService/Hello");
+    assert.equal(options.headers.authorization, "Bearer test-kaggle-access-token");
+    return Response.json({ userName: "actual-kaggle-owner" });
+  };
+  try {
+    await assert.rejects(
+      inspectProvider("kaggle", JSON.stringify({
+        username: "judeibor",
+        token: "test-kaggle-access-token"
+      })),
+      /belongs to "actual-kaggle-owner".*connected username is "judeibor"/
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Kaggle starts a notebook session and returns live session status without provisioning a VPS", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
@@ -578,9 +609,9 @@ test("Kaggle starts a notebook session and returns live session status without p
   globalThis.fetch = async (url, options) => {
     calls.push({ url: String(url), options });
     assert.equal(options.method, "POST");
-    if (String(url).endsWith("/kernels.KernelsApiService/ListKernels")) {
-      assert.deepEqual(JSON.parse(options.body), { user: "judeibor", group: "PROFILE", pageSize: 1 });
-      return Response.json({ kernels: [{ ref: "judeibor/notebook4cbeae0222", author: "judeibor" }] });
+    if (String(url).endsWith("/api.v1.DiagnosticsService/Hello")) {
+      assert.deepEqual(JSON.parse(options.body), {});
+      return Response.json({ userName: "judeibor" });
     }
     if (String(url).endsWith("/kernels.KernelsApiService/GetKernel")) {
       assert.deepEqual(JSON.parse(options.body), { userName: "judeibor", kernelSlug: "notebook4cbeae0222" });
