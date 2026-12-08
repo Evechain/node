@@ -113,6 +113,8 @@ test("OAuth and contact verification use verified providers and the configured G
  assert.match(integration,/FROM_EMAIL = "eveschain@gmail.com"/);
  assert.match(integration,/gmail\.googleapis\.com\/gmail\/v1\/users\/me\/messages\/send/);
  assert.match(integration,/request_contact:true/);
+ assert.match(integration,/ACCOUNT_VERIFICATION_PEPPER/);
+ assert.match(integration,/name:"HMAC"/);
  assert.match(integration,/contact\.user_id/);
  assert.match(integration,/TELEGRAM_WEBHOOK_SECRET/);
  assert.match(webhook,/verifyTelegramWebhookSecret/);
