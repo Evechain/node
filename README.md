@@ -60,7 +60,7 @@ Persistent host storage:
   /opt/evechain/core/
 ~~~~
 
-A static host cannot run the control API, invoke the Core CLI or start a node process. It **can** serve the operator portal independently. The portal now accepts a separately hosted, compatible Node Agent URL. Each operator can run the Agent and node on their own Linux VPS, dedicated server or Linux Docker host.
+A static host cannot run the node process or maintain its ledger. The target deployment flow uses the Cloudflare Worker as a serverless control plane to create the user's VM through that provider's API, then the VM runs the Node Agent and node runtime. Manual self-hosting of the Agent remains available for maintainers and operators who explicitly choose that route; it is not the primary newcomer onboarding path.
 
 For the remote portal model, deploy the contents of `web/` to an HTTPS static host, then configure the Agent's protected environment file with the exact portal origin:
 
