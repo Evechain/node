@@ -164,6 +164,7 @@ test("provider connections are visible in the workspace, restorable and manually
   assert.match(connection, /getProviderConnectionCredential/);
   assert.match(connection, /deleteProviderConnection/);
   assert.match(panel, /Disconnect/);
+  assert.match(wizard, /Update credentials/);
   assert.match(header, /connectedProviders/);
   assert.match(header, /Provider connections/);
   assert.match(wizard, /body: JSON\\.stringify\\(\\{ action, notebook \\}\\)/);
