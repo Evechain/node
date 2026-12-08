@@ -1,7 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { inspectProvider } from "../../../../../lib/cloud-providers.mjs";
 import { enforceRateLimit } from "../../../../../lib/deployment-runtime.mjs";
-import { accountSchemaReady, getAccountFromRequest } from "../../../../../lib/account-auth.mjs";
+import { accountSchemaReady, getAccountFromRequest, requireSameOrigin } from "../../../../../lib/account-auth.mjs";
 import { saveProviderConnection } from "../../../../../lib/provider-connections.mjs";
 
 export const runtime="nodejs";
@@ -32,6 +32,7 @@ async function readLimitedJson(request,limit) {
 
 export async function POST(request,{params}) {
   try {
+    requireSameOrigin(request);
     const {provider}=await params;
     const {env}=getCloudflareContext();
     if(!await accountSchemaReady(env.DB)) return Response.json({error:"Account service is unavailable."},{status:503});
