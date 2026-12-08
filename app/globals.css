@@ -33,7 +33,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 /* The theme provider follows the OS appearance unless the user selects an override. */
 html.dark { color-scheme: dark; background: #0b1018; }
 html.dark body { color: #e5eaf2; background: #0b1018; }
-html.dark .bg-white { background-color: #111925 !important; }
+html.dark .bg-white,
+html.dark [class*="bg-white/"] { background-color: #111925 !important; }
 html.dark .bg-slate-50 { background-color: #151e2a !important; }
 html.dark .bg-slate-100 { background-color: #202b39 !important; }
 html.dark .bg-blue-50,
@@ -64,9 +65,9 @@ html.dark select,
 html.dark textarea { color: #f1f5f9; background-color: #111925; border-color: #39475a; }
 html.dark input::placeholder,
 html.dark textarea::placeholder { color: #8190a4; }
-html.dark .hover\\:bg-slate-50:hover,
-html.dark .hover\\:bg-slate-100:hover { background-color: #202b39 !important; }
-html.dark .hover\\:text-slate-950:hover { color: #fff !important; }
+html.dark [class*="hover:bg-slate-50"]:hover,
+html.dark [class*="hover:bg-slate-100"]:hover { background-color: #202b39 !important; }
+html.dark [class*="hover:text-slate-950"]:hover { color: #fff !important; }
 html.dark .shadow-sm { --tw-shadow: 0 1px 2px 0 rgb(0 0 0 / .28), 0 1px 1px -1px rgb(0 0 0 / .28); }
 html.dark ::selection { color: #f8fafc; background: #1e4b80; }
 
@@ -90,4 +91,9 @@ html.reduce-motion *::after {
     scroll-behavior: auto !important; animation-duration: .01ms !important;
     animation-iteration-count: 1 !important; transition-duration: .01ms !important;
   }
+}
+
+@media (max-width: 639px) {
+  body { overflow-x: hidden; }
+  input, select, textarea { max-width: 100%; }
 }
