@@ -325,7 +325,7 @@ export default function SettingsPanel({ account }: { account: AccountSummary }) 
           </section>
           <section className="mt-7 border-t border-slate-200 pt-6 dark:border-slate-700">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Privacy and credentials</h3>
-            <p className="mt-2 text-xs leading-6 text-slate-500">The export does not include passwords, session tokens or cloud-provider API tokens. Provider credentials are used for account inspection and are not saved by this portal.</p>
+            <p className="mt-2 text-xs leading-6 text-slate-500">The export does not include passwords, session tokens or cloud-provider API tokens. Verified provider credentials are encrypted in your Evechain account vault. They remain connected after sign-out and can be removed from the Providers page.</p>
           </section>
           <button type="button" onClick={resetPreferences} className="mt-7 inline-flex min-h-10 items-center gap-2 border-b border-slate-300 pb-1 text-xs font-semibold text-slate-600 hover:text-slate-950 dark:text-slate-300"><RotateCcw size={14}/> Reset local preferences</button>
         </div> : null}
