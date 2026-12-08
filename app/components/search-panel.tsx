@@ -42,7 +42,7 @@ type DirectoryEntry = {
 const PAGE_INDEX: SearchItem[] = [
   { title: "Dashboard", category: "Workspace", description: "Your Evechain workspace, service readiness and shortcuts.", href: "/dashboard", keywords: "home overview start activity metrics summary main page", icon: LayoutDashboard, priority: 100 },
   { title: "Deployments", category: "Workspace", description: "Review deployment eligibility, launch gates and the current deployment state.", href: "/deployments", keywords: "deployment history vm instance create launch provision status jobs", icon: Boxes, priority: 96 },
-  { title: "Cloud providers", category: "Infrastructure", description: "Browse the provider directory, inspect supported cloud accounts and compare free compute options.", href: "/deploy#free-vps-directory-title", keywords: "cloud hosting infrastructure provider catalogue connect token api server vps free trial no card", icon: Cloud, priority: 97 },
+  { title: "Cloud providers", category: "Infrastructure", description: "Browse providers Evechain can connect to and inspect their live account regions and server plans.", href: "/deploy#connectable-vps-title", keywords: "cloud hosting infrastructure supported provider catalogue connect token api server vps account inspection", icon: Cloud, priority: 97 },
   { title: "Provider account verification", category: "Infrastructure", description: "Use a scoped cloud API token to inspect account access, regions and live server catalogues.", href: "/deploy", keywords: "connect verify authorize token credential secret key permissions access api", icon: ShieldCheck, priority: 78 },
   { title: "Network status", category: "Operations", description: "Review live database, Beta bootstrap and VM provisioning readiness.", href: "/status", keywords: "network beta health live readiness peers sync service uptime diagnostics", icon: Activity, priority: 95 },
   { title: "Operator console", category: "Operations", description: "Connect to and manage an existing Evechain Node Agent.", href: "/console", keywords: "node agent admin operations terminal logs manage host server", icon: TerminalSquare, priority: 94 },
@@ -56,12 +56,15 @@ const PAGE_INDEX: SearchItem[] = [
   { title: "Search shortcuts", category: "Workspace", description: "Open EVE Intelligence from anywhere with Command or Control plus K.", href: "/search", keywords: "search find discover eve intelligence intelligent search keyboard shortcut", icon: Search, priority: 70 }
 ];
 
-const DIRECTORY = FREE_COMPUTE_CATALOG as unknown as DirectoryEntry[];
+const CONNECTABLE_PROVIDER_IDS = new Set(["digitalocean", "hetzner", "vultr", "linode", "upcloud", "scaleway"]);
+const DIRECTORY = (FREE_COMPUTE_CATALOG as unknown as DirectoryEntry[]).filter(entry =>
+  entry.group === "providers" && entry.integrated === true && CONNECTABLE_PROVIDER_IDS.has(entry.providerId)
+);
 const DIRECTORY_INDEX: SearchItem[] = DIRECTORY.map(entry => ({
   title: entry.name,
   category: "Infrastructure",
   description: entry.summary + " " + entry.specs,
-  href: "/deploy#free-vps-directory-title",
+  href: "/deploy?provider=" + encodeURIComponent(entry.providerId) + "#provider-connection",
   keywords: [
     entry.providerId, entry.group, entry.kind, entry.tags.join(" "), entry.specs,
     entry.terms, entry.caveat || "", entry.id, "provider cloud compute hosting"
@@ -272,7 +275,7 @@ export default function SearchPanel() {
   );
 
   const suggestions = [
-    "Free VPS without a card",
+    "Connect a VPS provider",
     "Network status",
     "Cloud providers",
     "Node console"
@@ -393,7 +396,7 @@ export default function SearchPanel() {
                   <div className="mx-auto max-w-xl text-center">
                     <Search size={24} className="mx-auto text-slate-300 dark:text-slate-600"/>
                     <p className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-200">Try a different phrase</p>
-                    <p className="mt-1 text-xs leading-6 text-slate-500">For example: “free VPS”, “AWS trial”, “RAM”, “cannot sign in”, “network health” or “SSH console”.</p>
+                    <p className="mt-1 text-xs leading-6 text-slate-500">For example: “DigitalOcean”, “Hetzner”, “VPS regions”, “RAM”, “cannot sign in”, “network health” or “SSH console”.</p>
                   </div>
                   <div className="mt-6 flex flex-wrap justify-center gap-2">
                     {suggestions.slice(0, 3).map(suggestion => (
