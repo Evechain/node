@@ -28,20 +28,26 @@ test('deployment requests fail closed before accepting or using provider credent
   const response = await worker.fetch(
     new Request('https://portal.evechain.example/api/deployments', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': '192.0.2.10' },
       body: JSON.stringify({
         provider: 'aws',
         credentials: { accessKeyId: 'must-not-be-used', secretAccessKey: 'must-not-be-used' }
       })
     }),
-    { ASSETS: { fetch: async () => { assetsCalled = true; return new Response('unexpected'); } } }
+    {
+      DB: { prepare: () => ({ bind: () => ({
+        first: async () => null,
+        run: async () => ({ success: true })
+      }) }) },
+      ASSETS: { fetch: async () => { assetsCalled = true; return new Response('unexpected'); } }
+    }
   );
 
   assert.equal(response.status, 503);
   assert.equal(assetsCalled, false);
   const body = await response.json();
-  assert.equal(body.code, 'CLOUD_PROVISIONING_NOT_CONFIGURED');
-  assert.match(body.error, /No cloud credentials were used/);
+  assert.equal(body.code, 'BETA_BOOTSTRAP_NOT_CONFIGURED');
+  assert.match(body.error, /No server was created/);
 });
 
 test('static site requests continue to be served by the assets binding', async () => {
