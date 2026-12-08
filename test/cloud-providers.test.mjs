@@ -80,27 +80,44 @@ test("Scaleway token inspection checks access and aggregates available zones", a
 });
 
 
-test("Gcore connection authenticates an API key and returns regions and flavour plans", async () => {
+test("Gcore connection lists projects, KVM regions and project instance flavours", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, options) => {
     calls.push({ url: String(url), options });
-    assert.equal(options.headers.authorization, "APIKey gcore-read-token-12345");
-    if (String(url).endsWith("/iam/clients/me")) return Response.json({ name: "Evechain Gcore account" });
-    if (String(url).includes("/regions")) return Response.json({ results: [{ id: " Luxembourg ", name: "Luxembourg", display_name: "Luxembourg" }] });
-    if (String(url).includes("/flavors")) return Response.json({ results: [{ name: "g1-standard-2-2", vcpus: 2, ram: 4096, disk: 40 }] });
+    assert.equal(options.headers.authorization, "gcore-read-token-12345");
+    if (String(url).endsWith("/cloud/v1/projects")) return Response.json({
+      count: 1,
+      results: [{ id: 77, name: "Evechain project", is_default: true }]
+    });
+    if (String(url).endsWith("/cloud/v1/regions")) return Response.json({
+      count: 2,
+      results: [
+        { id: 11, display_name: "Luxembourg", has_kvm: true, state: "ACTIVE" },
+        { id: 12, display_name: "Edge only", has_kvm: false, state: "ACTIVE" }
+      ]
+    });
+    if (String(url).endsWith("/cloud/v1/projects/77/instances/flavors")) return Response.json({
+      count: 1,
+      results: [{ name: "g2-standard-2-4", vcpus: 2, ram_mib: 4096, region_id: 11, available: true }]
+    });
     return Response.json({}, { status: 404 });
   };
   try {
     const result = await inspectProvider("gcore", "gcore-read-token-12345");
-    assert.equal(result.account.account, "Evechain Gcore account");
+    assert.equal(result.account.account, "Evechain project");
+    assert.equal(result.regions[0].id, 11);
     assert.equal(result.regions.length, 1);
     assert.equal(result.plans[0].vcpus, 2);
-    assert.equal(calls.length, 3);
+    assert.equal(result.plans[0].memoryMb, 4096);
+    assert.equal(result.plans[0].diskGb, null);
+    assert.equal(result.plans[0].priceMonthly, null);
+    assert.equal(calls.length, 5);
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
+
 
 test("Hostinger exposes existing account VPS inventory without claiming public plan provisioning", async () => {
   const originalFetch = globalThis.fetch;
