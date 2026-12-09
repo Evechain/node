@@ -32,7 +32,10 @@ test("Daytona selects active Linux VM snapshots only in regions where they are p
     const method = options.method || "GET";
     calls.push({ url: target, method, options });
     assert.equal(target.startsWith("https://app.daytona.io/api/"), true);
-    assert.equal(options.headers?.authorization, "Bearer daytona_org_api_key_123456789");
+    assert.equal(
+      options.headers?.Authorization || options.headers?.authorization,
+      "Bearer daytona_org_api_key_123456789"
+    );
 
     if (target.endsWith("/sandbox") && method === "GET") {
       return Response.json([{
@@ -66,7 +69,19 @@ test("Daytona selects active Linux VM snapshots only in regions where they are p
       ] });
     }
     if (target.endsWith("/organizations") && method === "GET") {
-      return Response.json([{ id: "org_daytona_123", name: "Evechain test" }]);
+      return Response.json([{ id: "org_daytona_123", name: "Evechain test", defaultRegionId: "eu" }]);
+    }
+    if (target.endsWith("/api-keys/current") && method === "GET") {
+      assert.equal(options.headers?.["X-Daytona-Organization-ID"], "org_daytona_123");
+      return Response.json({
+        name: "Evechain Node",
+        value: "daytona_***************6789",
+        createdAt: "2026-12-08T10:00:00.000Z",
+        permissions: ["write:sandboxes", "delete:sandboxes"],
+        lastUsedAt: "2026-12-09T09:00:00.000Z",
+        expiresAt: null,
+        userId: "daytona-user-123"
+      });
     }
     if (target.endsWith("/organizations/org_daytona_123/available-sandbox-classes") && method === "GET") {
       return Response.json([
@@ -139,6 +154,12 @@ test("Daytona selects active Linux VM snapshots only in regions where they are p
 
     const inspected = await inspectProvider("daytona", token);
     assert.equal(inspected.catalogMode, "sandboxes");
+    assert.equal(inspected.apiVersion, "v0");
+    assert.equal(inspected.account.apiVersion, "v0");
+    assert.equal(inspected.account.organizationId, "org_daytona_123");
+    assert.equal(inspected.account.defaultRegionId, "eu");
+    assert.deepEqual(inspected.permissions, ["write:sandboxes", "delete:sandboxes"]);
+    assert.equal(inspected.keyName, "Evechain Node");
     assert.equal(inspected.sandboxes.length, 1);
     assert.equal(inspected.sandboxes[0].id, "sbx_daytona_1234");
     assert.equal(inspected.sandboxes[0].vcpus, 1);
