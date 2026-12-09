@@ -177,6 +177,21 @@ agent_alive() {
     [ -r "/proc/$PID/cmdline" ] && tr '\0' ' ' < "/proc/$PID/cmdline" | grep -Fq 'server.mjs'
 }
 
+remove_used_setup_token() {
+  if [ -f "$DATA_DIR/admin.json" ] && [ -f "$AGENT_ENV" ] && grep -q '^EVECHAIN_NODE_SETUP_TOKEN=' "$AGENT_ENV"; then
+    TMP="$AGENT_ENV.tmp"
+    grep -v '^EVECHAIN_NODE_SETUP_TOKEN=' "$AGENT_ENV" > "$TMP"
+    chmod 0600 "$TMP"
+    mv "$TMP" "$AGENT_ENV"
+    rm -f "$TOKEN_FILE"
+    if agent_alive; then
+      kill "$(cat "$AGENT_PID")" 2>/dev/null || true
+      sleep 2
+    fi
+    log "Administrator is configured. The one-time setup token has been removed from the Agent environment."
+  fi
+}
+
 node_needs_recovery() {
   STATE_FILE="$DATA_DIR/node/operator-state.json"
   [ -f "$STATE_FILE" ] || return 1
@@ -258,6 +273,7 @@ case "$ACTION" in
     require_codespaces
     resolve_source
     if [ ! -f "$AGENT_ENV" ]; then exec bash "$NODE_SOURCE/scripts/bootstrap-codespaces-node.sh" install; fi
+    remove_used_setup_token
     if [ -f "$CONFIG_DIR/public-network-enabled" ] && command -v gh >/dev/null 2>&1; then
       gh codespace ports visibility 8787:public 8080:public 9000:public -c "$CODESPACE_NAME" || log "Recheck public port visibility in Codespaces."
     fi
