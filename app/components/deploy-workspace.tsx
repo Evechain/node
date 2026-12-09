@@ -222,8 +222,13 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
         providerName: data.providerName || provider.name,
         checkedAt: new Date().toISOString()
       });
-      setSelectedRegion(String(data.regions?.[0]?.id || ""));
-      setSelectedPlan(String(data.plans?.[0]?.id || ""));
+      const firstPlan = data.plans?.[0];
+      const firstRegion = (data.regions || []).find((region: any) => {
+        const price = firstPlan?.priceByRegion?.[region.id];
+        return !firstPlan?.priceByRegion || Boolean(price && (Number(price.monthly || 0) > 0 || Number(price.hourly || 0) > 0));
+      });
+      setSelectedRegion(String(firstRegion?.id || ""));
+      setSelectedPlan(String(firstPlan?.id || ""));
       setBillingAcknowledged(false);
       setIdempotencyKey(data.createAllowed ? crypto.randomUUID() : "");
       setAdminSetupToken("");
@@ -275,6 +280,21 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
     }
   }
 
+
+  const selectedMachine = launchResult?.plans?.find((plan: any) => String(plan.id) === selectedPlan) || null;
+  const selectedRegionRate = selectedMachine?.priceByRegion
+    ? selectedMachine.priceByRegion[selectedRegion]
+    : selectedMachine
+      ? { monthly: selectedMachine.monthly, hourly: selectedMachine.hourly }
+      : null;
+  const selectedMachineHasPrice = Boolean(
+    selectedRegionRate && (Number(selectedRegionRate.monthly || 0) > 0 || Number(selectedRegionRate.hourly || 0) > 0)
+  );
+  const selectableRegions = (launchResult?.regions || []).filter((region: any) => {
+    if (!selectedMachine?.priceByRegion) return true;
+    const price = selectedMachine.priceByRegion[region.id];
+    return Boolean(price && (Number(price.monthly || 0) > 0 || Number(price.hourly || 0) > 0));
+  });
 
   if (initialProvider) {
     return (
@@ -518,12 +538,20 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
               <label className="grid gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
                 Region
                 <select value={selectedRegion} onChange={event => setSelectedRegion(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
-                  {(launchResult.regions || []).map((region: any) => <option key={region.id} value={region.id}>{region.name || region.id}</option>)}
+                  {selectableRegions.map((region: any) => <option key={region.id} value={region.id}>{region.name || region.id}</option>)}
                 </select>
               </label>
               <label className="grid gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
                 Machine
-                <select value={selectedPlan} onChange={event => setSelectedPlan(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                <select value={selectedPlan} onChange={event => {
+                  const nextPlan = (launchResult.plans || []).find((plan: any) => String(plan.id) === event.target.value);
+                  setSelectedPlan(event.target.value);
+                  const nextRegion = (launchResult.regions || []).find((region: any) => {
+                    const price = nextPlan?.priceByRegion?.[region.id];
+                    return !nextPlan?.priceByRegion || Boolean(price && (Number(price.monthly || 0) > 0 || Number(price.hourly || 0) > 0));
+                  });
+                  if (nextRegion) setSelectedRegion(String(nextRegion.id));
+                }} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
                   {(launchResult.plans || []).map((plan: any) => (
                     <option key={plan.id} value={plan.id}>
                       {plan.name} · {plan.vcpus} vCPU · {plan.memoryGb} GB RAM · {plan.diskGb} GB · {plan.monthly ? plan.priceCurrency + " " + plan.monthly + "/mo" : plan.priceCurrency + " " + plan.hourly + "/hr"}
@@ -531,27 +559,27 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                   ))}
                 </select>
               </label>
-              {(() => {
-                const plan = (launchResult.plans || []).find((item: any) => String(item.id) === selectedPlan);
-                if (!plan) return null;
-                return (
-                  <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-xs text-slate-500 dark:text-slate-400">Provider estimate</span>
+              {selectedMachine ? (
+                <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs text-slate-500 dark:text-slate-400">Provider estimate</span>
+                    {selectedMachineHasPrice ? (
                       <strong className="text-sm font-semibold text-slate-950 dark:text-white">
-                        {plan.priceCurrency} {plan.monthly || plan.hourly}
-                        <span className="ml-1 text-[10px] font-normal text-slate-500 dark:text-slate-400">{plan.monthly ? "/month" : "/hour"}</span>
+                        {selectedMachine.priceCurrency} {selectedRegionRate.monthly || selectedRegionRate.hourly}
+                        <span className="ml-1 text-[10px] font-normal text-slate-500 dark:text-slate-400">{selectedRegionRate.monthly ? "/month" : "/hour"}</span>
                       </strong>
-                    </div>
-                    <p className="mt-2 text-[10px] leading-5 text-slate-500 dark:text-slate-400">Estimate excludes any separate bandwidth, public IP, storage, backup, tax or usage charges not included in the provider catalogue.</p>
+                    ) : (
+                      <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">No price in this region</span>
+                    )}
                   </div>
-                );
-              })()}
+                  <p className="mt-2 text-[10px] leading-5 text-slate-500 dark:text-slate-400">Estimate excludes any separate bandwidth, public IP, storage, backup, tax or usage charges not included in the provider catalogue.</p>
+                </div>
+              ) : null}
               <label className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
                 <input type="checkbox" checked={billingAcknowledged} onChange={event => setBillingAcknowledged(event.target.checked)} className="mt-1 size-4 shrink-0 accent-blue-700"/>
                 <span>I approve creating this server in my provider account and understand the provider may bill for compute, IP addresses, storage, bandwidth and taxes.</span>
               </label>
-              <button type="button" onClick={() => void createDeployment()} disabled={!billingAcknowledged || !selectedRegion || !selectedPlan || creatingDeployment} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
+              <button type="button" onClick={() => void createDeployment()} disabled={!billingAcknowledged || !selectedRegion || !selectedPlan || !selectedMachineHasPrice || creatingDeployment} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
                 {creatingDeployment ? <LoaderCircle size={14} className="animate-spin"/> : <Zap size={14}/>}
                 {creatingDeployment ? "Creating server…" : "Confirm and create server"}
               </button>
