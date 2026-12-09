@@ -159,7 +159,10 @@ export default function DeployWizard() {
         const requestedProvider = available.find(provider =>
           provider.id === requestedId && provider.accountInspection === true
         );
-        setSelected(requestedProvider || null);
+        const savedCodespaces = available.find(provider =>
+          provider.id === "github-codespaces" && provider.connected === true
+        );
+        setSelected(requestedProvider || savedCodespaces || null);
         setProviderCheckIssue(connectionError || "");
         if (requestedProvider?.connected) {
           const savedResponse = await fetch("/api/providers/" + encodeURIComponent(requestedProvider.id) + "/connection", { cache: "no-store" });
