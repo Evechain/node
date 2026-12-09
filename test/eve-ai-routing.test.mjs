@@ -10,7 +10,7 @@ import { buildEveSystemPrompt, EVE_PERSONA_VERSION } from "../lib/eve-persona.mj
 
 test("Eve keeps the requested Gemini, Grok, Workers AI and Cohere fallback order", () => {
   assert.deepEqual(getEveAiProviderOrder({}), ["gemini", "grok", "cloudflare", "cohere"]);
-  assert.equal(getEveAiStatus({ GEMINI_API_KEY: "test-key" }).find(item => item.id === "gemini").model, "gemini-3.7-flash");
+  assert.equal(getEveAiStatus({ GEMINI_API_KEY: "test-key" }).find(item => item.id === "gemini").model, "gemini-3.8-flash");
   assert.deepEqual(
     getEveAiProviderOrder({ EVE_AI_PROVIDER_ORDER: "cohere,cloudflare", EVE_AI_PRIMARY_PROVIDER: "gemini" }),
     ["gemini", "cohere", "cloudflare", "grok"]
