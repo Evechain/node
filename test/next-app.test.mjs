@@ -84,7 +84,8 @@ test("the twenty-two-provider compute showcase is progressive and appears in one
   assert.doesNotMatch(loader, /evechain-mark\.svg|evechain-loading-orbit/);
   assert.doesNotMatch(css, /evechain-loading-overlay|evechain-loader-spin/);
   assert.ok(directory.includes('item.group === "providers" && item.integrated === true'));
-  assert.ok(directory.includes("Connect to Evechain"));
+  assert.ok(directory.includes("provider-catalog-footer"));
+  assert.ok(directory.includes("Connect <ArrowRight"));
   assert.ok(directory.includes("View more providers"));
   assert.ok(directory.includes("item.tags.map"));
   assert.ok(directory.includes('"Free"'));
