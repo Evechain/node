@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bot, Check, Copy, LoaderCircle, Sparkles, Volume2, VolumeX } from "lucide-react";
+import { Bot, Check, Copy, LoaderCircle, Sparkles } from "lucide-react";
 import EveMarkdown from "./eve-markdown";
 
 type InsightKind = "error" | "success" | "provider_setup" | "provider_check";
@@ -28,8 +28,6 @@ export default function EveIntelligenceInsight({
   const [unavailable, setUnavailable] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [copied, setCopied] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
-  const [speechUnavailable, setSpeechUnavailable] = useState(false);
   const requestKey = JSON.stringify({
     kind, title, message, page,
     context: context || {}
@@ -73,14 +71,7 @@ export default function EveIntelligenceInsight({
 
   useEffect(() => {
     setCopied(false);
-    setSpeaking(false);
-    setSpeechUnavailable(false);
-    if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
   }, [requestKey, answer]);
-
-  useEffect(() => () => {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
-  }, []);
 
   async function copyGuidance() {
     if (!answer) return;
@@ -91,34 +82,6 @@ export default function EveIntelligenceInsight({
     } catch {
       setCopied(false);
     }
-  }
-
-  function toggleReadAloud() {
-    if (!answer || typeof window === "undefined" || !("speechSynthesis" in window)) {
-      setSpeechUnavailable(true);
-      return;
-    }
-    if (speaking) {
-      window.speechSynthesis.cancel();
-      setSpeaking(false);
-      return;
-    }
-    const fence = String.fromCharCode(96).repeat(3);
-    const readable = answer
-      .replace(new RegExp(fence + "[\\s\\S]*?" + fence, "g"), " Code example omitted. ")
-      .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
-      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-      .replace(/^#{1,6}\s+/gm, "")
-      .replace(/^\s*[-*+]\s+/gm, "")
-      .replace(/[*_~]/g, "")
-      .replace(/\n{2,}/g, ". ");
-    const utterance = new SpeechSynthesisUtterance(readable);
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
-    setSpeechUnavailable(false);
-    setSpeaking(true);
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
   }
 
   return (
@@ -157,13 +120,8 @@ export default function EveIntelligenceInsight({
               {copied ? <Check size={14}/> : <Copy size={14}/>}
               <span>{copied ? "Copied" : "Copy"}</span>
             </button>
-            <button type="button" onClick={toggleReadAloud} aria-label={speaking ? "Stop reading guidance" : "Read guidance aloud"} title={speaking ? "Stop reading" : "Read aloud"}>
-              {speaking ? <VolumeX size={14}/> : <Volume2 size={14}/>}
-              <span>{speaking ? "Stop" : "Read aloud"}</span>
-            </button>
             {kind === "provider_setup" ? <span className="eve-intelligence-insight-tools-hint">Interactive checklist · progress stays in this view</span> : null}
           </div>
-          {speechUnavailable ? <p className="eve-intelligence-insight-speech-note" role="status">Read aloud is not available in this browser.</p> : null}
           <EveMarkdown content={answer} variant={kind === "provider_setup" ? "connection-guide" : "default"}/>
         </div>
       ) : (
