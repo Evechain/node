@@ -190,6 +190,173 @@ test("Daytona selects active Linux VM snapshots only in regions where they are p
   }
 });
 
+test("Daytona v2 project keys authenticate against the v2 API and create Linux sandboxes", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let sandboxState = "started";
+  const token = "dtn_test_project_api_key_123456789";
+  const sandboxId = "sbx_evechain_123456";
+  globalThis.fetch = async (url, options = {}) => {
+    const parsed = new URL(String(url));
+    const method = options.method || "GET";
+    calls.push({ url: parsed.toString(), method, headers: options.headers || {}, body: options.body });
+    assert.equal(parsed.origin, "https://api.daytona.com");
+    assert.equal(options.headers.authorization, "Bearer " + token);
+
+    if (parsed.pathname === "/sandboxes/search" && method === "GET") {
+      return Response.json({ items: [] });
+    }
+    if (parsed.pathname === "/regions" && method === "GET") {
+      return Response.json({ items: [{ id: "us-east", name: "US East" }] });
+    }
+    if (parsed.pathname === "/images" && method === "GET" && parsed.searchParams.get("platform") === "true") {
+      return Response.json({ items: [{
+        id: "img_ubuntu_2204",
+        name: "ubuntu:22.04",
+        status: "ready",
+        class: "linux",
+        region_id: "us-east",
+        region_ids: ["us-east"],
+        platform: true,
+        default: true
+      }] });
+    }
+    if (parsed.pathname === "/images" && method === "GET" && parsed.searchParams.get("platform") === "false") {
+      return Response.json({ items: [] });
+    }
+    if (parsed.pathname === "/sandboxes" && method === "POST") {
+      const body = JSON.parse(options.body);
+      assert.equal(body.image, "img_ubuntu_2204");
+      assert.equal(body.persistent, true);
+      assert.equal(body.lifecycle_policy.idle_expiry_seconds, 3600);
+      assert.equal(body.lifecycle_policy.on_idle_timeout, "pause");
+      assert.equal(body.wait_seconds, 0);
+      assert.match(body.name, /^evechain-[a-f0-9]{20}$/);
+      assert.equal(body.idempotency_key, body.name);
+      assert.equal(options.headers["x-daytona-region"], "us-east");
+      return Response.json({
+        id: sandboxId,
+        name: body.name,
+        status: "started",
+        image: body.image,
+        class: "linux",
+        region: "us-east",
+        resources: { cpu: 2, memory: 8, disk: 80 }
+      }, { status: 201 });
+    }
+    if (parsed.pathname === "/sandboxes/" + sandboxId && method === "GET") {
+      return Response.json({
+        id: sandboxId,
+        name: "evechain-test",
+        status: sandboxState,
+        image: "img_ubuntu_2204",
+        class: "linux",
+        region: "us-east",
+        resources: { cpu: 2, memory: 8, disk: 80 }
+      });
+    }
+    if (parsed.pathname === "/sandboxes/" + sandboxId + "/start" && method === "POST") {
+      sandboxState = "started";
+      return Response.json({});
+    }
+    if (parsed.pathname === "/sandboxes/" + sandboxId + "/pause" && method === "POST") {
+      sandboxState = "paused";
+      return Response.json({});
+    }
+    if (parsed.pathname === "/sandboxes/" + sandboxId + "/stop" && method === "POST") {
+      sandboxState = "stopped";
+      return Response.json({});
+    }
+    if (parsed.pathname === "/sandboxes/" + sandboxId && method === "DELETE") {
+      return new Response(null, { status: 204 });
+    }
+    return Response.json({ message: "unexpected request " + method + " " + parsed.pathname }, { status: 404 });
+  };
+
+  try {
+    const inspected = await inspectProvider("daytona", token);
+    assert.equal(inspected.account.apiVersion, "v2");
+    assert.equal(inspected.catalogMode, "sandboxes");
+    assert.equal(inspected.snapshots.length, 1);
+    assert.equal(inspected.snapshots[0].snapshot, "ubuntu:22.04");
+    assert.deepEqual(inspected.snapshots[0].regions.map(region => region.id), ["us-east"]);
+
+    const created = await runProviderSessionAction("daytona", token, "createSandbox", {
+      snapshot: "ubuntu:22.04",
+      target: "us-east"
+    });
+    assert.equal(created.accepted, true);
+    assert.equal(created.sandbox.id, sandboxId);
+    assert.equal(created.sandbox.status, "started");
+    assert.equal(created.persistent, true);
+
+    const paused = await runProviderSessionAction("daytona", token, "pauseSandbox", sandboxId);
+    assert.equal(paused.status, "paused");
+    const resumed = await runProviderSessionAction("daytona", token, "resumeSandbox", sandboxId);
+    assert.equal(resumed.status, "started");
+    const stopped = await runProviderSessionAction("daytona", token, "stopSandbox", sandboxId);
+    assert.equal(stopped.status, "stopped");
+    const started = await runProviderSessionAction("daytona", token, "startSandbox", sandboxId);
+    assert.equal(started.status, "started");
+    const deleted = await runProviderSessionAction("daytona", token, "deleteSandbox", sandboxId);
+    assert.equal(deleted.deleted, true);
+
+    assert.ok(calls.some(call => call.url.includes("/sandboxes/search")));
+    assert.ok(calls.some(call => call.url.includes("/images?platform=true")));
+    assert.ok(calls.some(call => call.method === "POST" && new URL(call.url).pathname === "/sandboxes"));
+    assert.ok(calls.every(call => !call.url.startsWith("https://app.daytona.io/api")));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Daytona v2 connection remains verifiable without read:images and reports the exact missing scope", async () => {
+  const originalFetch = globalThis.fetch;
+  const token = "dtn_test_project_api_key_without_image_read";
+  globalThis.fetch = async (url, options = {}) => {
+    const parsed = new URL(String(url));
+    assert.equal(parsed.origin, "https://api.daytona.com");
+    assert.equal(options.headers.authorization, "Bearer " + token);
+    if (parsed.pathname === "/sandboxes/search") return Response.json({ items: [] });
+    if (parsed.pathname === "/regions") return Response.json({ items: [{ id: "us-east", name: "US East" }] });
+    if (parsed.pathname === "/images") {
+      return Response.json({ code: "MISSING_PROJECT_PERMISSION", message: "missing required project permission: read:images" }, { status: 403 });
+    }
+    return Response.json({ message: "unexpected route" }, { status: 404 });
+  };
+  try {
+    const result = await inspectProvider("daytona", token);
+    assert.equal(result.account.apiVersion, "v2");
+    assert.equal(result.sandboxes.length, 0);
+    assert.equal(result.snapshots.length, 0);
+    assert.match(result.imageCatalogError, /read:images/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Daytona v2 reports a rejected project key as an authentication failure, not a v0 permission error", async () => {
+  const originalFetch = globalThis.fetch;
+  const token = "dtn_revoked_or_wrong_project_key_123456";
+  globalThis.fetch = async (url, options = {}) => {
+    assert.equal(String(url), "https://api.daytona.com/sandboxes/search?limit=100");
+    assert.equal(options.headers.authorization, "Bearer " + token);
+    return Response.json({ message: "invalid or expired API key" }, { status: 401 });
+  };
+  try {
+    await assert.rejects(
+      inspectProvider("daytona", token),
+      error => {
+        assert.equal(error.status, 401);
+        assert.match(error.message, /Daytona v2 returned 401 Unauthorized/);
+        return true;
+      }
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Linode token inspection returns account, regions and instance types", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
