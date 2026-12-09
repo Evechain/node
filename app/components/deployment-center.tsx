@@ -348,7 +348,7 @@ export default function DeploymentCenter() {
   async function runNodePreflight(provider: ConnectedProvider) {
     setLaunchFeedback(current => ({
       ...current,
-      [provider.id]: { loading: true, error: "Contacting " + provider.name + " and checking node launch requirements…" }
+      [provider.id]: { loading: true, error: "I'm contacting " + provider.name + " and checking the node launch requirements…" }
     }));
     try {
       const response = await fetch("/api/deployments", {
@@ -669,7 +669,7 @@ export default function DeploymentCenter() {
               className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-700 px-3.5 text-[11px] font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60"
             >
               {feedback?.loading ? <LoaderCircle size={13} className="animate-spin"/> : <Server size={13}/>}
-              {feedback?.loading ? "Contacting provider…" : "Run a node on " + provider.name}
+              {feedback?.loading ? "I'm checking this provider…" : "Run a node on " + provider.name}
             </button>
             <Link href={provider.manageUrl || "/providers"} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">Manage account <ArrowUpRight size={12}/></Link>
           </div>
