@@ -35,11 +35,15 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(deploymentAgent, /GITHUB_USER/);
   assert.match(deploymentAgent, /action: "poll"/);
   assert.match(deploymentAgent, /bootstrap-codespaces-node\.sh/);
+  assert.match(deploymentAgent, /NodeManager/);
+  assert.match(deploymentAgent, /connected_peers/);
+  assert.match(deploymentAgent, /job\.monitor === true/);
   assert.doesNotMatch(deploymentAgent, /gh auth token|GITHUB_TOKEN|GH_TOKEN/);
   assert.match(deployRoute, /getGitHubCodespace/);
   assert.match(deployRoute, /Evechain\/node/);
   assert.match(deployRoute, /status IN \('queued','running'\)/);
   assert.match(agentRoute, /verifyLinkedCodespace/);
+  assert.match(agentRoute, /monitor: true/);
   assert.match(agentRoute, /githubUser/);
 });
 
