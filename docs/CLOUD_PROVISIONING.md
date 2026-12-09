@@ -81,6 +81,16 @@ Daytona v2 is also available for manually entered project API keys. It uses `htt
 Daytona compute is persistent sandbox infrastructure, not a guarantee of a permanently free public VPS. Evechain requires explicit billing acknowledgement before creating a sandbox. The v0 sandbox lifecycle uses the v0 `/sandbox` routes and the documented region target; v2 uses its project sandbox routes. Usage is billed by Daytona under the connected organization or project. Daytona's billing and quota information should be read from the provider's live account rather than represented as a guaranteed free VPS allowance.
 
 Daytona sandbox lifecycle management is separate from the generic Evechain node deployment pipeline. The sandbox manager can create, inspect, start, pause, resume, stop, and delete a real Linux sandbox. It does not claim that Evechain Core, the Node Agent, canonical Beta genesis, public inbound P2P, RPC, or peer synchronization have been installed. The full node pipeline can only be marked live after those real checks complete.
+## GitHub Codespaces temporary compute
+
+Evechain provides a dedicated GitHub Codespaces connector using the existing GitHub OAuth application. The authorization requests `read:user` and `codespace` scopes. The user's GitHub access token is stored in the account-scoped encrypted provider vault. The connector can list, create, start, stop and delete Codespaces through GitHub's REST API.
+
+The user chooses an accessible repository and branch/ref. GitHub creates the Codespace in the user's GitHub account, applies the selected idle timeout and returns a URL that opens the environment in GitHub. The user opens that Codespace to use its terminal. Evechain does not have a GitHub REST endpoint for executing arbitrary terminal commands inside a Codespace, so this connector does not silently claim to install Core or bootstrap a Beta node there.
+
+Codespaces are **temporary development compute, not persistent VPS instances**. GitHub documents a 12-hour maximum lifetime for an active Codespace regardless of activity, and idle Codespaces stop after their configured inactivity timeout. A stopped Codespace can be restarted, but the process running inside it is no longer active. Public port forwarding must not be treated as proof that the host has a stable public address or that raw inbound P2P TCP is reachable. Use Codespaces for development, short-lived tests and experiments only; it is not a recommended always-on Beta node host.
+
+GitHub controls Codespaces availability, machine types, account quotas, network forwarding and billing. Evechain requests an explicit lifecycle/billing acknowledgement before creating a Codespace. The connector is classified as `catalogMode: "sandboxes"` and has no `createServer`, `getServer` or `deleteServer` adapter. It must never appear as an eligible persistent VPS in node provisioning or Beta activation checks.
+
 ## Provider adapter contract
 
 Each supported adapter must implement the same operations:
