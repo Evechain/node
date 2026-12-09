@@ -10,6 +10,7 @@ import {
   Signal, SlidersHorizontal, TerminalSquare, Wifi, XCircle, Zap
 } from "lucide-react";
 import EvechainLoader from "./evechain-loader";
+import OperationOverlay from "./operation-overlay";
 import ProviderLogo from "./provider-logo";
 
 type Readiness = {
@@ -258,6 +259,7 @@ export default function DeploymentCenter() {
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [expandedDeployment, setExpandedDeployment] = useState<string | null>(null);
   const [copiedValue, setCopiedValue] = useState("");
+  const [selectedError, setSelectedError] = useState<{ title: string; message: string } | null>(null);
   const requestRunning = useRef(false);
 
   const loadData = useCallback(async (manual = false) => {
@@ -475,6 +477,26 @@ export default function DeploymentCenter() {
     { id: "providers", label: "Providers", icon: Cloud, count: connectedProviders.length }
   ];
 
+  const activePreflight = Object.entries(launchFeedback).find(([, feedback]) => feedback.loading);
+  const failedPreflight = Object.entries(launchFeedback).find(([, feedback]) =>
+    !feedback.loading && Boolean(feedback.error) && (!feedback.providerVerified || Boolean(feedback.blockers?.length))
+  );
+  const failedPreflightProvider = failedPreflight
+    ? connectedProviders.find(provider => provider.id === failedPreflight[0])
+    : null;
+  const failedPreflightMessage = failedPreflight
+    ? [failedPreflight[1].code, failedPreflight[1].error, ...(failedPreflight[1].blockers || [])].filter(Boolean).join("\n")
+    : "";
+  const overlayHasError = Boolean(selectedError || failedPreflight || error || historyError);
+  const overlayStatus = overlayHasError ? "error" : refreshing || activePreflight ? "running" : null;
+  const overlayTitle = selectedError?.title
+    || (failedPreflight ? "Provider check needs attention" : error ? "Deployment readiness unavailable" : historyError ? "Deployment history unavailable" : activePreflight ? "Checking provider readiness" : "Refreshing deployments");
+  const overlayMessage = selectedError?.message
+    || failedPreflightMessage
+    || error
+    || historyError
+    || (activePreflight ? activePreflight[1].error || "Evechain is checking this provider's launch requirements." : "Refreshing deployment history and live readiness.");
+
   function openDeployments(filter: StatusFilter = "all") {
     setStatusFilter(filter);
     setActiveTab("deployments");
@@ -546,11 +568,19 @@ export default function DeploymentCenter() {
             </div>
           ) : null}
 
-          {failed && deployment.errorMessage ? (
-            <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] leading-5 text-rose-800">
-              <AlertTriangle size={14} className="mt-0.5 shrink-0"/>
-              <span>{deployment.errorCode ? deployment.errorCode + ": " : ""}{deployment.errorMessage}</span>
-            </div>
+          {failed && (deployment.errorMessage || deployment.errorCode) ? (
+            <button
+              type="button"
+              onClick={() => setSelectedError({
+                title: "Deployment failed · " + deployment.id,
+                message: [deployment.errorCode, deployment.errorMessage].filter(Boolean).join(": ")
+              })}
+              className="mt-4 flex min-h-10 w-full items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-left text-[11px] font-semibold text-rose-800 transition hover:bg-rose-100"
+            >
+              <AlertTriangle size={14} className="shrink-0"/>
+              <span className="min-w-0 flex-1">View deployment error details</span>
+              <Copy size={13} className="shrink-0"/>
+            </button>
           ) : null}
         </div>
 
@@ -658,7 +688,6 @@ export default function DeploymentCenter() {
               <p className="text-xs font-semibold text-slate-900">{feedback.loading ? "Contacting provider and checking launch path" : feedback.providerVerified ? "Provider verification passed" : "Preflight result"}</p>
               {feedback.providerVerified ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[9px] font-bold text-emerald-800"><CheckCircle2 size={11}/> Account reachable</span> : null}
             </div>
-            {feedback.error ? <p className={"mt-2 text-[11px] leading-5 " + (feedback.loading ? "text-slate-600" : "text-amber-800")}>{feedback.error}</p> : null}
             {feedback.runtimeWarning ? <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] leading-5 text-amber-900">{feedback.runtimeWarning}</p> : null}
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[10px] text-slate-500">
               {feedback.regionsAvailable !== undefined && feedback.regionsAvailable !== null ? <span>Regions returned: <strong className="text-slate-700">{feedback.regionsAvailable}</strong></span> : null}
@@ -685,6 +714,14 @@ export default function DeploymentCenter() {
 
   return (
     <>
+      <OperationOverlay
+        status={overlayStatus}
+        title={overlayTitle}
+        message={overlayMessage}
+        actionLabel={!selectedError && !failedPreflight && (error || historyError) ? "Retry" : undefined}
+        onAction={() => void loadData(true)}
+        onDismiss={() => setSelectedError(null)}
+      />
       {loading ? <EvechainLoader fullScreen label="Loading deployment operations…" /> : null}
       <main id="main-content" className="mx-auto w-full max-w-[1580px] px-4 pb-16 pt-7 sm:px-7 lg:px-10 lg:pt-10">
         <header className="mb-6 flex items-center justify-between gap-3 border-b border-slate-200 pb-5">
@@ -708,9 +745,6 @@ export default function DeploymentCenter() {
             {autoRefresh ? "Auto-refresh on" : "Auto-refresh paused"}
           </span>
         </nav>
-
-        {error ? <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] leading-5 text-amber-900"><span className="flex items-start gap-2"><AlertTriangle size={14} className="mt-0.5 shrink-0"/>{error}</span><button type="button" onClick={() => void loadData(true)} className="font-semibold underline underline-offset-2">Retry</button></div> : null}
-        {historyError ? <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[11px] leading-5 text-rose-800"><span>{historyError}</span><button type="button" onClick={() => void loadData(true)} className="font-semibold underline underline-offset-2">Retry history</button></div> : null}
 
         {activeTab === "overview" ? (
           <div className="space-y-7">
