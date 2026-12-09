@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, CircleAlert, Unplug } from "lucide-react";
 import ProviderLogo from "./provider-logo";
 import { Button } from "./ui/button";
+import OperationOverlay from "./operation-overlay";
 
 type ConnectedProvider = {
   id: string;
@@ -61,7 +62,21 @@ export default function ProviderConnectionsPanel() {
     }
   }
 
-  return <section className="mb-10 border-y border-slate-200 py-6" aria-labelledby="connected-providers-title">
+  return <>
+    <OperationOverlay
+      status={busy || loading ? "running" : error ? "error" : notice ? "success" : null}
+      title={busy ? "Disconnecting provider" : loading ? "Loading provider accounts" : error ? "Provider connection unavailable" : "Provider disconnected"}
+      message={busy
+        ? "Evechain is removing this provider connection from your account and refreshing the workspace."
+        : loading
+          ? "Loading the provider accounts saved to this Evechain workspace."
+          : error || notice}
+      onDismiss={() => {
+        setError("");
+        setNotice("");
+      }}
+    />
+    <section className="mb-10 border-y border-slate-200 py-6" aria-labelledby="connected-providers-title">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
         <p className="text-[10px] font-bold uppercase tracking-[.16em] text-blue-700">Your workspace</p>
@@ -71,7 +86,7 @@ export default function ProviderConnectionsPanel() {
       <Link href="/providers" className="text-xs font-semibold text-blue-700 hover:text-blue-900">Connect another provider</Link>
     </div>
 
-    {loading ? <p className="mt-5 text-xs text-slate-500">Loading your provider connections…</p> : providers.length ? <div className="mt-4 divide-y divide-slate-200 border-t border-slate-100">
+    {!loading && providers.length ? <div className="mt-4 divide-y divide-slate-200 border-t border-slate-100">
       {providers.map(provider => <div key={provider.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-3">
           <ProviderLogo id={provider.id} name={provider.name} size={25}/>
@@ -89,11 +104,10 @@ export default function ProviderConnectionsPanel() {
           </Button>
         </div>
       </div>)}
-    </div> : <div className="mt-4 flex items-start gap-3 border-t border-slate-100 py-4 text-xs leading-5 text-slate-500">
+    </div> : !loading ? <div className="mt-4 flex items-start gap-3 border-t border-slate-100 py-4 text-xs leading-5 text-slate-500">
       <CircleAlert size={15} className="mt-0.5 shrink-0"/>
       <p>No provider accounts are connected yet. Connections you verify will appear here and across your workspace.</p>
     </div>}
-    {error ? <p className="mt-3 text-xs text-rose-700" role="alert">{error}</p> : null}
-    {notice ? <p className="mt-3 text-xs text-emerald-700" role="status">{notice}</p> : null}
-  </section>;
+    </section>
+  </>;
 }
