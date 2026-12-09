@@ -7,6 +7,7 @@ import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import OperationOverlay from "./operation-overlay";
 import DaytonaSandboxManager from "./daytona-sandbox-manager";
+import GitHubCodespacesManager from "./github-codespaces-manager";
 import { recommendVpsPlan } from "../../lib/vps-recommendations.mjs";
 
 type Provider = {
@@ -64,6 +65,7 @@ export default function DeployWizard() {
   const [daytonaApiVersion, setDaytonaApiVersion] = useState<"auto" | "v0" | "v2">("auto");
   const [daytonaOAuthFlow, setDaytonaOAuthFlow] = useState<any>(null);
   const [daytonaOAuthConnecting, setDaytonaOAuthConnecting] = useState(false);
+  const [githubCodespacesConnecting, setGitHubCodespacesConnecting] = useState(false);
   const daytonaOAuthGeneration = useRef(0);
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState("");
@@ -212,6 +214,27 @@ export default function DeployWizard() {
     setDaytonaOAuthConnecting(false);
   }
 
+  async function connectGitHubCodespaces() {
+    if (!selected || selected.id !== "github-codespaces" || githubCodespacesConnecting) return;
+    setGitHubCodespacesConnecting(true);
+    setError("");
+    try {
+      const response = await fetch("/api/providers/github-codespaces/oauth/start", {
+        method: "POST",
+        headers: { accept: "application/json" },
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || typeof data.authorizationUrl !== "string") {
+        throw new Error(data.error || "GitHub Codespaces sign-in could not be started.");
+      }
+      window.location.assign(data.authorizationUrl);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "GitHub Codespaces sign-in failed.");
+      setGitHubCodespacesConnecting(false);
+    }
+  }
+
   async function verify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selected || !credentials.trim()) return;
@@ -348,6 +371,21 @@ export default function DeployWizard() {
                   >{selected.id === "daytona" ? "Daytona API key documentation" : "Provider API documentation"} <ExternalLink size={12}/></a> : null}
                 </div>
               </div>
+
+              {selected.id === "github-codespaces" ? (
+                <div className="mb-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-950">Connect your GitHub account</p>
+                      <p className="mt-1 text-xs leading-5 text-slate-600">Authorize Evechain to list and manage Codespaces in your GitHub account. GitHub will ask you to approve the Codespaces permission.</p>
+                    </div>
+                    <Button type="button" disabled={githubCodespacesConnecting || loading} onClick={() => void connectGitHubCodespaces()}>
+                      {githubCodespacesConnecting ? "Opening GitHub…" : "Connect with GitHub"}
+                    </Button>
+                  </div>
+                  <p className="mt-3 text-[10px] leading-5 text-slate-500">Evechain stores the OAuth credential encrypted in your account vault. You can disconnect it at any time.</p>
+                </div>
+              ) : null}
 
               {selected.id === "daytona" ? (
                 <div className="mb-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
@@ -495,7 +533,10 @@ export default function DeployWizard() {
               </div>
             ) : null}
             {result.catalogMode === "inventory" ? <p className="mt-3 text-xs leading-5 text-slate-600">This provider adapter returns existing VPS inventory for your account rather than public plans to purchase.</p> : null}
-            {result.catalogMode === "sandboxes" ? <DaytonaSandboxManager initialSandboxes={result.sandboxes || []} initialSnapshots={result.snapshots || []} apiVersion={result.apiVersion || "v0"} sandboxCatalogError={result.sandboxCatalogError || null} imageCatalogError={result.imageCatalogError || null} canCreateSandbox={result.canCreateSandbox} canDeleteSandbox={result.canDeleteSandbox}/> : result.catalogMode === "notebooks" ? <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            {result.catalogMode === "sandboxes" ? selected.id === "github-codespaces"
+              ? <GitHubCodespacesManager initialCodespaces={result.sandboxes || []}/>
+              : <DaytonaSandboxManager initialSandboxes={result.sandboxes || []} initialSnapshots={result.snapshots || []} apiVersion={result.apiVersion || "v0"} sandboxCatalogError={result.sandboxCatalogError || null} imageCatalogError={result.imageCatalogError || null} canCreateSandbox={result.canCreateSandbox} canDeleteSandbox={result.canDeleteSandbox}/>
+              : result.catalogMode === "notebooks" ? <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
               <p className="text-sm font-semibold text-slate-900">Kaggle account connected</p>
               <p className="mt-1 text-xs leading-6 text-slate-600">Kaggle provides temporary notebook sessions, not a persistent VPS. Evechain will keep this account connection available in your workspace, but it cannot host a continuously running RPC node. To deploy an Evechain node, connect a VPS provider that supports persistent Linux servers.</p>
               <Link href="/providers" className="mt-3 inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-blue-700">Browse VPS providers <ExternalLink size={12}/></Link>
@@ -509,22 +550,24 @@ export default function DeployWizard() {
         <aside className="min-w-0 space-y-6">
           <section className="border-t border-slate-200 pt-5">
             <p className="text-[10px] font-bold uppercase tracking-[.16em] text-slate-500">Billing and ownership</p>
-            <h3 className="mt-2 text-lg font-semibold tracking-tight text-slate-950">{selected?.id === "kaggle" ? "Your Kaggle account stays yours." : selected?.id === "daytona" ? result?.apiVersion === "v2" ? "Your Daytona project stays yours." : "Your Daytona organization stays yours." : "Your cloud account stays yours."}</h3>
-            <p className="mt-2 text-sm leading-6 text-slate-600">{selected?.id === "kaggle" ? "Kaggle supplies the notebook runtime under its free usage limits. Availability, accelerators and session duration are controlled by Kaggle; Evechain does not host or resell the runtime." : selected?.id === "daytona" ? "Daytona creates and bills compute inside your selected project. Evechain stores your sign-in session encrypted and exchanges it for short-lived project tokens whenever it needs to manage compute. Your Daytona password is never stored, and the preferred sign-in path does not create a permanent project API key." : "Your provider bills for compute, storage, public IP addresses, bandwidth, backups and applicable taxes. Evechain does not resell your server."}</p>
+            <h3 className="mt-2 text-lg font-semibold tracking-tight text-slate-950">{selected?.id === "github-codespaces" ? "Your GitHub account stays yours." : selected?.id === "kaggle" ? "Your Kaggle account stays yours." : selected?.id === "daytona" ? result?.apiVersion === "v2" ? "Your Daytona project stays yours." : "Your Daytona organization stays yours." : "Your cloud account stays yours."}</h3>
+            <p className="mt-2 text-sm leading-6 text-slate-600">{selected?.id === "github-codespaces" ? "GitHub owns and bills Codespaces compute directly to your GitHub account. GitHub controls availability, network forwarding, idle stops and the 12-hour maximum lifetime. Evechain does not host or resell this compute." : selected?.id === "kaggle" ? "Kaggle supplies the notebook runtime under its free usage limits. Availability, accelerators and session duration are controlled by Kaggle; Evechain does not host or resell the runtime." : selected?.id === "daytona" ? "Daytona creates and bills compute inside your selected project. Evechain stores your sign-in session encrypted and exchanges it for short-lived project tokens whenever it needs to manage compute. Your Daytona password is never stored, and the preferred sign-in path does not create a permanent project API key." : "Your provider bills for compute, storage, public IP addresses, bandwidth, backups and applicable taxes. Evechain does not resell your server."}</p>
             <div className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-700"/> Verified credentials are encrypted in your account vault.</div>
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
             <div className="flex items-center gap-2"><Info size={17} className="text-blue-700"/><h3 className="text-sm font-semibold text-slate-950">Before you continue</h3></div>
-            <p className="mt-3 text-xs leading-6 text-slate-600">{selected?.id === "daytona" ? "Preferred: select Connect with Daytona and approve the sign-in in Daytona's browser page. Evechain exchanges your signed-in session for a short-lived token scoped to your selected project. The token inherits your Daytona user's own project permissions, so this method does not require write:project_api_keys or create a permanent project API key. Manual fallback: paste a restricted Daytona project API key below. Security: write:sandboxes also allows sandbox secret mounts; apply host allowlists to organization secrets. Disconnecting removes Evechain's encrypted session or key from your workspace." : "Create a credential with only the minimum account, region and server-catalogue permissions this provider requires. Do not share your main account password or keys with anyone."}</p>
+            <p className="mt-3 text-xs leading-6 text-slate-600">{selected?.id === "github-codespaces" ? "Connect with GitHub to authorize Codespaces management. This connection can create and manage temporary Codespaces, but it does not turn GitHub into a persistent VPS provider. A Codespace has a 12-hour maximum lifetime and may not provide public inbound P2P networking. You approve any GitHub compute usage and billing." : selected?.id === "daytona" ? "Preferred: select Connect with Daytona and approve the sign-in in Daytona's browser page. Evechain exchanges your signed-in session for a short-lived token scoped to your selected project. The token inherits your Daytona user's own project permissions, so this method does not require write:project_api_keys or create a permanent project API key. Manual fallback: paste a restricted Daytona project API key below. Security: write:sandboxes also allows sandbox secret mounts; apply host allowlists to organization secrets. Disconnecting removes Evechain's encrypted session or key from your workspace." : "Create a credential with only the minimum account, region and server-catalogue permissions this provider requires. Do not share your main account password or keys with anyone."}</p>
             <Link href="/guide" className="mt-4 inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-blue-700 hover:text-blue-900">Read the setup guide <ExternalLink size={13}/></Link>
           </section>
 
           {!canProvision ? <div className="flex items-start gap-3 rounded-xl bg-amber-50 p-4" role="status">
             <AlertCircle size={17} className="mt-0.5 shrink-0 text-amber-700"/>
-            <p className="text-xs leading-6 text-amber-900">{selected?.id === "daytona"
-              ? "Daytona sandbox controls are available above for development workloads. They do not provide the public VPS lifecycle or inbound P2P networking required for an Evechain node. Choose a supported VPS host to deploy Beta."
-              : selected?.id === "kaggle" ? "Kaggle is connected as temporary notebook compute. Evechain does not use notebook sessions as persistent node hosts." : "Account connection is available, but Evechain VM creation and automatic node bootstrap are not enabled yet. No server or provider charge is created by this check."}</p>
+            <p className="text-xs leading-6 text-amber-900">{selected?.id === "github-codespaces"
+              ? "GitHub Codespaces can run development workloads, but they are temporary and GitHub stops each active Codespace after a maximum of 12 hours. Public inbound P2P networking is not guaranteed, so this is not a recommended persistent Beta node host."
+              : selected?.id === "daytona"
+                ? "Daytona sandboxes are for development workloads, not public VPS hosting. They do not provide the VM lifecycle and inbound P2P networking required for an always-on Evechain node."
+                : selected?.id === "kaggle" ? "Kaggle is connected as temporary notebook compute. Evechain does not use notebook sessions as persistent node hosts." : "Account connection is available, but Evechain VM creation and automatic node bootstrap are not enabled yet. No server or provider charge is created by this check."}</p>
           </div> : null}
         </aside>
       </div>
