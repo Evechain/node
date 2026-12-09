@@ -52,7 +52,8 @@ test("GitHub Codespaces verifies the account and exposes managed temporary compu
         ref: "main",
         idle_timeout_minutes: 30,
         retention_period_minutes: 43200,
-        display_name: "Evechain temporary node workspace"
+        display_name: "Evechain node workspace",
+        devcontainer_path: ".devcontainer/devcontainer.json"
       });
       created = true;
       state = "Available";
@@ -110,12 +111,14 @@ test("GitHub Codespaces verifies the account and exposes managed temporary compu
     const createdResult = await runProviderSessionAction("github-codespaces", TOKEN, "createSandbox", {
       repository: "Evechain/node",
       ref: "main",
-      idleTimeoutMinutes: 30
+      idleTimeoutMinutes: 30,
+      autoDeployNode: true
     });
     assert.equal(createdResult.accepted, true);
     assert.equal(createdResult.sandbox.id, "swift-forest-123456");
     assert.equal(createdResult.sandbox.webUrl, "https://github.com/codespaces/swift-forest-123456");
     assert.equal(createdResult.maxLifetimeHours, 12);
+    assert.equal(createdResult.nodeBootstrap, "automatic");
 
     const started = await runProviderSessionAction("github-codespaces", TOKEN, "startSandbox", "swift-forest-123456");
     assert.equal(started.status, "available");
@@ -341,4 +344,26 @@ test("GitHub Codespaces does not replay a create request after an ambiguous gate
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+test("GitHub Codespaces only enables automatic Evechain bootstrap from the trusted Node main branch", async () => {
+  await assert.rejects(
+    runProviderSessionAction("github-codespaces", TOKEN, "createSandbox", {
+      repository: "someone-else/project",
+      ref: "main",
+      idleTimeoutMinutes: 30,
+      autoDeployNode: true
+    }),
+    error => error.status === 422 && /Evechain\/node on main/i.test(error.message)
+  );
+  await assert.rejects(
+    runProviderSessionAction("github-codespaces", TOKEN, "createSandbox", {
+      repository: "Evechain/node",
+      ref: "feature/untrusted-bootstrap",
+      idleTimeoutMinutes: 30,
+      autoDeployNode: true
+    }),
+    error => error.status === 422 && /Evechain\/node on main/i.test(error.message)
+  );
 });
