@@ -9,7 +9,7 @@ const required = [
   "app/layout.tsx", "app/globals.css", "app/page.tsx", "app/dashboard/page.tsx", "app/deployments/page.tsx",
   "app/deploy/page.tsx", "app/providers/page.tsx", "app/guide/page.tsx", "app/status/page.tsx", "app/search/page.tsx", "app/search/workspace/page.tsx", "app/settings/page.tsx",
   "app/console/page.tsx", "app/console/operator-console.tsx", "app/console/operator-console-markup.tsx",
-  "app/loading.tsx", "app/components/evechain-loader.tsx", "app/components/daytona-sandbox-manager.tsx", "app/components/free-vps-directory.tsx",
+  "app/loading.tsx", "app/components/evechain-loader.tsx", "app/components/daytona-sandbox-manager.tsx", "app/components/github-codespaces-manager.tsx", "app/components/free-vps-directory.tsx",
   "app/components/site-header.tsx", "app/components/site-footer.tsx", "app/components/account-access.tsx",
   "app/components/provider-logo.tsx", "app/components/deploy-wizard.tsx", "app/components/deploy-workspace.tsx", "app/components/provider-connections-panel.tsx", "app/components/service-status.tsx",
   "app/components/dashboard-panel.tsx", "app/components/deployment-center.tsx", "app/components/search-panel.tsx", "app/components/eve-intelligence-chat.tsx",
@@ -18,8 +18,8 @@ const required = [
   "app/api/account/verify/email/route.js", "app/api/account/verify/phone/route.js", "app/api/account/verify/complete/route.js",
   "app/api/account/telegram/webhook/route.js", "app/api/account/oauth/[provider]/route.js", "app/api/account/oauth/[provider]/callback/route.js",
   "app/api/deployment/capabilities/route.js", "app/api/deployments/route.js", "app/api/deployments/[id]/route.js", "app/api/providers/route.js",
-  "app/api/providers/[provider]/inspect/route.js", "app/api/providers/[provider]/connection/route.js", "app/api/providers/kaggle/session/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/live/route.js", "app/api/intelligence/chat/route.js",
-  "lib/account-auth.mjs", "lib/eve-ai.mjs", "lib/eve-persona.mjs", "lib/provider-connections.mjs", "lib/account-integrations.mjs", "lib/vps-recommendations.mjs", "lib/free-compute-catalog.mjs",
+  "app/api/providers/[provider]/inspect/route.js", "app/api/providers/[provider]/connection/route.js", "app/api/providers/kaggle/session/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/providers/github-codespaces/oauth/start/route.js", "app/api/providers/github-codespaces/codespaces/route.js", "app/api/live/route.js", "app/api/intelligence/chat/route.js",
+  "lib/account-auth.mjs", "lib/eve-ai.mjs", "lib/eve-persona.mjs", "lib/provider-connections.mjs", "lib/account-integrations.mjs", "lib/github-codespaces.mjs", "lib/vps-recommendations.mjs", "lib/free-compute-catalog.mjs",
   "lib/cloud-provider-helpers.mjs", "lib/cloud-providers-extra.mjs", "migrations/0002_accounts.sql", "migrations/0009_eve_ai.sql",
   "migrations/0003_account_identity_verification.sql", "migrations/0004_persistent_provider_connections.sql", "migrations/0005_account_owned_deployments.sql", "public/evechain-mark.svg", "tsconfig.json"
 ];
