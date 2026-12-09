@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  AlertTriangle, CheckCircle2, ExternalLink, LoaderCircle,
+  AlertTriangle, CheckCircle2, Copy, ExternalLink, LoaderCircle,
   Play, Plus, RefreshCw, Square, Trash2
 } from "lucide-react";
 import OperationOverlay from "./operation-overlay";
@@ -24,6 +24,25 @@ function stateLabel(value: string) {
   return String(value || "unknown").replaceAll("_", " ").replace(/^./, part => part.toUpperCase());
 }
 
+function agentAddress(codespace: Codespace) {
+  return "https://" + codespace.name + "-8787.app.github.dev";
+}
+
+function installCommand(codespace: Codespace) {
+  const isEvechainMain = (codespace.repository || "").toLowerCase() === "evechain/node" &&
+    (codespace.branch || "").toLowerCase() === "main";
+  if (isEvechainMain) return "bash scripts/bootstrap-codespaces-node.sh install";
+  return 'mkdir -p "$HOME/.local/share/evechain-node" && if [ ! -d "$HOME/.local/share/evechain-node/source/.git" ]; then git clone --depth 1 https://github.com/Evechain/node.git "$HOME/.local/share/evechain-node/source"; fi && bash "$HOME/.local/share/evechain-node/source/scripts/bootstrap-codespaces-node.sh" install';
+}
+
+function publicNetworkCommand(codespace: Codespace) {
+  const isEvechainMain = (codespace.repository || "").toLowerCase() === "evechain/node" &&
+    (codespace.branch || "").toLowerCase() === "main";
+  return isEvechainMain
+    ? "bash scripts/bootstrap-codespaces-node.sh public-network"
+    : 'bash "$HOME/.local/share/evechain-node/source/scripts/bootstrap-codespaces-node.sh" public-network';
+}
+
 export default function GitHubCodespacesManager({
   initialCodespaces = [],
   initialWarning = null
@@ -37,9 +56,23 @@ export default function GitHubCodespacesManager({
   const [ref, setRef] = useState("main");
   const [idleTimeout, setIdleTimeout] = useState("30");
   const [acknowledge, setAcknowledge] = useState(false);
+  const [autoDeployNode, setAutoDeployNode] = useState(true);
+  const [copyMessage, setCopyMessage] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  const automaticBootstrapAvailable = repository.trim().toLowerCase() === "evechain/node" &&
+    ref.trim().toLowerCase() === "main";
+
+  async function copyCommand(value: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyMessage(label + " copied.");
+    } catch {
+      setError("Clipboard access is blocked in this browser. Select and copy the command manually.");
+    }
+  }
 
   useEffect(() => {
     setCodespaces(initialCodespaces);
@@ -87,6 +120,7 @@ export default function GitHubCodespacesManager({
           ref: action === "createSandbox" ? ref.trim() : undefined,
           idleTimeoutMinutes: action === "createSandbox" ? Number(idleTimeout) : undefined,
           acknowledgeLifecycle: action === "createSandbox" && acknowledge,
+          autoDeployNode: action === "createSandbox" && automaticBootstrapAvailable && autoDeployNode,
           codespaceName: codespace?.id,
           confirmDelete: action === "deleteSandbox"
         }),
@@ -99,7 +133,9 @@ export default function GitHubCodespacesManager({
         const created = data.result.sandbox as Codespace;
         setCodespaces(current => [created, ...current.filter(item => item.id !== created.id)]);
         setAcknowledge(false);
-        setNotice("GitHub created the Codespace. Open it in GitHub to use its terminal.");
+        setNotice(data.result.nodeBootstrap === "automatic"
+          ? "Evechain configured the Codespace. Open it in GitHub; the Dev Container will build Core and start the Node Agent."
+          : "GitHub created the Codespace. Use the Evechain bootstrap command shown below to install the node runtime.");
       } else if (action === "deleteSandbox" && data.result?.deleted) {
         setCodespaces(current => current.filter(item => item.id !== data.result.id));
         setNotice("Codespace deleted.");
@@ -175,6 +211,14 @@ export default function GitHubCodespacesManager({
             </select>
           </label>
         </div>
+        {automaticBootstrapAvailable ? (
+          <label className="mt-3 flex items-start gap-2.5 rounded-xl border border-slate-200 p-3 text-[11px] leading-5 text-slate-700">
+            <input type="checkbox" checked={autoDeployNode} onChange={event => setAutoDeployNode(event.target.checked)} className="mt-1 size-4 shrink-0 accent-slate-800"/>
+            <span><strong className="font-semibold text-slate-900">Automatically prepare an Evechain node.</strong> The Evechain Dev Container installs the build tools, compiles Core, starts the Node Agent, and restores the controller when the Codespace resumes. A shared Beta node starts only when canonical Beta trust settings are configured and verified.</span>
+          </label>
+        ) : (
+          <p className="mt-3 rounded-lg bg-slate-50 p-3 text-[11px] leading-5 text-slate-600">Automatic setup is available for <strong>Evechain/node</strong> on <strong>main</strong>. You can still use the bootstrap command after creating a Codespace from another repository or branch.</p>
+        )}
         <label className="mt-3 flex items-start gap-2.5 rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-700">
           <input type="checkbox" checked={acknowledge} onChange={event => setAcknowledge(event.target.checked)} className="mt-1 size-4 shrink-0 accent-slate-800"/>
           <span>I understand GitHub may bill my account, the Codespace can stop after inactivity, and GitHub enforces a 12-hour maximum lifetime. I will not rely on it for persistent node uptime.</span>
@@ -213,6 +257,21 @@ export default function GitHubCodespacesManager({
                     <button type="button" disabled={Boolean(busy) || /available|running/i.test(item.status)} onClick={() => void act("startSandbox", item)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-[10px] font-semibold text-slate-700 disabled:opacity-40"><Play size={11}/> Start</button>
                     <button type="button" disabled={Boolean(busy) || !/available|running/i.test(item.status)} onClick={() => void act("stopSandbox", item)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-[10px] font-semibold text-slate-700 disabled:opacity-40"><Square size={11}/> Stop</button>
                     <button type="button" disabled={Boolean(busy)} onClick={() => void act("deleteSandbox", item)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-[10px] font-semibold text-slate-600 disabled:opacity-40"><Trash2 size={11}/> Delete</button>
+                  </div>
+                  <div className="mt-4 border-t border-slate-100 pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[11px] font-semibold text-slate-900">Evechain node runtime</p>
+                      <span className="text-[10px] text-slate-500">Agent · port 8787</span>
+                    </div>
+                    <p className="mt-1 break-all font-mono text-[10px] text-slate-600">{agentAddress(item)}</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <a href={"/console?agent=" + encodeURIComponent(agentAddress(item))} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-slate-950 px-2.5 text-[10px] font-semibold text-white">Open Evechain Console <ExternalLink size={11}/></a>
+                      <button type="button" onClick={() => void copyCommand(installCommand(item), "Install command")} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-[10px] font-semibold text-slate-700"><Copy size={11}/> Copy install command</button>
+                      <button type="button" onClick={() => void copyCommand(publicNetworkCommand(item), "Port exposure command")} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-[10px] font-semibold text-slate-700"><Copy size={11}/> Copy public-network command</button>
+                      <button type="button" onClick={() => void copyCommand("cat ~/.config/evechain-node/setup-token", "Setup-token command")} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-[10px] font-semibold text-slate-700"><Copy size={11}/> Copy setup-token command</button>
+                    </div>
+                    <p className="mt-2 text-[10px] leading-5 text-slate-500">Run the install command in this Codespace terminal when automatic setup was not selected or this is an existing workspace. Then run the public-network command to expose the Agent, RPC and P2P ports; GitHub may enforce visibility policies. The setup token is shown only inside the Codespace terminal. The Console link works after port 8787 is public.</p>
+                    {copyMessage ? <p className="mt-1 text-[10px] text-slate-600" role="status">{copyMessage}</p> : null}
                   </div>
                 </article>
               ))}
