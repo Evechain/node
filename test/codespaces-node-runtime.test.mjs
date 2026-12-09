@@ -21,7 +21,8 @@ test("Codespaces installs only the Evechain runtime controller before the user d
   assert.match(installCase, /start_agent/);
   assert.match(installCase, /start_watchdog/);
   assert.match(installCase, /start_deployment_agent/);
-  assert.doesNotMatch(installCase, /build_core|bootstrap-beta-node\.mjs/,
+  assert.match(installCase, /prepare_agent_runtime/);
+  assert.doesNotMatch(installCase, /install_tools|build_core|bootstrap-beta-node\.mjs/,
     "the Dev Container lifecycle must not compile Core or create a node before explicit deployment");
   assert.match(bootstrap, /deploy\)/);
   assert.match(bootstrap, /build_core/);
