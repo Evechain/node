@@ -11,7 +11,7 @@ const required = [
   "app/console/page.tsx", "app/console/operator-console.tsx", "app/console/operator-console-markup.tsx",
   "app/loading.tsx", "app/components/evechain-loader.tsx", "app/components/daytona-sandbox-manager.tsx", "app/components/free-vps-directory.tsx",
   "app/components/site-header.tsx", "app/components/site-footer.tsx", "app/components/account-access.tsx",
-  "app/components/provider-logo.tsx", "app/components/deploy-wizard.tsx", "app/components/provider-connections-panel.tsx", "app/components/service-status.tsx",
+  "app/components/provider-logo.tsx", "app/components/deploy-wizard.tsx", "app/components/deploy-workspace.tsx", "app/components/provider-connections-panel.tsx", "app/components/service-status.tsx",
   "app/components/dashboard-panel.tsx", "app/components/deployment-center.tsx", "app/components/search-panel.tsx",
   "app/components/ui/button.tsx", "app/components/ui/badge.tsx",
   "app/api/account/register/route.js", "app/api/account/login/route.js", "app/api/account/session/route.js",
@@ -77,6 +77,7 @@ test("the twenty-one-provider compute showcase is progressive and appears in one
   const providersPage = await fs.readFile(path.join(root, "app/providers/page.tsx"), "utf8");
   const deploy = await fs.readFile(path.join(root, "app/deploy/page.tsx"), "utf8");
   const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
+  const deployWorkspace = await fs.readFile(path.join(root, "app/components/deploy-workspace.tsx"), "utf8");
   const dashboard = await fs.readFile(path.join(root, "app/components/dashboard-panel.tsx"), "utf8");
   const adapters = await fs.readFile(path.join(root, "lib/cloud-providers-extra.mjs"), "utf8");
   assert.ok(loader.includes("evechain-mark.svg"));
@@ -89,6 +90,13 @@ test("the twenty-one-provider compute showcase is progressive and appears in one
   assert.ok(directory.includes('"Free"'));
   assert.ok(providersPage.includes("FreeVpsDirectory"));
   assert.ok(!deploy.includes("FreeVpsDirectory"));
+  assert.ok(deploy.includes("DeployWorkspace"));
+  assert.ok(deployWorkspace.includes("/api/deployments?limit=10"));
+  assert.ok(deployWorkspace.includes("/api/deployment/capabilities"));
+  assert.ok(deployWorkspace.includes("setInterval"));
+  assert.ok(deployWorkspace.includes("Check launch readiness"));
+  assert.ok(deployWorkspace.includes("noServerCreated"));
+  assert.ok(deployWorkspace.includes("chargesIncurred"));
   assert.ok(dashboard.includes("Browse VPS providers"));
   assert.ok(!dashboard.includes("providers.map"));
   assert.ok(wizard.includes("new URLSearchParams(window.location.search)"));
