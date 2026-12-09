@@ -131,6 +131,20 @@ export default function DeployWizard() {
 
   useEffect(() => {
     let active = true;
+    const searchParams = new URLSearchParams(window.location.search);
+    const requestedId = searchParams.get("provider");
+    const connectionError = searchParams.get("connection_error");
+    if (connectionError) {
+      setError(connectionError);
+      setProviderCheckIssue(connectionError);
+      searchParams.delete("connection_error");
+      const remainingQuery = searchParams.toString();
+      window.history.replaceState(
+        window.history.state,
+        "",
+        window.location.pathname + (remainingQuery ? "?" + remainingQuery : "") + window.location.hash
+      );
+    }
     async function load() {
       try {
         const [capsResponse, providerResponse] = await Promise.all([
@@ -142,12 +156,11 @@ export default function DeployWizard() {
         if (!active) return;
         setCanProvision(Boolean(caps?.provisioningEnabled));
         const available: Provider[] = Array.isArray(providerData.providers) ? providerData.providers : [];
-        const requestedId = new URLSearchParams(window.location.search).get("provider");
         const requestedProvider = available.find(provider =>
           provider.id === requestedId && provider.accountInspection === true
         );
         setSelected(requestedProvider || null);
-        setProviderCheckIssue("");
+        setProviderCheckIssue(connectionError || "");
         if (requestedProvider?.connected) {
           const savedResponse = await fetch("/api/providers/" + encodeURIComponent(requestedProvider.id) + "/connection", { cache: "no-store" });
           const savedData = await savedResponse.json().catch(() => ({}));
@@ -274,28 +287,14 @@ export default function DeployWizard() {
     setDaytonaOAuthConnecting(false);
   }
 
-  async function connectGitHubCodespaces() {
+  function connectGitHubCodespaces() {
     if (!selected || selected.id !== "github-codespaces" || githubCodespacesConnecting) return;
     setGitHubCodespacesConnecting(true);
     setProviderCheckIssue("");
     setError("");
-    try {
-      const response = await fetch("/api/providers/github-codespaces/oauth/start", {
-        method: "POST",
-        headers: { accept: "application/json" },
-        cache: "no-store"
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || typeof data.authorizationUrl !== "string") {
-        throw new Error(data.error || "GitHub Codespaces sign-in could not be started.");
-      }
-      window.location.assign(data.authorizationUrl);
-    } catch (cause) {
-      const detail = cause instanceof Error ? cause.message : "GitHub Codespaces sign-in failed.";
-      setProviderCheckIssue(detail);
-      setError(detail);
-      setGitHubCodespacesConnecting(false);
-    }
+    // Use a top-level navigation to the server route. It sets the HttpOnly
+    // OAuth state cookie and redirects to GitHub in the same browser flow.
+    window.location.assign("/api/providers/github-codespaces/oauth/start");
   }
 
   async function verify(event: FormEvent<HTMLFormElement>) {
