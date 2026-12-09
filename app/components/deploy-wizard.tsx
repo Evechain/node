@@ -153,6 +153,7 @@ export default function DeployWizard() {
         cache: "no-store"
       });
       const start = await startResponse.json().catch(() => ({}));
+      if (daytonaOAuthGeneration.current !== generation) return;
       if (!startResponse.ok) throw new Error(start.error || "Daytona sign-in could not be started.");
       setDaytonaOAuthFlow(start);
 
