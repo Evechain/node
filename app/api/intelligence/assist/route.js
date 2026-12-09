@@ -10,7 +10,8 @@ import {
   getCachedEveGuidance,
   saveEveGuidance,
   providerSetupCacheKey,
-  EVE_GUIDANCE_CACHE_TTL_MS
+  EVE_GUIDANCE_CACHE_TTL_MS,
+  EVE_GUIDANCE_CACHE_VERSION
 } from "../../../../lib/eve-guidance-cache.mjs";
 
 export const runtime = "nodejs";
@@ -184,7 +185,7 @@ export async function POST(request) {
       ? await saveEveGuidance(env.DB, {
           cacheKey: setupCacheKey,
           providerId: provider.id,
-          version: "provider-setup-v2",
+          version: EVE_GUIDANCE_CACHE_VERSION,
           answer: result.answer,
           model: result.model || result.provider || null,
           ttlMs: EVE_GUIDANCE_CACHE_TTL_MS

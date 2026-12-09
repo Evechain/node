@@ -49,6 +49,7 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.match(migration, /eve_intelligence_guidance_cache/);
   assert.match(cacheTest, /cached globally by provider and guidance version/);
   assert.match(assist, /providerSetupCacheKey/);
+  assert.match(assist, /EVE_GUIDANCE_CACHE_VERSION/);
   assert.match(assist, /kind !== "provider_setup"/);
   assert.match(insight, /SAVED GUIDE/);
   assert.match(insight, /SAVED FOR NEXT TIME/);
