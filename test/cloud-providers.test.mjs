@@ -99,7 +99,7 @@ test("Daytona verifies project keys, lists Linux sandboxes and creates persisten
     assert.equal(inspected.catalogMode, "sandboxes");
     assert.equal(inspected.sandboxes.length, 1);
     assert.equal(inspected.sandboxes[0].id, "sbx_daytona_1234");
-    assert.equal(inspected.sandboxes[0].cpu, 1);
+    assert.equal(inspected.sandboxes[0].vcpus, 2);
     assert.equal(inspected.defaultImage.id, "img_ubuntu_2204");
 
     const created = await runProviderSessionAction("daytona", token, "createSandbox", {
