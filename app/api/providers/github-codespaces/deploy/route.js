@@ -2,10 +2,19 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { enforceRateLimit } from "../../../../../lib/deployment-runtime.mjs";
 import { accountSchemaReady, getAccountFromRequest, requireSameOrigin } from "../../../../../lib/account-auth.mjs";
 import { getProviderConnectionCredential } from "../../../../../lib/provider-connections.mjs";
-import { getGitHubCodespace, validateGitHubCodespacesToken } from "../../../../../lib/github-codespaces.mjs";
+import {
+  actOnGitHubCodespace,
+  getGitHubCodespace,
+  validateGitHubCodespacesToken
+} from "../../../../../lib/github-codespaces.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const QUEUE_TTL_MS = 45 * 60 * 1000;
+const AGENT_START_GRACE_MS = 25 * 1000;
+const AGENT_WAKE_INTERVAL_MS = 90 * 1000;
+const AGENT_WAKE_LIMIT = 3;
 
 function json(payload, status = 200) {
   return Response.json(payload, {
@@ -27,7 +36,7 @@ async function authorized(request, scope, maximum) {
 
 function validCodespaceName(value) {
   const name = String(value || "").trim();
-  if (!/^[a-z0-9-]{6,80}$/i.test(name)) throw Object.assign(new Error("Choose one valid running Codespace."), { status: 400 });
+  if (!/^[a-z0-9-]{6,80}$/i.test(name)) throw Object.assign(new Error("Choose one valid GitHub Codespace."), { status: 400 });
   return name;
 }
 
@@ -47,23 +56,144 @@ function publicJob(row) {
   };
 }
 
+async function getJob(env, accountId, requestedName) {
+  const columns = "job_id,codespace_name,status,stage,message,created_at,updated_at,expires_at,agent_last_seen_at,wake_attempts,last_wake_at";
+  return requestedName
+    ? env.DB.prepare(
+        "SELECT " + columns + " FROM evechain_codespaces_node_jobs WHERE account_id=? AND codespace_name=? ORDER BY created_at DESC LIMIT 1"
+      ).bind(accountId, requestedName).first()
+    : env.DB.prepare(
+        "SELECT " + columns + " FROM evechain_codespaces_node_jobs WHERE account_id=? ORDER BY created_at DESC LIMIT 1"
+      ).bind(accountId).first();
+}
+
+async function refreshExpiredJob(env, row) {
+  const now = Date.now();
+  if (row.status !== "queued" || Number(row.expires_at || 0) > now) return row;
+  await env.DB.prepare(
+    "UPDATE evechain_codespaces_node_jobs SET status='failed',stage='queue_expired',message=?,updated_at=? " +
+    "WHERE job_id=? AND status='queued' AND expires_at<=?"
+  ).bind(
+    "This deployment request expired before a Codespaces agent claimed it. Evechain has closed the stale queue entry; submit a new request to restart the verified workspace automatically.",
+    now, row.job_id, now
+  ).run();
+  return getJob(env, row.account_id, row.codespace_name);
+}
+
+async function recoverQueuedAgent(env, credential, row) {
+  const now = Date.now();
+  if (!row || row.status !== "queued") return row;
+  if (Number(row.expires_at || 0) <= now) return refreshExpiredJob(env, row);
+
+  const createdAt = Number(row.created_at || now);
+  const lastSeen = Number(row.agent_last_seen_at || 0);
+  const lastWake = Number(row.last_wake_at || 0);
+  const attempts = Number(row.wake_attempts || 0);
+  if (now - createdAt < AGENT_START_GRACE_MS) return row;
+  if (lastSeen > 0 && now - lastSeen < 30_000) return row;
+  if (lastWake > 0 && now - lastWake < AGENT_WAKE_INTERVAL_MS) return row;
+
+  if (attempts >= AGENT_WAKE_LIMIT) {
+    if (lastWake > 0 && now - lastWake >= AGENT_WAKE_INTERVAL_MS) {
+      await env.DB.prepare(
+        "UPDATE evechain_codespaces_node_jobs SET status='failed',stage='agent_not_started',message=?,updated_at=? " +
+        "WHERE job_id=? AND status='queued' AND wake_attempts>=?"
+      ).bind(
+        "GitHub accepted the workspace wake requests, but the Evechain startup agent did not check in. Evechain stopped retrying to avoid repeatedly interrupting the Codespace. Check GitHub Codespaces availability and submit a fresh deployment request.",
+        now, row.job_id, AGENT_WAKE_LIMIT
+      ).run();
+      return getJob(env, row.account_id, row.codespace_name);
+    }
+    return row;
+  }
+
+  const wakeAt = now;
+  const nextAttempt = attempts + 1;
+  const claimed = await env.DB.prepare(
+    "UPDATE evechain_codespaces_node_jobs SET last_wake_at=?,wake_attempts=?,stage='recovering_agent',message=?,updated_at=? " +
+    "WHERE job_id=? AND status='queued' AND wake_attempts=? AND last_wake_at=? AND agent_last_seen_at=?"
+  ).bind(
+    wakeAt,
+    nextAttempt,
+    "Evechain is checking the selected Codespace and automatically recovering its deployment agent. No terminal action is required.",
+    now,
+    row.job_id,
+    attempts,
+    lastWake,
+    lastSeen
+  ).run();
+
+  if (Number(claimed.meta?.changes || 0) !== 1) {
+    return getJob(env, row.account_id, row.codespace_name);
+  }
+
+  try {
+    const current = await getGitHubCodespace(credential, row.codespace_name);
+    if (!current) throw new Error("GitHub did not return the selected Codespace.");
+    const state = String(current.status || "").toLowerCase();
+
+    if (state === "shutdown") {
+      await actOnGitHubCodespace(credential, "startSandbox", row.codespace_name);
+      await env.DB.prepare(
+        "UPDATE evechain_codespaces_node_jobs SET stage='starting_codespace',message=?,updated_at=? WHERE job_id=? AND status='queued'"
+      ).bind(
+        "Evechain has resumed the selected GitHub Codespace. Its startup hook will launch the deployment agent automatically.",
+        Date.now(), row.job_id
+      ).run();
+    } else if (state === "available") {
+      await actOnGitHubCodespace(credential, "stopSandbox", row.codespace_name);
+      await env.DB.prepare(
+        "UPDATE evechain_codespaces_node_jobs SET stage='recovering_agent',message=?,updated_at=? WHERE job_id=? AND status='queued'"
+      ).bind(
+        "The selected Codespace is running but has not checked in its agent. Evechain is restarting the workspace so its startup hook can relaunch the agent.",
+        Date.now(), row.job_id
+      ).run();
+    } else if (["starting", "creating", "queued", "stopping"].includes(state)) {
+      await env.DB.prepare(
+        "UPDATE evechain_codespaces_node_jobs SET stage='starting_codespace',message=?,updated_at=? WHERE job_id=? AND status='queued'"
+      ).bind(
+        "GitHub is preparing the selected Codespace. Evechain is waiting for its startup agent to connect.",
+        Date.now(), row.job_id
+      ).run();
+    } else {
+      throw new Error("GitHub reports the selected Codespace state as " + (state || "unknown") + ".");
+    }
+  } catch (error) {
+    const detail = String(error instanceof Error ? error.message : "GitHub did not accept the workspace recovery request.").slice(0, 220);
+    await env.DB.prepare(
+      "UPDATE evechain_codespaces_node_jobs SET stage='agent_wake_retry',message=?,updated_at=? WHERE job_id=? AND status='queued'"
+    ).bind(
+      "Evechain could not complete this automatic Codespace wake attempt: " + detail + ". It will retry automatically.",
+      Date.now(), row.job_id
+    ).run();
+  }
+
+  return getJob(env, row.account_id, row.codespace_name);
+}
+
+async function startCodespaceIfStopped(credential, codespace) {
+  const state = String(codespace.status || "").toLowerCase();
+  if (state === "shutdown") {
+    return actOnGitHubCodespace(credential, "startSandbox", codespace.name);
+  }
+  if (["available", "starting", "creating", "queued", "stopping"].includes(state)) return codespace;
+  throw Object.assign(
+    new Error("GitHub reports this Codespace as " + (state || "unavailable") + ". Choose an available Evechain/node workspace."),
+    { status: 409 }
+  );
+}
+
 export async function GET(request) {
   try {
-    const { env, account } = await authorized(request, "github-codespaces-deploy-status", 40);
+    const { env, account, credential } = await authorized(request, "github-codespaces-deploy-status", 40);
     const requestedName = new URL(request.url).searchParams.get("codespaceName");
-    const row = requestedName
-      ? await env.DB.prepare(
-          "SELECT job_id,codespace_name,status,stage,message,created_at,updated_at " +
-          "FROM evechain_codespaces_node_jobs WHERE account_id=? AND codespace_name=? " +
-          "ORDER BY created_at DESC LIMIT 1"
-        ).bind(account.id, validCodespaceName(requestedName)).first()
-      : await env.DB.prepare(
-          "SELECT job_id,codespace_name,status,stage,message,created_at,updated_at " +
-          "FROM evechain_codespaces_node_jobs WHERE account_id=? " +
-          "ORDER BY created_at DESC LIMIT 1"
-        ).bind(account.id).first();
+    const row = await getJob(env, account.id, requestedName ? validCodespaceName(requestedName) : "");
     if (!row) return json({ job: null });
-    return json({ job: publicJob(row) });
+    let current = await refreshExpiredJob(env, row);
+    if (current?.status === "queued") {
+      current = await recoverQueuedAgent(env, credential, current);
+    }
+    return json({ job: current ? publicJob(current) : null });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Codespaces deployment status could not be loaded.";
     return json({ error: message }, error.status || 503);
@@ -84,13 +214,10 @@ export async function POST(request) {
     const profile = await validateGitHubCodespacesToken(credential);
     const codespace = await getGitHubCodespace(credential, name);
     if (!codespace) return json({ error: "GitHub did not return the selected Codespace." }, 404);
-    if (codespace.status !== "available") {
-      return json({ error: "Start the selected Codespace in GitHub first, then refresh this page. Evechain only deploys into an active Codespace." }, 409);
-    }
     if (String(codespace.repository || "").toLowerCase() !== "evechain/node" ||
         normalizeBranch(codespace.branch) !== "main") {
       return json({
-        error: "The selected Codespace must be running from Evechain/node on the main branch so the verified Evechain Dev Container and deployment agent are present."
+        error: "The selected Codespace must use Evechain/node on main so its trusted startup agent is available."
       }, 422);
     }
 
@@ -98,12 +225,17 @@ export async function POST(request) {
     await env.DB.prepare(
       "UPDATE evechain_codespaces_node_jobs SET status='failed',stage='queue_expired',message=?,updated_at=? " +
       "WHERE account_id=? AND status='queued' AND expires_at<=?"
-    ).bind("The Codespace agent did not receive this deployment request before it expired. Start the Codespace and deploy again.", now, account.id, now).run();
+    ).bind(
+      "This deployment request expired before an agent claimed it. Evechain has closed the stale request.",
+      now, account.id, now
+    ).run();
+
     const existing = await env.DB.prepare(
-      "SELECT job_id,codespace_name,status,stage,message,created_at,updated_at " +
+      "SELECT job_id,codespace_name,status,stage,message,created_at,updated_at,expires_at " +
       "FROM evechain_codespaces_node_jobs WHERE account_id=? AND status IN ('queued','running') " +
       "ORDER BY created_at DESC LIMIT 1"
     ).bind(account.id).first();
+
     if (existing) {
       if (existing.codespace_name !== name) {
         return json({
@@ -111,18 +243,34 @@ export async function POST(request) {
           activeJob: publicJob(existing)
         }, 409);
       }
-      return json({ accepted: true, job: publicJob(existing), reused: true }, 202);
+      if (existing.status === "queued") {
+        await env.DB.prepare(
+          "UPDATE evechain_codespaces_node_jobs SET expires_at=MAX(expires_at,?),message=?,updated_at=? WHERE job_id=? AND status='queued'"
+        ).bind(
+          now + QUEUE_TTL_MS,
+          "Evechain is reusing your existing request and will wake the selected Codespace automatically.",
+          now, existing.job_id
+        ).run();
+        await startCodespaceIfStopped(credential, codespace);
+      }
+      const refreshed = await getJob(env, account.id, name);
+      return json({ accepted: true, job: publicJob(refreshed || existing), reused: true }, 202);
     }
 
+    await startCodespaceIfStopped(credential, codespace);
+    const activeNow = String(codespace.status || "").toLowerCase() === "available";
     const jobId = crypto.randomUUID();
-    const message = "Deployment request queued. Waiting for the selected Codespace agent to pick it up.";
+    const message = activeNow
+      ? "Deployment request accepted. Evechain is checking the Codespace agent."
+      : "Deployment request accepted. Evechain is waking the selected Codespace and will launch its agent automatically.";
     await env.DB.prepare(
       "INSERT INTO evechain_codespaces_node_jobs " +
       "(job_id,account_id,codespace_name,github_user_id,status,stage,message,created_at,updated_at,expires_at) " +
       "VALUES (?,?,?,?,?,?,?,?,?,?)"
     ).bind(
-      jobId, account.id, name, profile.id, "queued", "waiting_for_agent",
-      message, now, now, now + 30 * 60 * 1000
+      jobId, account.id, name, profile.id, "queued",
+      activeNow ? "waiting_for_agent" : "starting_codespace",
+      message, now, now, now + QUEUE_TTL_MS
     ).run();
 
     return json({
@@ -132,14 +280,14 @@ export async function POST(request) {
         id: jobId,
         codespaceName: name,
         status: "queued",
-        stage: "waiting_for_agent",
+        stage: activeNow ? "waiting_for_agent" : "starting_codespace",
         message,
         createdAt: now,
         updatedAt: now
       }
     }, 202);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Evechain could not queue the Codespaces deployment.";
+    const message = error instanceof Error ? error.message : "Evechain could not start the Codespaces deployment.";
     return json({ error: message, accepted: false }, error.status || 422);
   }
 }
