@@ -272,7 +272,7 @@ test("Daytona v0 keeps a valid organization key connected when optional VM quota
     assert.equal(result.account.organizationId, "org-no-limits");
     assert.equal(result.canDeleteSandbox, true);
     assert.equal(result.canCreateSandbox, false);
-    assert.match(result.sandboxClassAvailabilityError, /organization read\\/limits access/);
+    assert.ok(result.sandboxClassAvailabilityError.includes("organization read/limits access"));
     assert.equal(result.snapshots.length, 0);
     assert.ok(calls.some(call => call.target.endsWith("/api-keys/current")));
   } finally {
