@@ -140,24 +140,24 @@ export default function DaytonaSandboxManager({
         setSandboxes(current => [result.sandbox, ...current.filter(item => item.id !== result.sandbox.id)]);
         setAcknowledgeUsage(false);
         setNotice(apiVersion === "v2"
-          ? "Daytona created your persistent Linux sandbox. Evechain Core and the Beta node runtime are not installed automatically."
-          : "Daytona created your Linux VM. Evechain Core and the Beta node runtime are not installed automatically.");
+          ? "I've created your persistent Linux sandbox. Evechain Core and the Beta node runtime are not installed automatically."
+          : "I've created your Linux VM. Evechain Core and the Beta node runtime are not installed automatically.");
       } else if (action === "deleteSandbox" && result?.deleted) {
         setSandboxes(current => current.filter(item => item.id !== result.id));
-        setNotice(apiVersion === "v2" ? "Daytona sandbox deleted." : "Daytona VM deleted.");
+        setNotice(apiVersion === "v2" ? "I've deleted the Daytona sandbox." : "I've deleted the Daytona VM.");
       } else if (result?.id) {
         setSandboxes(current => [result, ...current.filter(item => item.id !== result.id)]);
         const messages: Record<string, string> = {
-          sandboxStatus: apiVersion === "v2" ? "Daytona sandbox status refreshed." : "Daytona VM status refreshed.",
-          startSandbox: apiVersion === "v2" ? "Daytona sandbox start requested." : "Daytona VM start requested.",
-          resumeSandbox: apiVersion === "v2" ? "Daytona sandbox resumed." : "Daytona VM resumed.",
-          pauseSandbox: apiVersion === "v2" ? "Daytona sandbox paused. Its memory and filesystem state are preserved." : "Daytona VM paused. Its memory and filesystem state are preserved.",
-          stopSandbox: apiVersion === "v2" ? "Daytona sandbox stopped. Its filesystem is preserved; memory state is cleared." : "Daytona VM stopped. Its filesystem is preserved; memory state is cleared."
+          sandboxStatus: apiVersion === "v2" ? "I've refreshed the Daytona sandbox status." : "I've refreshed the Daytona VM status.",
+          startSandbox: apiVersion === "v2" ? "I've sent the request to start your Daytona sandbox." : "I've sent the request to start your Daytona VM.",
+          resumeSandbox: apiVersion === "v2" ? "I've resumed your Daytona sandbox." : "I've resumed your Daytona VM.",
+          pauseSandbox: apiVersion === "v2" ? "I've paused your Daytona sandbox. Its memory and filesystem state are preserved." : "I've paused your Daytona VM. Its memory and filesystem state are preserved.",
+          stopSandbox: apiVersion === "v2" ? "I've stopped your Daytona sandbox. Its filesystem is preserved; memory state is cleared." : "I've stopped your Daytona VM. Its filesystem is preserved; memory state is cleared."
         };
-        setNotice(messages[action] || "Daytona VM operation completed.");
+        setNotice(messages[action] || "I've completed the Daytona VM operation.");
       } else {
         await refresh();
-        setNotice("Daytona operation completed.");
+        setNotice("I've completed the Daytona operation.");
       }
       window.dispatchEvent(new Event("evechain-provider-connections-changed"));
     } catch (cause) {
@@ -194,7 +194,7 @@ export default function DaytonaSandboxManager({
         status={busy ? "running" : error || catalogErrors ? "error" : notice ? "success" : null}
         title={busy ? operationTitle : error || catalogErrors ? "Daytona operation needs attention" : "Daytona operation complete"}
         message={busy
-          ? "Evechain is carrying out this request with your connected Daytona project."
+          ? "I'm carrying out this request using your connected Daytona project."
           : error || catalogErrors || notice}
         onDismiss={() => {
           setError("");
