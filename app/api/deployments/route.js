@@ -144,10 +144,23 @@ function planMetrics(plan, regionId = "") {
   const vcpus = Number(plan.vcpus || 0);
   const memoryGb = Number(plan.memoryGb || (Number(plan.memoryMb || 0) / 1024) || 0);
   const diskGb = Number(plan.diskGb || 0);
-  const regionalPrice = regionId && plan.priceByRegion ? plan.priceByRegion[regionId] : null;
-  const monthly = Number(regionalPrice?.monthly ?? plan.priceMonthly ?? 0);
-  const hourly = Number(regionalPrice?.hourly ?? plan.priceHourly ?? 0);
-  return { vcpus, memoryGb, diskGb, monthly, hourly };
+  if (plan.priceByRegion && regionId) {
+    const regionalPrice = plan.priceByRegion[regionId];
+    return {
+      vcpus,
+      memoryGb,
+      diskGb,
+      monthly: Number(regionalPrice?.monthly || 0),
+      hourly: Number(regionalPrice?.hourly || 0)
+    };
+  }
+  return {
+    vcpus,
+    memoryGb,
+    diskGb,
+    monthly: Number(plan.priceMonthly || 0),
+    hourly: Number(plan.priceHourly || 0)
+  };
 }
 
 function providerCatalog(providerId, providerResult) {
