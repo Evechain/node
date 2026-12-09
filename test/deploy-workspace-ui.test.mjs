@@ -43,14 +43,19 @@ test("EVE operation feedback uses a draggable intelligence sheet and embedded di
   assert.match(overlay, /onPointerMove={moveDrag}/);
   assert.match(overlay, /onPointerUp={endDrag}/);
   assert.match(overlay, /DRAG UP TO EXPAND/);
-  assert.match(overlay, /eve-intelligence-visual/);
-  assert.match(overlay, /eve-intelligence-orbit/);
+  assert.match(overlay, /variant === "intelligence"/);
+  assert.match(overlay, /eve-generation-preview/);
+  assert.match(overlay, /eve-generation-shimmer/);
+  assert.match(overlay, /LoaderCircle/);
   assert.match(overlay, /eve-error-field/);
   assert.match(overlay, /aria-label="Copy complete error details"/);
-  assert.doesNotMatch(overlay, /animate-spin|toast-progress-fill|Operation in progress/);
+  assert.match(overlay, /variant = "standard"/);
+  assert.doesNotMatch(overlay, /eve-intelligence-orbit|eve-intelligence-visual|toast-progress-fill|Operation in progress/);
+  const search = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
+  assert.match(search, /<OperationOverlay\\s+variant="intelligence"/);
 
   assert.match(styles, /@keyframes eve-sheet-arrive/);
-  assert.match(styles, /@keyframes eve-orbit-one/);
+  assert.match(styles, /@keyframes eve-generation-sweep/);
   assert.match(styles, /\.eve-operation-sheet-expanded/);
   assert.match(styles, /\.eve-error-field/);
   assert.match(styles, /prefers-reduced-motion: reduce/);

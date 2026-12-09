@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   Bot,
+  LoaderCircle,
   Check,
   CheckCircle2,
   Copy,
@@ -19,6 +20,7 @@ type OperationOverlayProps = {
   actionLabel?: string;
   onAction?: () => void;
   onDismiss?: () => void;
+  variant?: "standard" | "intelligence";
 };
 
 export default function OperationOverlay({
@@ -27,7 +29,8 @@ export default function OperationOverlay({
   message = "",
   actionLabel,
   onAction,
-  onDismiss
+  onDismiss,
+  variant = "standard"
 }: OperationOverlayProps) {
   const [dismissedKey, setDismissedKey] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
@@ -235,22 +238,30 @@ export default function OperationOverlay({
 
         <div className="eve-operation-content flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-5 sm:px-7 sm:py-6">
           {running ? (
-            <div className="mx-auto flex w-full max-w-[700px] flex-col items-center py-2 text-center sm:py-4">
-              <div className="eve-intelligence-visual" role="img" aria-label="EVE Intelligence is processing your request">
-                <span className="eve-intelligence-aura"/>
-                <span className="eve-intelligence-orbit eve-intelligence-orbit-one"/>
-                <span className="eve-intelligence-orbit eve-intelligence-orbit-two"/>
-                <span className="eve-intelligence-orbit eve-intelligence-orbit-three"/>
-                <span className="eve-intelligence-node eve-intelligence-node-one"/>
-                <span className="eve-intelligence-node eve-intelligence-node-two"/>
-                <span className="eve-intelligence-node eve-intelligence-node-three"/>
-                <span className="eve-intelligence-core"><Bot size={36} strokeWidth={1.5}/></span>
+            variant === "intelligence" ? (
+              <div className="mx-auto flex w-full max-w-[700px] flex-col items-center py-2 text-center sm:py-4">
+                <div className="eve-generation-preview" role="img" aria-label="EVE Intelligence is preparing an answer">
+                  <span className="eve-generation-light eve-generation-light-one"/>
+                  <span className="eve-generation-light eve-generation-light-two"/>
+                  <span className="eve-generation-light eve-generation-light-three"/>
+                  <span className="eve-generation-grid"/>
+                  <span className="eve-generation-shimmer"/>
+                  <span className="eve-generation-brand"><Bot size={13}/><span>EVE INTELLIGENCE</span></span>
+                  <span className="eve-generation-live"><span/> GENERATING</span>
+                  <span className="eve-generation-caption">I'm putting this together for you</span>
+                </div>
+                <h3 className="mt-5 text-lg font-semibold tracking-tight text-slate-950 dark:text-white sm:text-2xl">I'm thinking through this</h3>
+                <p id="eve-operation-message" aria-live="polite" className="mt-2 max-w-2xl whitespace-pre-wrap break-words text-xs leading-6 text-slate-600 dark:text-slate-300 sm:mt-3 sm:text-sm sm:leading-7">{message || "I'm processing your request and preparing an answer."}</p>
               </div>
-              <p className="mt-3 text-[9px] font-extrabold tracking-[.24em] text-blue-700 dark:text-blue-300 sm:mt-4">EVE INTELLIGENCE</p>
-              <h3 className="mt-1.5 text-lg font-semibold tracking-tight text-slate-950 dark:text-white sm:text-2xl">I'm thinking through this</h3>
-              <p id="eve-operation-message" aria-live="polite" className="mt-2 max-w-2xl whitespace-pre-wrap break-words text-xs leading-6 text-slate-600 dark:text-slate-300 sm:mt-3 sm:text-sm sm:leading-7">{message || "I'm processing your request and waiting for the service to respond."}</p>
-              <p className="mt-4 text-[9px] font-medium tracking-[.04em] text-slate-400 sm:mt-5 sm:text-[10px]">I'm working in the background. This view updates when I have a result.</p>
-            </div>
+            ) : (
+              <div className="mx-auto flex w-full max-w-[700px] flex-col items-center py-3 text-center sm:py-5">
+                <span className="grid size-16 place-items-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                  <LoaderCircle size={31} className="animate-spin" aria-hidden="true"/>
+                </span>
+                <h3 className="mt-4 text-base font-semibold tracking-tight text-slate-950 dark:text-white sm:text-lg">I'm working on this for you</h3>
+                <p id="eve-operation-message" aria-live="polite" className="mt-2 max-w-2xl whitespace-pre-wrap break-words text-xs leading-6 text-slate-600 dark:text-slate-300 sm:text-sm sm:leading-7">{message || "I'm processing your request and waiting for the service to respond."}</p>
+              </div>
+            )
           ) : failed ? (
             <div className="mx-auto flex w-full max-w-[820px] flex-col gap-3 sm:gap-4">
               <div>

@@ -1529,10 +1529,9 @@ html.dark .eve-nav-subtext { color: #8494a9; }
 }
 
 
-/* EVE Intelligence bottom sheet and ambient thinking visual */
-.eve-operation-backdrop {
-  animation: eve-backdrop-arrive 220ms ease-out both;
-}
+/* EVE Intelligence image-generation-style working canvas.
+   The premium canvas is rendered only by the intelligence overlay variant. */
+.eve-operation-backdrop { animation: eve-backdrop-arrive 220ms ease-out both; }
 .eve-operation-sheet {
   height: min(76dvh, 760px);
   max-height: calc(100dvh - max(12px, env(safe-area-inset-top)));
@@ -1542,101 +1541,110 @@ html.dark .eve-nav-subtext { color: #8494a9; }
   transition: height 320ms cubic-bezier(.2,.8,.2,1), transform 280ms cubic-bezier(.2,.8,.2,1);
   animation: eve-sheet-arrive 340ms cubic-bezier(.2,.85,.25,1) both;
 }
-.eve-operation-sheet-expanded {
-  height: 94dvh;
-}
-.eve-operation-sheet-collapsed {
-  height: min(76dvh, 760px);
-}
-.eve-operation-sheet-dragging {
-  animation: none !important;
-  transition: none !important;
-  will-change: transform;
-}
-.eve-operation-grabber-hit {
-  cursor: grab;
-  -webkit-tap-highlight-color: transparent;
-}
+.eve-operation-sheet-expanded { height: 94dvh; }
+.eve-operation-sheet-collapsed { height: min(76dvh, 760px); }
+.eve-operation-sheet-dragging { animation: none !important; transition: none !important; will-change: transform; }
+.eve-operation-grabber-hit { cursor: grab; -webkit-tap-highlight-color: transparent; }
 .eve-operation-grabber-hit:active { cursor: grabbing; }
 .eve-operation-grabber-hit:hover .eve-operation-grabber { background: #94a3b8; }
-.eve-operation-content {
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-}
-.eve-intelligence-visual {
+.eve-operation-content { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.eve-generation-preview {
   position: relative;
-  display: grid;
-  width: 176px;
-  height: 146px;
-  flex: 0 0 auto;
-  place-items: center;
+  width: min(100%, 560px);
+  aspect-ratio: 16 / 9;
+  min-height: 170px;
+  overflow: hidden;
   isolation: isolate;
+  border: 1px solid rgb(154 184 226 / 28%);
+  border-radius: 25px;
+  background:
+    radial-gradient(ellipse at 18% 22%, rgb(62 111 191 / 75%), transparent 43%),
+    radial-gradient(ellipse at 83% 75%, rgb(89 68 171 / 62%), transparent 42%),
+    linear-gradient(135deg, #0b1424 0%, #142642 48%, #10192d 100%);
+  box-shadow: 0 22px 60px rgb(15 23 42 / 18%), inset 0 1px rgb(255 255 255 / 12%);
 }
-.eve-intelligence-aura {
+.eve-generation-grid {
   position: absolute;
-  width: 112px;
-  height: 112px;
+  inset: 0;
+  z-index: -1;
+  opacity: .16;
+  background-image: linear-gradient(rgb(255 255 255 / 11%) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 11%) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: linear-gradient(135deg, #000 0%, transparent 86%);
+}
+.eve-generation-light {
+  position: absolute;
+  width: 44%;
+  aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(59 130 246 / 25%) 0%, rgb(37 99 235 / 12%) 48%, transparent 74%);
-  filter: blur(5px);
-  animation: eve-aura-breathe 3.2s ease-in-out infinite;
+  filter: blur(35px);
+  opacity: .55;
+  mix-blend-mode: screen;
+  animation: eve-generation-drift 8s ease-in-out infinite alternate;
 }
-.eve-intelligence-orbit {
+.eve-generation-light-one { top: -27%; left: 5%; background: #60a5fa; }
+.eve-generation-light-two { right: 2%; bottom: -34%; background: #8b5cf6; animation-delay: -2.5s; }
+.eve-generation-light-three { top: 22%; left: 38%; width: 24%; background: #38bdf8; opacity: .3; animation-delay: -4.5s; }
+.eve-generation-shimmer {
   position: absolute;
-  border: 1px solid rgb(59 130 246 / 25%);
-  border-radius: 50%;
-  box-shadow: inset 0 0 14px rgb(59 130 246 / 4%), 0 0 14px rgb(59 130 246 / 5%);
+  z-index: 1;
+  inset: -70% -35%;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 39%, rgb(255 255 255 / 3%) 45%, rgb(255 255 255 / 20%) 50%, rgb(255 255 255 / 4%) 55%, transparent 61%);
+  transform: translateX(-42%);
+  animation: eve-generation-sweep 3.4s ease-in-out infinite;
 }
-.eve-intelligence-orbit-one {
-  width: 148px;
-  height: 70px;
-  transform: rotate(-29deg);
-  animation: eve-orbit-one 7s linear infinite;
-}
-.eve-intelligence-orbit-two {
-  width: 148px;
-  height: 70px;
-  transform: rotate(42deg);
-  animation: eve-orbit-two 9s linear infinite;
-}
-.eve-intelligence-orbit-three {
-  width: 106px;
-  height: 106px;
-  border-color: rgb(96 165 250 / 18%);
-  border-style: dashed;
-  animation: eve-orbit-three 18s linear infinite;
-}
-.eve-intelligence-core {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  width: 64px;
-  height: 64px;
-  place-items: center;
-  color: #fff;
-  background: radial-gradient(circle at 30% 22%, #355f91 0%, #172b45 58%, #0b1422 100%);
-  border: 1px solid rgb(147 197 253 / 60%);
-  border-radius: 21px;
-  box-shadow: 0 0 0 8px rgb(59 130 246 / 6%), 0 9px 35px rgb(37 99 235 / 22%), inset 0 1px rgb(255 255 255 / 20%);
-  animation: eve-core-breathe 2.8s ease-in-out infinite;
-}
-.eve-intelligence-core svg { filter: drop-shadow(0 0 8px rgb(147 197 253 / 36%)); }
-.eve-intelligence-node {
+.eve-generation-brand {
   position: absolute;
-  z-index: 3;
-  width: 7px;
-  height: 7px;
-  border: 1px solid rgb(191 219 254 / 85%);
+  top: 15px;
+  left: 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 999px;
+  padding: 7px 10px;
+  color: rgb(255 255 255 / 88%);
+  background: rgb(8 17 32 / 35%);
+  backdrop-filter: blur(12px);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .15em;
+}
+.eve-generation-live {
+  position: absolute;
+  top: 17px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: rgb(219 234 254 / 80%);
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: .14em;
+}
+.eve-generation-live > span {
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: #60a5fa;
-  box-shadow: 0 0 12px rgb(59 130 246 / 72%);
+  box-shadow: 0 0 12px #60a5fa;
+  animation: eve-generation-dot 1.8s ease-in-out infinite;
 }
-.eve-intelligence-node-one { top: 25px; left: 31px; animation: eve-node-pulse 2.1s ease-in-out infinite; }
-.eve-intelligence-node-two { right: 23px; top: 53px; width: 5px; height: 5px; animation: eve-node-pulse 2.6s ease-in-out .35s infinite; }
-.eve-intelligence-node-three { bottom: 24px; left: 49px; width: 4px; height: 4px; animation: eve-node-pulse 2.3s ease-in-out .7s infinite; }
-.eve-error-field {
-  box-shadow: 0 2px 5px rgb(15 23 42 / 3%), 0 12px 34px rgb(15 23 42 / 4%);
+.eve-generation-caption {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  left: 18px;
+  color: rgb(255 255 255 / 92%);
+  font-family: "DM Sans Variable","Inter Variable",sans-serif;
+  font-size: clamp(13px, 2vw, 17px);
+  font-weight: 550;
+  letter-spacing: -.02em;
+  text-align: left;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 35%);
 }
+.eve-error-field { box-shadow: 0 2px 5px rgb(15 23 42 / 3%), 0 12px 34px rgb(15 23 42 / 4%); }
 .eve-error-text {
   font-variant-ligatures: none;
   overflow-wrap: anywhere;
@@ -1644,50 +1652,34 @@ html.dark .eve-nav-subtext { color: #8494a9; }
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 transparent;
 }
-@keyframes eve-backdrop-arrive {
-  from { opacity: 0; }
-  to { opacity: 1; }
+@keyframes eve-backdrop-arrive { from { opacity: 0; } to { opacity: 1; } }
+@keyframes eve-sheet-arrive { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes eve-generation-sweep {
+  0% { transform: translateX(-42%); opacity: 0; }
+  18% { opacity: .9; }
+  72% { opacity: .7; }
+  100% { transform: translateX(42%); opacity: 0; }
 }
-@keyframes eve-sheet-arrive {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
+@keyframes eve-generation-drift {
+  from { transform: translate3d(-8%, -5%, 0) scale(.88); }
+  to { transform: translate3d(12%, 10%, 0) scale(1.12); }
 }
-@keyframes eve-aura-breathe {
-  0%, 100% { opacity: .62; transform: scale(.88); }
-  50% { opacity: 1; transform: scale(1.12); }
-}
-@keyframes eve-orbit-one {
-  0% { transform: rotate(-29deg); }
-  100% { transform: rotate(331deg); }
-}
-@keyframes eve-orbit-two {
-  0% { transform: rotate(42deg); }
-  100% { transform: rotate(-318deg); }
-}
-@keyframes eve-orbit-three {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-@keyframes eve-core-breathe {
-  0%, 100% { box-shadow: 0 0 0 7px rgb(59 130 246 / 5%), 0 9px 28px rgb(37 99 235 / 18%), inset 0 1px rgb(255 255 255 / 20%); }
-  50% { box-shadow: 0 0 0 12px rgb(59 130 246 / 9%), 0 12px 42px rgb(37 99 235 / 30%), inset 0 1px rgb(255 255 255 / 25%); }
-}
-@keyframes eve-node-pulse {
-  0%, 100% { opacity: .45; transform: scale(.72); }
-  50% { opacity: 1; transform: scale(1.2); }
+@keyframes eve-generation-dot {
+  0%, 100% { opacity: .45; transform: scale(.8); }
+  50% { opacity: 1; transform: scale(1.18); }
 }
 @media (max-width: 640px) {
   .eve-operation-sheet { height: min(78dvh, 760px); border-radius: 26px 26px 0 0; }
   .eve-operation-sheet-collapsed { height: min(78dvh, 760px); }
   .eve-operation-sheet-expanded { height: 94dvh; }
-  .eve-intelligence-visual { width: 152px; height: 126px; }
-  .eve-intelligence-orbit-one, .eve-intelligence-orbit-two { width: 132px; height: 62px; }
-  .eve-intelligence-orbit-three { width: 94px; height: 94px; }
-  .eve-intelligence-core { width: 58px; height: 58px; border-radius: 19px; }
+  .eve-generation-preview { min-height: 150px; border-radius: 21px; }
+  .eve-generation-brand { top: 11px; left: 11px; padding: 6px 8px; font-size: 7px; }
+  .eve-generation-live { top: 14px; right: 12px; font-size: 7px; }
+  .eve-generation-caption { bottom: 13px; left: 13px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .eve-operation-backdrop, .eve-operation-sheet, .eve-intelligence-aura,
-  .eve-intelligence-orbit, .eve-intelligence-core, .eve-intelligence-node {
+  .eve-operation-backdrop, .eve-operation-sheet, .eve-generation-light,
+  .eve-generation-shimmer, .eve-generation-live > span {
     animation: none !important;
     transition: none !important;
   }

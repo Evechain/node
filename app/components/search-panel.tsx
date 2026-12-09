@@ -385,6 +385,7 @@ export default function SearchPanel() {
   return (
     <>
       <OperationOverlay
+        variant="intelligence"
         status={webResearchBusy ? "running" : webResearchError ? "error" : null}
         title={webResearchBusy ? "I'm analysing this for you" : "I couldn't complete this analysis"}
         message={webResearchBusy
