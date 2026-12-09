@@ -141,15 +141,20 @@ A deployment has explicit states:
 - `creating_server`
 - `server_created`
 - `bootstrapping_os`
-- `installing_core`
+- `installing_dependencies`
+- `building_core`
+- `installing_node_agent`
 - `verifying_beta_network`
 - `creating_node_identity`
+- `configuring_rpc`
 - `starting_node`
 - `waiting_for_sync`
 - `ready`
 - `failed`
 - `cleanup_required`
 - `deleted`
+
+Each transition must append a deployment event with a user-safe message and timestamp. The workspace polls the account-owned deployment record and displays these events as the installation pipeline. Only the `ready` state, reached after verified network identity, a running RPC endpoint, live peer connectivity and synchronization checks, may be shown as **This node is live**.
 
 The browser can close and return without losing the deployment. Persist deployment metadata and non-secret status. A provider credential is retained only after the user explicitly completes account verification, encrypted at rest with a per-record random IV and account/provider-bound authenticated data; never store or transmit a plaintext copy beyond the request that verifies it. The controller must reconcile uncertain provider API outcomes before retrying a create request so a timeout cannot create duplicate billable VMs.
 
