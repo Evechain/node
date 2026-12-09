@@ -6,6 +6,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, ExternalLink, Info, LockKeyhole,
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import EvechainLoader from "./evechain-loader";
+import OperationOverlay from "./operation-overlay";
 import DaytonaSandboxManager from "./daytona-sandbox-manager";
 import { recommendVpsPlan } from "../../lib/vps-recommendations.mjs";
 
@@ -173,7 +174,17 @@ export default function DeployWizard() {
 
   return (
     <>
-      {catalogLoading ? <EvechainLoader fullScreen label="Loading provider connection…"/> : loading ? <EvechainLoader fullScreen label={"Connecting " + (selected?.name || "provider") + " securely…"}/> : null}
+      {catalogLoading ? <EvechainLoader fullScreen label="Loading provider connection…"/> : null}
+      <OperationOverlay
+        status={loading ? "running" : error ? "error" : null}
+        title={loading
+          ? selected?.connected && !editingCredential ? "Disconnecting provider" : "Verifying provider connection"
+          : "Provider connection failed"}
+        message={loading
+          ? "Evechain is securely checking the provider account and updating the saved connection."
+          : error}
+        onDismiss={() => setError("")}
+      />
       <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
         <section id="provider-connection" className="min-w-0 scroll-mt-24">
           {!selected ? <div className="border-y border-slate-200 px-4 py-9 sm:px-6">
@@ -183,7 +194,6 @@ export default function DeployWizard() {
             <Link href="/providers" className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-950 px-4 text-xs font-semibold text-white transition hover:bg-slate-800">
               Browse supported providers <ArrowRight size={14}/>
             </Link>
-            {error ? <p className="mt-4 text-sm text-rose-700" role="alert">{error}</p> : null}
           </div> : <>
             <div className="border-b border-slate-100 px-4 py-6 sm:px-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -219,7 +229,6 @@ export default function DeployWizard() {
               {selected.catalogMode === "notebooks" ? <p className="mt-3 border-t border-amber-200 pt-3 text-[11px] leading-5 text-amber-900">Best-effort compute: the provider may stop the session, restrict networking or discard temporary storage. Continuing is your choice and persistent uptime is not guaranteed.</p> : !canProvision ? <p className="mt-3 border-t border-slate-100 pt-3 text-[11px] leading-5 text-amber-800">No server will be created and no charges will be made until provider creation, startup installation, Core verification and Beta network bootstrap have passed acceptance tests.</p> : null}
             </div> : null}
             {selected.connected && selected.id === "kaggle" ? <p className="mx-4 mb-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-600 sm:mx-6">Kaggle provides temporary notebook sessions, not a persistent VPS. You can run or inspect notebook sessions here, but it cannot host a continuously running Evechain RPC node.</p> : null}
-            {selected.connected && error ? <p className="mx-4 mt-2 text-xs text-rose-700 sm:mx-6" role="alert">{error}</p> : null}
             <div hidden={Boolean(selected.connected) && !editingCredential} className="px-4 py-6 sm:px-6">
               <div className="mb-5 flex items-start gap-3 rounded-xl bg-blue-50/70 p-4">
                 <LockKeyhole size={17} className="mt-0.5 shrink-0 text-blue-700"/>
@@ -271,7 +280,6 @@ export default function DeployWizard() {
                     } else resetConnection();
                   }}>Cancel</Button>
                 </div>
-                {error ? <p className="text-sm text-rose-700" role="alert">{error}</p> : null}
               </form>
             </div>
           </>}
