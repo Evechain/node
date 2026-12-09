@@ -219,6 +219,67 @@ test("Daytona selects active Linux VM snapshots only in regions where they are p
   }
 });
 
+test("Daytona v0 keeps a valid organization key connected when optional VM quota visibility is denied", async () => {
+  const originalFetch = globalThis.fetch;
+  const token = "daytona_org_key_without_limits_read_123456";
+  const calls = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const target = String(url);
+    const method = options.method || "GET";
+    calls.push({ target, method });
+    assert.equal(target.startsWith("https://app.daytona.io/api/"), true);
+    assert.equal(options.headers?.Authorization, "Bearer " + token);
+    if (target.endsWith("/organizations")) {
+      return Response.json([{ id: "org-no-limits", name: "Evechain Org" }]);
+    }
+    if (target.endsWith("/api-keys/current")) {
+      return Response.json({
+        name: "Limited read key",
+        value: "daytona_************3456",
+        createdAt: "2026-12-09T00:00:00.000Z",
+        permissions: ["write:sandboxes", "delete:sandboxes"],
+        lastUsedAt: null,
+        expiresAt: null,
+        userId: "daytona-user"
+      });
+    }
+    if (target.endsWith("/sandbox") && method === "GET") return Response.json([]);
+    if (target.endsWith("/regions") || target.endsWith("/shared-regions")) {
+      return Response.json([{ id: "us", name: "United States" }]);
+    }
+    if (target.endsWith("/organizations/org-no-limits/available-sandbox-classes")) {
+      return Response.json({ message: "read:limits permission required" }, { status: 403 });
+    }
+    if (target.endsWith("/snapshots?limit=200")) {
+      return Response.json({ items: [{
+        id: "daytona-vm-small",
+        name: "daytona-vm-small",
+        general: true,
+        state: "active",
+        sandboxClass: "linux-vm",
+        regionIds: ["us"],
+        cpu: 1,
+        mem: 2,
+        disk: 10
+      }] });
+    }
+    return Response.json({ message: "unexpected route " + method + " " + target }, { status: 404 });
+  };
+
+  try {
+    const result = await inspectProvider("daytona", token, { apiVersion: "v0" });
+    assert.equal(result.apiVersion, "v0");
+    assert.equal(result.account.organizationId, "org-no-limits");
+    assert.equal(result.canDeleteSandbox, true);
+    assert.equal(result.canCreateSandbox, false);
+    assert.match(result.sandboxClassAvailabilityError, /organization read\\/limits access/);
+    assert.equal(result.snapshots.length, 0);
+    assert.ok(calls.some(call => call.target.endsWith("/api-keys/current")));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Daytona dtn project key can explicitly use v0 only when the caller selects v0 compatibility", async () => {
   const originalFetch = globalThis.fetch;
   const token = "dtn_project_key_v0_compatibility_enabled_123";
