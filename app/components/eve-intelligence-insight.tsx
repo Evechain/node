@@ -106,12 +106,12 @@ export default function EveIntelligenceInsight({
     const fence = String.fromCharCode(96).repeat(3);
     const readable = answer
       .replace(new RegExp(fence + "[\\s\\S]*?" + fence, "g"), " Code example omitted. ")
-      .replace(/!\\[([^\\]]*)\\]\\([^)]+\\)/g, "$1")
-      .replace(/\\[([^\\]]+)\\]\\([^)]+\\)/g, "$1")
-      .replace(/^#{1,6}\\s+/gm, "")
-      .replace(/^\\s*[-*+]\\s+/gm, "")
+      .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replace(/^#{1,6}\s+/gm, "")
+      .replace(/^\s*[-*+]\s+/gm, "")
       .replace(/[*_~]/g, "")
-      .replace(/\\n{2,}/g, ". ");
+      .replace(/\n{2,}/g, ". ");
     const utterance = new SpeechSynthesisUtterance(readable);
     utterance.onend = () => setSpeaking(false);
     utterance.onerror = () => setSpeaking(false);
