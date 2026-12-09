@@ -8,6 +8,7 @@ import {
   ExternalLink, FileText, LayoutDashboard, LoaderCircle, LockKeyhole, Network, Search,
   Server, ShieldCheck, SlidersHorizontal, TerminalSquare, X
 } from "lucide-react";
+import OperationOverlay from "./operation-overlay";
 import { FREE_COMPUTE_CATALOG } from "../../lib/free-compute-catalog.mjs";
 import { buildIntelligenceSummary } from "../../lib/eve-intelligence-summary.mjs";
 import { shouldResearchPublicWeb } from "../../lib/intelligence-routing.mjs";
@@ -382,7 +383,23 @@ export default function SearchPanel() {
   ];
 
   return (
-    <main id="main-content" className="eve-intelligence-page">
+    <>
+      <OperationOverlay
+        status={webResearchBusy ? "running" : webResearchError ? "error" : null}
+        title={webResearchBusy ? "EVE is analysing public sources" : "EVE analysis could not be completed"}
+        message={webResearchBusy
+          ? "EVE is checking relevant public sources, comparing the information and preparing a verified analysis for:\\n\\n" + submittedQuery
+          : webResearchError}
+        actionLabel={webResearchError ? "Retry analysis" : undefined}
+        onAction={() => void runWebResearch(submittedQuery)}
+        onDismiss={() => {
+          researchControllerRef.current?.abort();
+          researchControllerRef.current = null;
+          setWebResearchBusy(false);
+          setWebResearchError("");
+        }}
+      />
+      <main id="main-content" className="eve-intelligence-page">
       <div className="eve-intelligence-scroll">
         <div className="eve-intelligence-shell">
           <header className="eve-intelligence-heading">
@@ -516,19 +533,6 @@ export default function SearchPanel() {
                     )}
                   </div>
                 )}
-
-                {webResearchBusy ? (
-                  <div className="eve-intelligence-answer-status" role="status">
-                    <LoaderCircle size={15} className="animate-spin"/>
-                    <span>Eve is checking relevant public sources…</span>
-                  </div>
-                ) : null}
-                {webResearchError ? (
-                  <div className="eve-intelligence-web-error" role="alert">
-                    <strong>Public research could not be completed.</strong>
-                    <span>{webResearchError}</span>
-                  </div>
-                ) : null}
 
                 {webResearch && webResearch.keyPoints.length > 0 && webResearch.sources.length > 0 ? (
                   <div className="eve-intelligence-answer-research">
@@ -700,5 +704,6 @@ export default function SearchPanel() {
         </div>
       </div>
     </main>
+    </>
   );
 }
