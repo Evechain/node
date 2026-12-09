@@ -1,11 +1,18 @@
-import DeployWizard from "../components/deploy-wizard";
-import PageHeading from "../components/page-heading";
+import DeployWorkspace from "../components/deploy-workspace";
 
-export const metadata={title:"Connect a cloud provider"};
+export const metadata = { title: "Deploy" };
 
-export default function DeployPage(){
- return <main id="main-content" className="mx-auto max-w-[1440px] px-5 pb-8 pt-12 sm:px-8 lg:px-12 lg:pt-16">
-  <PageHeading eyebrow="Provider connection" title="Connect your cloud account." description="Choose a provider from the VPS directory, verify your credentials and inspect the resources available to your account. Your provider bills you directly."/>
-  <DeployWizard/>
- </main>;
+type DeployPageProps = {
+  searchParams: Promise<{ provider?: string | string[] }>;
+};
+
+export default async function DeployPage({ searchParams }: DeployPageProps) {
+  const params = await searchParams;
+  const provider = typeof params.provider === "string" ? params.provider : null;
+
+  return (
+    <main id="main-content">
+      <DeployWorkspace initialProvider={provider}/>
+    </main>
+  );
 }
