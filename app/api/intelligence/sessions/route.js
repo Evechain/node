@@ -1,5 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { accountSchemaReady, getAccountFromRequest, requireSameOrigin } from "../../../../../lib/account-auth.mjs";
+import { accountSchemaReady, getAccountFromRequest, requireSameOrigin } from "../../../../lib/account-auth.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
