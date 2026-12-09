@@ -262,6 +262,28 @@ test("Daytona connection UI auto-detects project keys and only sends explicit AP
   assert.match(wizard, /Select v0 only when the project key was created with/);
 });
 
+test("Daytona direct OAuth uses device authorization and server-side encrypted flow storage", async () => {
+  const helper = await fs.readFile(path.join(root, "lib/daytona-oauth.mjs"), "utf8");
+  const start = await fs.readFile(path.join(root, "app/api/providers/daytona/oauth/start/route.js"), "utf8");
+  const poll = await fs.readFile(path.join(root, "app/api/providers/daytona/oauth/poll/route.js"), "utf8");
+  const migration = await fs.readFile(path.join(root, "migrations/0008_daytona_oauth_device_flows.sql"), "utf8");
+  const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
+  assert.match(helper, /device_authorization_endpoint/);
+  assert.match(helper, /urn:ietf:params:oauth:grant-type:device_code/);
+  assert.match(helper, /offline_access/);
+  assert.match(helper, /encryptProviderSecret/);
+  assert.match(helper, /write:project_api_keys/);
+  assert.match(helper, /project_permissions/);
+  assert.match(helper, /saveProviderConnection/);
+  assert.match(start, /requireSameOrigin/);
+  assert.match(start, /getAccountFromRequest/);
+  assert.match(poll, /requireSameOrigin/);
+  assert.match(poll, /getAccountFromRequest/);
+  assert.match(migration, /device_code_ciphertext/);
+  assert.match(migration, /REFERENCES evechain_accounts\(id\) ON DELETE CASCADE/);
+  assert.match(wizard, /Connect with Daytona/);
+  assert.match(wizard, /verificationUriComplete/);
+});
 test("Daytona v0 organization keys and v2 project keys use their matching APIs", async () => {
   const provider = await fs.readFile(path.join(root, "lib/cloud-providers-extra.mjs"), "utf8");
   const route = await fs.readFile(path.join(root, "app/api/providers/daytona/sandboxes/route.js"), "utf8");
