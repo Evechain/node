@@ -137,6 +137,8 @@ test('first-run setup creates the administrator and signs in with a one-time tok
     const res = response();
     assert.equal(auth.status(req).setupEnabled, true);
     await auth.setup(req, res, { token: process.env.EVECHAIN_NODE_SETUP_TOKEN, password });
+    assert.equal(process.env.EVECHAIN_NODE_SETUP_TOKEN, undefined,
+      "the one-time setup token must be cleared from the Agent process without restarting it");
     assert.equal(auth.status(req).adminConfigured, true);
     assert.equal(auth.status(req).setupEnabled, false);
     assert.match(res.headers['Set-Cookie'], /; Secure/);
