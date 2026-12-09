@@ -51,6 +51,9 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.match(assist, /providerSetupCacheKey/);
   assert.match(assist, /kind !== "provider_setup"/);
   assert.match(insight, /SAVED GUIDE/);
+  assert.match(insight, /SAVED FOR NEXT TIME/);
+  assert.match(insight, /data\.saved === true/);
+  assert.match(assist, /saved: saved/);
   assert.doesNotMatch(assist, /getProviderConnectionCredential|request\.body\.credentials/);
   assert.match(wizard, /EveIntelligenceInsight/);
   assert.match(wizard, /providerId: selected\.id/);
