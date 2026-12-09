@@ -59,7 +59,7 @@ export async function GET(request) {
         ).bind(account.id, validCodespaceName(requestedName)).first()
       : await env.DB.prepare(
           "SELECT job_id,codespace_name,status,stage,message,created_at,updated_at " +
-          "FROM evechain_codespaces_node_jobs WHERE account_id=? AND status IN ('queued','running') " +
+          "FROM evechain_codespaces_node_jobs WHERE account_id=? " +
           "ORDER BY created_at DESC LIMIT 1"
         ).bind(account.id).first();
     if (!row) return json({ job: null });
