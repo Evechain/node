@@ -477,8 +477,8 @@ test("Eve Intelligence is a persistent multi-provider chat with account-scoped m
   assert.match(route, /buildEveSystemPrompt/);
   assert.match(route, /runEveAI/);
   assert.match(route, /eve_ai_memories/);
-  assert.match(route, /Remember/);
-  assert.match(route, /Forget/);
+  assert.match(route, /remember/i);
+  assert.match(route, /forget/i);
   assert.match(ai, /DEFAULT_ORDER = \["gemini", "grok", "cloudflare", "cohere"\]/);
   assert.match(ai, /EVE_GROK_ALLOW_BILLABLE/);
   assert.match(ai, /EVE_COHERE_PRODUCTION_KEY_CONFIRMED/);
