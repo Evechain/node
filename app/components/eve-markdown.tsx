@@ -109,6 +109,59 @@ function CodeBlock({ code, language }: { code: string; language: string }) {
   );
 }
 
+function nodeChildren(node: ReactNode): ReactNode[] {
+  if (!isValidElement(node)) return [];
+  return Children.toArray((node as ReactElement<{ children?: ReactNode }>).props.children);
+}
+
+function nodeText(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(nodeText).join(" ");
+  if (isValidElement(node)) {
+    return nodeText((node as ReactElement<{ children?: ReactNode }>).props.children);
+  }
+  return "";
+}
+
+function ConnectionGuideTable({ children }: { children?: ReactNode }) {
+  const sections = Children.toArray(children).filter(isValidElement);
+  const body = sections.find(section => (section as ReactElement).type === "tbody");
+  const rows = body ? nodeChildren(body).filter(isValidElement) : [];
+
+  if (!rows.length) {
+    return <div className="eve-markdown-guide-table-fallback">{children}</div>;
+  }
+
+  return (
+    <ol className="eve-markdown-guide-steps">
+      {rows.map((row, index) => {
+        const cells = nodeChildren(row).filter(isValidElement);
+        const firstCellText = cells[0] ? nodeText((cells[0] as ReactElement<{ children?: ReactNode }>).props.children).trim() : "";
+        const hasOrdinalCell = /^(?:step\\s*)?\\d+[.):\\s–-]*$/i.test(firstCellText);
+        const titleCell = hasOrdinalCell && cells.length > 1 ? cells[1] : cells[0];
+        const detailCells = hasOrdinalCell ? cells.slice(2) : cells.slice(1);
+        const title = titleCell
+          ? (titleCell as ReactElement<{ children?: ReactNode }>).props.children
+          : `Step ${index + 1}`;
+
+        return (
+          <li key={index}>
+            <span className="eve-markdown-guide-step-number" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+            <div className="eve-markdown-guide-step-copy">
+              <h3>{title}</h3>
+              {detailCells.map((cell, detailIndex) => (
+                <div className="eve-markdown-guide-step-detail" key={detailIndex}>
+                  {(cell as ReactElement<{ children?: ReactNode }>).props.children}
+                </div>
+              ))}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 const markdownComponents: Components = {
   h1: ({ children }) => <h1>{children}</h1>,
   h2: ({ children }) => <h2>{children}</h2>,
@@ -176,12 +229,25 @@ const markdownComponents: Components = {
   input: ({ checked }) => <input type="checkbox" checked={Boolean(checked)} readOnly aria-label="Task status"/>,
 };
 
-export default function EveMarkdown({ content }: { content: string }) {
+export default function EveMarkdown({
+  content,
+  variant = "default"
+}: {
+  content: string;
+  variant?: "default" | "connection-guide";
+}) {
   const source = String(content || "").trim();
   if (!source) return null;
+  const components: Components = variant === "connection-guide"
+    ? {
+        ...markdownComponents,
+        table: ({ children }) => <ConnectionGuideTable>{children}</ConnectionGuideTable>
+      }
+    : markdownComponents;
+
   return (
-    <div className="eve-markdown">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+    <div className={"eve-markdown" + (variant === "connection-guide" ? " eve-markdown-connection-guide" : "")}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {source}
       </ReactMarkdown>
     </div>
