@@ -81,7 +81,7 @@ test("Gemini quota exhaustion automatically falls through to the next enabled mo
       systemPrompt: "You are Eve.",
       messages: [{ role: "user", content: "Who are you?" }]
     });
-    assert.equal(result.ok, true);
+    assert.equal(result.ok, true, JSON.stringify({ errors: result.errors, requested }));
     assert.equal(result.provider, "grok");
     assert.equal(result.model, "grok-4.7");
     assert.equal(result.fallback, true);
