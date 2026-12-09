@@ -7,6 +7,7 @@ import {
   getProviderConnection,
   getProviderConnectionCredential
 } from "../../../../../lib/provider-connections.mjs";
+import { getDaytonaApiCredential } from "../../../../../lib/daytona-oauth.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,8 +30,13 @@ export async function GET(request, { params }) {
     await enforceRateLimit(request, env.DB, "provider-connection-read", 10);
     const connection = await getProviderConnection(env.DB, account.id, provider);
     if (!connection) return json({ error: "This provider is not connected to your Evechain account." }, 404);
-    const credentials = await getProviderConnectionCredential(env.DB, env, account.id, provider);
-    const result = await inspectProvider(provider, credentials, { apiVersion: connection.apiVersion || undefined });
+    const authorization = provider === "daytona"
+      ? await getDaytonaApiCredential(env.DB, env, account.id)
+      : {
+          credential: await getProviderConnectionCredential(env.DB, env, account.id, provider),
+          options: { apiVersion: connection.apiVersion || undefined }
+        };
+    const result = await inspectProvider(provider, authorization.credential, authorization.options);
     return json({ ...result, connection });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not load the saved provider connection.";
