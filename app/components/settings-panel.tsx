@@ -150,7 +150,7 @@ export default function SettingsPanel({ account }: { account: AccountSummary }) 
       anchor.download = "evechain-account-summary.json";
       anchor.click();
       URL.revokeObjectURL(url);
-      showMessage("Your account summary has been exported.");
+      showMessage("I've exported your account summary.");
     } catch {
       showMessage("The account summary could not be exported on this device.", "error");
     } finally {
@@ -160,7 +160,7 @@ export default function SettingsPanel({ account }: { account: AccountSummary }) 
 
   function resetPreferences() {
     updatePreferences({ appearance: "system", density: "comfortable", motion: "system", textSize: "standard" });
-    showMessage("Display and accessibility preferences reset to device defaults.");
+    showMessage("I've reset your display and accessibility preferences to the device defaults.");
   }
 
   const memberSince = formatDate(account?.createdAt);
