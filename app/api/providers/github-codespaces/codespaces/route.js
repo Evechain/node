@@ -80,7 +80,8 @@ export async function POST(request) {
       const result = await runProviderSessionAction("github-codespaces", credential, action, {
         repository: body.repository,
         ref: body.ref,
-        idleTimeoutMinutes: body.idleTimeoutMinutes
+        idleTimeoutMinutes: body.idleTimeoutMinutes,
+        autoDeployNode: body.autoDeployNode === true
       });
       return json({
         provider: "github-codespaces",
