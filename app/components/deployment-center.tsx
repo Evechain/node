@@ -571,7 +571,7 @@ export default function DeploymentCenter() {
                         </span>
                         <span className="min-w-0">
                           <span className={"block text-[11px] font-semibold " + (complete || current ? "text-slate-900" : "text-slate-500")}>{step.label}</span>
-                          <span className="mt-0.5 block text-[10px] leading-4 text-slate-500">{step.description}</span>
+                          <span className="mt-0.5 block text-[9px] font-medium uppercase tracking-[.08em] text-slate-400">{complete ? "Complete" : current ? "In progress" : failed && currentIndex === index ? "Failed" : "Waiting"}</span>
                         </span>
                       </li>
                     );
@@ -644,9 +644,9 @@ export default function DeploymentCenter() {
             <Link href={provider.manageUrl || "/providers"} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">Manage account <ArrowUpRight size={12}/></Link>
           </div>
 
-          <p className="mt-4 rounded-xl bg-slate-50 px-3 py-3 text-[10px] leading-5 text-slate-600">Machine suitability is your decision. Evechain does not reject a provider because of CPU or memory size; an undersized machine may fail to compile, fall behind sync or stop under load. Provider usage, terms and charges remain your responsibility.</p>
+          <p className="mt-4 rounded-xl bg-slate-50 px-3 py-3 text-[10px] leading-5 text-slate-600">Choose hardware at your discretion. Undersized machines may fail to build or sync. Provider limits and charges remain your responsibility.</p>
           {provider.isNotebookRuntime ? (
-            <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-3 text-[10px] leading-5 text-amber-900">Temporary compute warning: sessions may be suspended, inbound networking may be restricted and temporary storage may be removed. Continuing is at your own risk; persistent uptime is not guaranteed.</p>
+            <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-3 text-[10px] leading-5 text-amber-900">Temporary runtimes may stop unexpectedly, restrict networking or remove local storage. Persistent uptime is not guaranteed.</p>
           ) : null}
         </div>
 
@@ -685,24 +685,9 @@ export default function DeploymentCenter() {
     <>
       {loading ? <EvechainLoader fullScreen label="Loading deployment operations…" /> : null}
       <main id="main-content" className="mx-auto w-full max-w-[1580px] px-4 pb-16 pt-7 sm:px-7 lg:px-10 lg:pt-10">
-        <header className="mb-7 flex flex-col justify-between gap-5 border-b border-slate-200 pb-6 xl:flex-row xl:items-end">
-          <div className="min-w-0">
-            <div className="mb-2 flex items-center gap-2">
-              <span className="size-1.5 rounded-full bg-blue-600"/>
-              <p className="text-[10px] font-bold uppercase tracking-[.18em] text-blue-700">Node operations</p>
-              <span className="text-[10px] text-slate-400">/</span>
-              <span className="text-[10px] text-slate-500">Infrastructure lifecycle</span>
-            </div>
-            <h1 className="font-display text-3xl font-semibold tracking-[-.045em] text-slate-950 sm:text-4xl">Deployments</h1>
-            <p className="mt-2 max-w-3xl text-xs leading-6 text-slate-600 sm:text-sm">A control room for your Evechain nodes, provider connections, deployment pipeline and operational activity.</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <LiveIndicator/>
-            <button type="button" onClick={() => void loadData(true)} disabled={refreshing} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
-              <RefreshCw size={13} className={refreshing ? "animate-spin" : ""}/>{refreshing ? "Refreshing…" : "Refresh"}
-            </button>
-            <Link href="/providers" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-slate-950 px-3.5 text-[11px] font-semibold text-white hover:bg-slate-800">Connect provider <ArrowRight size={13}/></Link>
-          </div>
+        <header className="mb-6 flex items-center justify-between gap-3 border-b border-slate-200 pb-5">
+          <h1 className="font-display text-2xl font-semibold tracking-[-.04em] text-slate-950 sm:text-3xl">Deployments</h1>
+          <span className="text-[10px] font-medium tabular-nums text-slate-400">{deployments.length} records</span>
         </header>
 
         <nav aria-label="Deployment workspace sections" className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200">
