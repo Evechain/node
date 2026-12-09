@@ -284,8 +284,11 @@ test("Daytona is a connected persistent Linux VM provider with explicit usage ac
   const catalogue = await fs.readFile(path.join(root, "lib/free-compute-catalog.mjs"), "utf8");
   assert.match(provider, /daytona: \{/);
   assert.match(provider, /https:\/\/app\.daytona\.io\/api/);
-  assert.match(provider, /daytona-vm-small/);
-  assert.match(provider, /daytona-vm-medium/);
+  assert.match(provider, /listDaytonaSnapshots/);
+  assert.match(provider, /sandboxClass === "linux-vm"/);
+  assert.match(provider, /snapshot\.regionIds\.some/);
+  assert.match(provider, /Daytona does not publish /);
+  assert.doesNotMatch(provider, /const DAYTONA_VM_SNAPSHOTS/);
   assert.match(provider, /autoPauseInterval: 60/);
   assert.match(provider, /async pauseSandbox/);
   assert.match(provider, /async deleteSandbox/);
@@ -294,7 +297,13 @@ test("Daytona is a connected persistent Linux VM provider with explicit usage ac
   assert.match(route, /requireSameOrigin\(request\)/);
   assert.match(route, /acknowledgeUsageBilling !== true/);
   assert.match(route, /confirmDelete !== true/);
+  assert.match(route, /typeof body\.target !== "string"/);
   assert.match(manager, /Create persistent Linux VM/);
+  assert.match(manager, /Available Linux VM snapshot/);
+  assert.match(manager, /Region for this snapshot/);
+  assert.match(manager, /selectedSnapshot\?\.snapshot/);
+  assert.match(manager, /selectedRegion\?\.id/);
+  assert.match(manager, /No active Linux VM snapshot is currently available/);
   assert.match(manager, /Daytona advertises \$200 in free compute for new accounts/);
   assert.match(manager, /60-minute inactivity auto-pause/);
   assert.match(manager, /Paused\/stopped VMs are not billed for vCPU or RAM, but reserved disk remains billable/);
