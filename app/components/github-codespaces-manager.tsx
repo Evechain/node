@@ -105,6 +105,39 @@ export default function GitHubCodespacesManager({
     });
   }, [initialCodespaces, initialWarning]);
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/providers/github-codespaces/deploy", {
+      cache: "no-store",
+      headers: { accept: "application/json" }
+    }).then(async response => {
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Saved deployment status could not be restored.");
+      if (!active || !data.job) return;
+      setJob(data.job as DeploymentJob);
+      setSelectedName(current => current || data.job.codespaceName);
+    }).catch(cause => {
+      if (active) setError(cause instanceof Error ? cause.message : "Saved deployment status could not be restored.");
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedName) return;
+    let active = true;
+    fetch("/api/providers/github-codespaces/deploy?codespaceName=" + encodeURIComponent(selectedName), {
+      cache: "no-store",
+      headers: { accept: "application/json" }
+    }).then(async response => {
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Deployment status could not be loaded.");
+      if (active) setJob(data.job || null);
+    }).catch(cause => {
+      if (active) setError(cause instanceof Error ? cause.message : "Deployment status could not be loaded.");
+    });
+    return () => { active = false; };
+  }, [selectedName]);
+
   async function refresh() {
     setRefreshing(true);
     setError("");
@@ -157,7 +190,10 @@ export default function GitHubCodespacesManager({
         cache: "no-store"
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Evechain could not start the Codespaces deployment.");
+      if (!response.ok) {
+        if (data.activeJob) setJob(data.activeJob as DeploymentJob);
+        throw new Error(data.error || "Evechain could not start the Codespaces deployment.");
+      }
       setJob(data.job as DeploymentJob);
       setNotice("Deployment request accepted. Evechain is waiting for the selected Codespace agent.");
     } catch (cause) {
