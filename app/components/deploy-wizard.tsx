@@ -64,7 +64,7 @@ export default function DeployWizard() {
   const [daytonaApiVersion, setDaytonaApiVersion] = useState<"auto" | "v0" | "v2">("auto");
   const [daytonaOAuthFlow, setDaytonaOAuthFlow] = useState<any>(null);
   const [daytonaOAuthConnecting, setDaytonaOAuthConnecting] = useState(false);
-  const daytonaOAuthCancelled = useRef(false);
+  const daytonaOAuthGeneration = useRef(0);
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -112,6 +112,12 @@ export default function DeployWizard() {
   }, []);
 
   useEffect(() => {
+    return () => {
+      daytonaOAuthGeneration.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!selected || window.location.hash !== "#provider-connection") return;
     const frame = window.requestAnimationFrame(() => {
       document.getElementById("provider-connection")?.scrollIntoView({
@@ -125,7 +131,7 @@ export default function DeployWizard() {
   function resetConnection() {
     setSelected(null);
     setEditingCredential(false);
-    daytonaOAuthCancelled.current = true;
+    daytonaOAuthGeneration.current += 1;
     setDaytonaOAuthFlow(null);
     setDaytonaOAuthConnecting(false);
     setCredentials("");
@@ -136,7 +142,7 @@ export default function DeployWizard() {
 
   async function connectDaytonaDirectly() {
     if (!selected || selected.id !== "daytona" || daytonaOAuthConnecting) return;
-    daytonaOAuthCancelled.current = false;
+    const generation = ++daytonaOAuthGeneration.current;
     setDaytonaOAuthConnecting(true);
     setDaytonaOAuthFlow(null);
     setError("");
@@ -152,9 +158,9 @@ export default function DeployWizard() {
 
       const deadline = Date.now() + Number(start.expiresIn || 600) * 1000;
       let intervalSeconds = Math.max(5, Number(start.intervalSeconds) || 5);
-      while (Date.now() < deadline && !daytonaOAuthCancelled.current) {
+      while (Date.now() < deadline && daytonaOAuthGeneration.current === generation) {
         await new Promise(resolve => window.setTimeout(resolve, intervalSeconds * 1000));
-        if (daytonaOAuthCancelled.current) return;
+        if (daytonaOAuthGeneration.current !== generation) return;
         const pollResponse = await fetch("/api/providers/daytona/oauth/poll", {
           method: "POST",
           headers: { "content-type": "application/json", accept: "application/json" },
@@ -183,21 +189,23 @@ export default function DeployWizard() {
         window.dispatchEvent(new Event("evechain-provider-connections-changed"));
         return;
       }
-      if (!daytonaOAuthCancelled.current) {
+      if (daytonaOAuthGeneration.current === generation) {
         throw new Error("The Daytona sign-in code expired before approval. Start the connection again.");
       }
     } catch (cause) {
-      if (!daytonaOAuthCancelled.current) {
+      if (daytonaOAuthGeneration.current === generation) {
         setError(cause instanceof Error ? cause.message : "Daytona sign-in failed.");
+        setDaytonaOAuthFlow(null);
       }
-      setDaytonaOAuthFlow(null);
     } finally {
-      setDaytonaOAuthConnecting(false);
+      if (daytonaOAuthGeneration.current === generation) {
+        setDaytonaOAuthConnecting(false);
+      }
     }
   }
 
   function cancelDaytonaDirectConnection() {
-    daytonaOAuthCancelled.current = true;
+    daytonaOAuthGeneration.current += 1;
     setDaytonaOAuthFlow(null);
     setDaytonaOAuthConnecting(false);
   }
