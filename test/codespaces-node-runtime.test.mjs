@@ -14,6 +14,7 @@ test("Evechain Codespaces Dev Container bootstraps and resumes the Node runtime"
   assert.match(bootstrap, /EVECHAIN_BETA_GENESIS_COMMITMENT/);
   assert.match(bootstrap, /bootstrap-beta-node\.mjs/);
   assert.match(bootstrap, /watchdog/);
+  assert.match(bootstrap, /remove_used_setup_token/);
   assert.match(bootstrap, /public-network/);
   assert.match(bootstrap, /gh codespace ports visibility 8787:public 8080:public 9000:public/);
 });
