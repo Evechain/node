@@ -20,7 +20,7 @@ class MemoryD1 {
         return {
           async run() {
             if (sql.startsWith("INSERT INTO evechain_provider_connections")) {
-              const [accountId, provider, ciphertext, iv, label, mode, connectedAt, updatedAt, verifiedAt] = values;
+              const [accountId, provider, ciphertext, iv, label, mode, apiVersion, connectedAt, updatedAt, verifiedAt] = values;
               database.rows.set(accountId + "::" + provider, {
                 account_id: accountId,
                 provider,
@@ -28,6 +28,7 @@ class MemoryD1 {
                 credential_iv: iv,
                 account_label: label,
                 catalog_mode: mode,
+                api_version: apiVersion,
                 connected_at: connectedAt,
                 updated_at: updatedAt,
                 verified_at: verifiedAt
@@ -55,6 +56,7 @@ class MemoryD1 {
                 provider: row.provider,
                 account_label: row.account_label,
                 catalog_mode: row.catalog_mode,
+                api_version: row.api_version,
                 connected_at: row.connected_at,
                 updated_at: row.updated_at,
                 verified_at: row.verified_at
@@ -71,6 +73,7 @@ class MemoryD1 {
                     provider: row.provider,
                     account_label: row.account_label,
                     catalog_mode: row.catalog_mode,
+                    api_version: row.api_version,
                     connected_at: row.connected_at,
                     updated_at: row.updated_at,
                     verified_at: row.verified_at
@@ -109,6 +112,41 @@ test("provider credentials are encrypted at rest and can be restored by the same
   const metadata = await getProviderConnection(db, "account-a", "kaggle");
   assert.equal(metadata.accountLabel, "demo-kaggle");
   assert.equal(metadata.catalogMode, "notebooks");
+});
+
+test("provider connections persist and restore the selected Daytona API generation", async () => {
+  const db = new MemoryD1();
+  const env = encryptionEnvironment();
+  const token = "daytona-org-api-key-example-123456";
+  await saveProviderConnection(
+    db,
+    env,
+    "account-a",
+    "daytona",
+    token,
+    { account: "Daytona Org", organizationId: "org-123" },
+    "sandboxes",
+    "v0"
+  );
+
+  const row = db.rows.get("account-a::daytona");
+  assert.equal(row.api_version, "v0");
+  assert.equal(await getProviderConnectionCredential(db, env, "account-a", "daytona"), token);
+  assert.equal((await getProviderConnection(db, "account-a", "daytona")).apiVersion, "v0");
+  assert.equal((await listProviderConnections(db, "account-a"))[0].apiVersion, "v0");
+
+  await saveProviderConnection(
+    db,
+    env,
+    "account-a",
+    "daytona",
+    "dtn_project_key_example_123456789",
+    { project: "Daytona Project", projectId: "project-123" },
+    "sandboxes",
+    "v2"
+  );
+  assert.equal((await getProviderConnection(db, "account-a", "daytona")).apiVersion, "v2");
+  assert.equal(await getProviderConnectionCredential(db, env, "account-a", "daytona"), "dtn_project_key_example_123456789");
 });
 
 test("provider credentials cannot be decrypted under a different account identity", async () => {
