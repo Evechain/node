@@ -5,7 +5,6 @@ import Link from "next/link";
 import { AlertCircle, ArrowRight, CheckCircle2, ExternalLink, Info, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
-import EvechainLoader from "./evechain-loader";
 import OperationOverlay from "./operation-overlay";
 import DaytonaSandboxManager from "./daytona-sandbox-manager";
 import { recommendVpsPlan } from "../../lib/vps-recommendations.mjs";
@@ -185,15 +184,18 @@ export default function DeployWizard() {
 
   return (
     <>
-      {catalogLoading ? <EvechainLoader fullScreen label="Loading provider connection…"/> : null}
       <OperationOverlay
-        status={loading ? "running" : error ? "error" : null}
-        title={loading
-          ? selected?.connected && !editingCredential ? "Disconnecting provider" : "Verifying provider connection"
-          : "Provider connection failed"}
-        message={loading
-          ? "Evechain is securely checking the provider account and updating the saved connection."
-          : error}
+        status={catalogLoading || loading ? "running" : error ? "error" : null}
+        title={catalogLoading
+          ? "Loading provider connections"
+          : loading
+            ? selected?.connected && !editingCredential ? "Disconnecting provider" : "Verifying provider connection"
+            : "Provider connection failed"}
+        message={catalogLoading
+          ? "Evechain is loading your connected provider accounts and checking which provider can be managed."
+          : loading
+            ? "Evechain is securely checking the provider account and updating the saved connection."
+            : error}
         onDismiss={() => setError("")}
       />
       <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
