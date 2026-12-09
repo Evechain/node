@@ -93,5 +93,6 @@ export default function ServiceStatus() {
         </section>
       </aside>
     </div>
+    </>
   );
 }
