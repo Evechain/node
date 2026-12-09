@@ -654,10 +654,13 @@ test("Daytona v2 reports credentials rejected by both introspection and sandbox 
   const token = "dtn_revoked_or_wrong_project_key_123456";
   globalThis.fetch = async (url, options = {}) => {
     const parsed = new URL(String(url));
-    assert.equal(parsed.origin, "https://api.daytona.com");
     assert.equal((options.headers.Authorization || options.headers.authorization), "Bearer " + token);
-    if (parsed.pathname === "/api-keys/current" || parsed.pathname === "/sandboxes/search") {
+    if (parsed.origin === "https://api.daytona.com" &&
+        (parsed.pathname === "/api-keys/current" || parsed.pathname === "/sandboxes/search")) {
       return Response.json({ code: "UNAUTHORIZED", message: "unauthorized" }, { status: 401 });
+    }
+    if (parsed.origin === "https://app.daytona.io" && parsed.pathname === "/api/organizations") {
+      return Response.json({ message: "unauthorized" }, { status: 401 });
     }
     return Response.json({ message: "unexpected route" }, { status: 404 });
   };
