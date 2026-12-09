@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import LiveIndicator from "./live-indicator";
 import EvechainLoader from "./evechain-loader";
+import ProviderLogo from "./provider-logo";
 
 type Readiness = {
   databaseReady?: boolean;
@@ -35,6 +36,31 @@ type Deployment = {
   updatedAt: string;
   completedAt?: string | null;
   events: DeploymentEvent[];
+};
+
+type ConnectedProvider = {
+  id: string;
+  name: string;
+  catalogMode: "plans" | "inventory" | "notebooks";
+  accountLabel?: string | null;
+  connectedAt?: number;
+  verifiedAt?: number;
+  serverProvisioning: boolean;
+  canRunNode: boolean;
+  isNotebookRuntime: boolean;
+  manageUrl: string;
+};
+
+type PreflightCheck = { id: string; label: string; ready: boolean; message: string };
+type LaunchFeedback = {
+  loading?: boolean;
+  providerVerified?: boolean;
+  regionsAvailable?: number | null;
+  machinePlansAvailable?: number | null;
+  error?: string;
+  checks?: PreflightCheck[];
+  noServerCreated?: boolean;
+  chargesIncurred?: boolean;
 };
 
 const NODE_STEPS = [
@@ -76,6 +102,8 @@ function formatDate(value: string) {
 export default function DeploymentCenter() {
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [deployments, setDeployments] = useState<Deployment[]>([]);
+  const [connectedProviders, setConnectedProviders] = useState<ConnectedProvider[]>([]);
+  const [launchFeedback, setLaunchFeedback] = useState<Record<string, LaunchFeedback>>({});
   const [error, setError] = useState("");
   const [historyError, setHistoryError] = useState("");
   const [updatedAt, setUpdatedAt] = useState("");
@@ -106,6 +134,7 @@ export default function DeploymentCenter() {
 
         if (historyResponse.ok) {
           setDeployments(Array.isArray(history.deployments) ? history.deployments : []);
+          setConnectedProviders(Array.isArray(history.connectedProviders) ? history.connectedProviders : []);
           setHistoryError("");
         } else {
           setHistoryError(history.error || "Your deployment history could not be loaded.");
@@ -133,12 +162,54 @@ export default function DeploymentCenter() {
     source.onerror = () => {
       if (active && !readiness) setError("The live readiness stream is reconnecting.");
     };
+    const onConnectionsChanged = () => { void load(); };
+    window.addEventListener("evechain-provider-connections-changed", onConnectionsChanged);
     return () => {
       active = false;
       window.clearInterval(poll);
       source.close();
+      window.removeEventListener("evechain-provider-connections-changed", onConnectionsChanged);
     };
   }, []);
+
+  async function runNodePreflight(provider: ConnectedProvider) {
+    setLaunchFeedback(current => ({
+      ...current,
+      [provider.id]: { loading: true, error: "Contacting " + provider.name + " and checking node launch requirements…" }
+    }));
+    try {
+      const response = await fetch("/api/deployments", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ provider: provider.id }),
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      setLaunchFeedback(current => ({
+        ...current,
+        [provider.id]: {
+          loading: false,
+          providerVerified: Boolean(data.providerVerified),
+          regionsAvailable: data.regionsAvailable ?? null,
+          machinePlansAvailable: data.machinePlansAvailable ?? null,
+          checks: Array.isArray(data.checks) ? data.checks : [],
+          error: data.error || (response.ok ? "Preflight completed." : "The provider deployment is not ready."),
+          noServerCreated: data.noServerCreated !== false,
+          chargesIncurred: data.chargesIncurred === true
+        }
+      }));
+    } catch (cause) {
+      setLaunchFeedback(current => ({
+        ...current,
+        [provider.id]: {
+          loading: false,
+          error: cause instanceof Error ? cause.message : "Could not contact the deployment controller.",
+          noServerCreated: true,
+          chargesIncurred: false
+        }
+      }));
+    }
+  }
 
   const stages = [
     { label: "Provider account inspection", description: "Check a supported cloud account and retrieve live regions and machine catalogue details.", value: "Available", state: "ready", icon: Cloud },
@@ -155,9 +226,9 @@ export default function DeploymentCenter() {
           <div>
             <p className="mb-2 text-[10px] font-bold uppercase tracking-[.18em] text-blue-700">Infrastructure lifecycle</p>
             <h1 className="font-display text-3xl font-semibold tracking-[-.045em] text-slate-950 sm:text-4xl">Deployments</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Follow each server setup stage, inspect deployment events and find your node after it passes live network checks.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Your connected infrastructure, real node installations, deployment events and live node management in one place.</p>
           </div>
-          <div className="flex flex-wrap items-center gap-3"><LiveIndicator/><Link href="/providers" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-950 px-4 text-xs font-semibold text-white hover:bg-slate-800">Connected providers <ArrowRight size={14}/></Link></div>
+          <div className="flex flex-wrap items-center gap-3"><LiveIndicator/><Link href="/providers" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-950 px-4 text-xs font-semibold text-white hover:bg-slate-800">Connect another provider <ArrowRight size={14}/></Link></div>
         </header>
 
         <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -176,6 +247,82 @@ export default function DeploymentCenter() {
             {error ? <p role="alert" className="mt-4 text-xs leading-5 text-rose-700">{error}</p> : null}
             {readiness?.reason ? <p className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-xs leading-6 text-slate-600">{readiness.reason}</p> : null}
 
+            <section className="mt-10 border-t border-slate-200 pt-7" id="connected-infrastructure">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-semibold text-slate-950">Connected infrastructure</h2>
+                  <p className="mt-1 text-xs text-slate-500">Provider accounts saved to this Evechain workspace</p>
+                </div>
+                <span className="rounded-full bg-slate-100 px-3 py-1.5 text-[10px] font-semibold tabular-nums text-slate-600">{connectedProviders.length} connected</span>
+              </div>
+
+              {connectedProviders.length === 0 ? (
+                <div className="mt-4 flex flex-col items-start gap-3 border-y border-dashed border-slate-200 py-7 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs leading-5 text-slate-500">No provider accounts are connected to this workspace yet. Verified accounts will appear here automatically.</p>
+                  <Link href="/providers" className="inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-blue-700">Connect a provider <ArrowRight size={14}/></Link>
+                </div>
+              ) : (
+                <div className="mt-4 divide-y divide-slate-200 border-y border-slate-200">
+                  {connectedProviders.map(provider => {
+                    const feedback = launchFeedback[provider.id];
+                    return (
+                      <article key={provider.id} className="py-5">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <ProviderLogo id={provider.id} name={provider.name} size={26}/>
+                            <div className="min-w-0">
+                              <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-950">
+                                {provider.name}
+                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700"><CheckCircle2 size={12}/> Connected</span>
+                                {provider.isNotebookRuntime ? <span className="text-[10px] font-medium text-slate-500">Temporary compute</span> : null}
+                              </p>
+                              <p className="mt-1 truncate text-xs text-slate-500">{provider.accountLabel || "Provider account verified"}</p>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link href={provider.manageUrl} className="inline-flex min-h-9 items-center px-2 text-xs font-semibold text-slate-600 hover:text-slate-950">Manage account</Link>
+                            {provider.isNotebookRuntime ? (
+                              <span className="inline-flex min-h-9 items-center rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-600">Cannot host a persistent node</span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={Boolean(feedback?.loading)}
+                                onClick={() => runNodePreflight(provider)}
+                                className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60"
+                              >
+                                {feedback?.loading ? <LoaderCircle size={13} className="animate-spin"/> : <Server size={13}/>}
+                                {feedback?.loading ? "Checking provider…" : "Run a node on " + provider.name}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {provider.isNotebookRuntime ? (
+                          <p className="mt-3 rounded-lg bg-slate-50 px-3 py-3 text-xs leading-5 text-slate-600">This account is connected, but its notebook sessions are temporary and cannot provide a persistent Evechain RPC node. Connect a VPS provider to deploy a node.</p>
+                        ) : null}
+
+                        {feedback ? (
+                          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4" aria-live="polite">
+                            <p className="text-xs font-semibold text-slate-900">{feedback.loading ? "Checking launch requirements" : feedback.providerVerified ? "Provider contacted successfully" : "Node launch preflight"}</p>
+                            {feedback.error ? <p className={"mt-2 text-xs leading-5 " + (feedback.loading ? "text-slate-600" : "text-amber-800")}>{feedback.error}</p> : null}
+                            {feedback.regionsAvailable !== undefined && feedback.regionsAvailable !== null ? <p className="mt-1 text-[11px] text-slate-500">Live regions returned: {feedback.regionsAvailable}</p> : null}
+                            {feedback.machinePlansAvailable !== undefined && feedback.machinePlansAvailable !== null ? <p className="mt-1 text-[11px] text-slate-500">Machine plans returned: {feedback.machinePlansAvailable}</p> : null}
+                            {feedback.checks?.length ? <ul className="mt-3 space-y-2">
+                              {feedback.checks.map(check => <li key={check.id} className="flex items-start gap-2">
+                                {check.ready ? <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-emerald-700"/> : <AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-700"/>}
+                                <span className="min-w-0"><span className="block text-[11px] font-semibold text-slate-800">{check.label}</span><span className="mt-0.5 block text-[11px] leading-5 text-slate-600">{check.message}</span></span>
+                              </li>)}
+                            </ul> : null}
+                            {feedback.noServerCreated ? <p className="mt-3 border-t border-slate-200 pt-3 text-[10px] leading-5 text-slate-500">Preflight only: no VM was created and no provider charges were incurred.</p> : null}
+                          </div>
+                        ) : null}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
             <section className="mt-10 border-t border-slate-200 pt-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><h2 className="text-base font-semibold text-slate-950">Your node deployments</h2><p className="mt-1 text-xs text-slate-500">Account-owned deployment history and real progress events</p></div>
@@ -187,9 +334,9 @@ export default function DeploymentCenter() {
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-500"><Boxes size={18}/></span>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-slate-800">No node deployments yet</p>
-                    <p className="mt-1 max-w-2xl text-xs leading-6 text-slate-500">When a provider deployment is accepted, its server, installation, Core build, RPC setup, peer checks and synchronization events will appear here. Provider connections alone do not create a server.</p>
+                    <p className="mt-1 max-w-2xl text-xs leading-6 text-slate-500">Your connected provider accounts are listed above. A node appears here after a real VM is created, the Node Agent and Core are installed, and Beta peer and synchronization checks pass.</p>
                   </div>
-                  <Link href="/providers" className="inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-blue-700">Connect a provider <ArrowRight size={14}/></Link>
+                  <Link href="/providers" className="inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-blue-700">Connect another provider <ArrowRight size={14}/></Link>
                 </div>
               ) : (
                 <div className="mt-4 space-y-4">
@@ -271,13 +418,13 @@ export default function DeploymentCenter() {
           <aside className="space-y-6">
             <section className="rounded-2xl border border-slate-200 bg-white p-5">
               <div className="flex items-center gap-2"><LockKeyhole size={17} className="text-slate-500"/><h2 className="text-sm font-semibold text-slate-950">Provisioning protection</h2></div>
-              <p className="mt-3 text-xs leading-6 text-slate-600">Provider checks do not create cloud machines. A real server is created only after the provider lifecycle and shared Beta bootstrap are verified and the user confirms the selected machine and cost.</p>
-              <div className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-4 text-xs leading-5 text-amber-800"><AlertTriangle size={15} className="mt-0.5 shrink-0"/> VM creation remains disabled while the provider lifecycle and Beta launch prerequisites are incomplete.</div>
+              <p className="mt-3 text-xs leading-6 text-slate-600">Run a node contacts your saved provider and checks the launch requirements first. No machine is created and no cost is incurred until a real provider adapter, trusted Beta bootstrap and explicit machine-price confirmation are available.</p>
+              <div className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-4 text-xs leading-5 text-amber-800"><AlertTriangle size={15} className="mt-0.5 shrink-0"/> Provider connections are visible and manageable now. VM creation remains gated until its provider lifecycle and Beta launch requirements are implemented.</div>
             </section>
             <section className="border-t border-slate-200 pt-5">
               <p className="text-[10px] font-bold uppercase tracking-[.15em] text-slate-500">Next action</p>
-              <h2 className="mt-2 text-lg font-semibold tracking-tight text-slate-950">Prepare your cloud account.</h2>
-              <p className="mt-2 text-xs leading-6 text-slate-600">Connect a supported VPS provider and review its available regions and machine sizes. The node deployment action will appear when that provider is approved for real VM provisioning.</p>
+              <h2 className="mt-2 text-lg font-semibold tracking-tight text-slate-950">Manage your connected infrastructure.</h2>
+              <p className="mt-2 text-xs leading-6 text-slate-600">Connect additional VPS accounts, update provider authorization, or start a node preflight from the connected infrastructure list.</p>
               <Link href="/providers" className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white hover:bg-blue-800">Explore providers <ArrowRight size={14}/></Link>
             </section>
           </aside>
