@@ -344,15 +344,15 @@ export default function SearchPanel() {
         })
       });
       const payload = await response.json();
-      if (activeQueryRef.current !== question) return;
       if (!response.ok) throw new Error(payload?.error || "Eve could not complete this response.");
+      notifyHistoryChanged();
+      if (activeQueryRef.current !== question) return;
       setConversationId(payload.conversationId || "");
       setChatMessages(current => [
         ...current,
         { id: "user-" + Date.now(), role: "user", content: question },
         { id: "assistant-" + Date.now(), role: "assistant", content: payload.answer || "", provider: payload.provider, model: payload.model }
       ]);
-      notifyHistoryChanged();
     } catch (error) {
       setEveError(error instanceof Error ? error.message : "Eve could not complete this response.");
     } finally {
