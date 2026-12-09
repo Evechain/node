@@ -53,8 +53,8 @@ test("EVE operation feedback uses a draggable intelligence sheet and embedded di
   assert.doesNotMatch(overlay, /LoaderCircle|animate-spin/);
   assert.match(overlay, /eve-error-field/);
   assert.match(overlay, /EveIntelligenceInsight/);
-  assert.match(overlay, /kind="error"/);
-  assert.match(overlay, /kind="success"/);
+  assert.match(overlay, /kind=\{insightKind \|\| "error"\}/);
+  assert.match(overlay, /kind=\{insightKind \|\| "success"\}/);
   assert.match(overlay, /aria-label="Copy complete error details"/);
   assert.match(overlay, /variant = "standard"/);
   assert.match(overlay, /intelligenceMode \? "EVE INTELLIGENCE" : "EVE OPERATIONS"/);
