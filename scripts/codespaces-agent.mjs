@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process";
+import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { NodeManager } from "../lib/node-manager.mjs";
 
 const API = String(process.env.EVECHAIN_CODESPACES_APP_URL || "https://node.evechain.org").replace(/\/$/, "");
 const codespaceName = String(process.env.CODESPACE_NAME || "").trim();
@@ -48,7 +50,72 @@ async function deploy(job) {
     await update(job.id, "failed", "deployment_failed", "The Codespaces deployment command exited with code " + code + ". Review the Codespace terminal logs.");
     return;
   }
-  log("Deployment command completed. The final state was reported by the bootstrap script.");
+  log("Deployment command completed. Monitoring the real node process and peer health.");
+}
+
+async function readNodeStatus() {
+  const dataDir = process.env.EVECHAIN_NODE_DATA_DIR ||
+    path.join(process.env.HOME || "", ".local/share/evechain-node/data");
+  const statePath = path.join(dataDir, "node", "operator-state.json");
+  let state;
+  try {
+    state = JSON.parse(await fs.readFile(statePath, "utf8"));
+  } catch {
+    return null;
+  }
+  const manager = new NodeManager({ dataDir });
+  manager.state = state;
+  return manager.getStatus();
+}
+
+let lastMonitorSignature = "";
+async function monitor(job) {
+  const status = await readNodeStatus();
+  if (!status || !status.provisioned) return;
+  if (!status.running) {
+    if (status.desiredRunning) {
+      const signature = "restarting";
+      if (signature !== lastMonitorSignature) {
+        lastMonitorSignature = signature;
+        await update(job.id, "running", "node_restarting", "The saved node is not currently running. Evechain is waiting for the Codespace watchdog and Node Manager to restore it.");
+      }
+    } else {
+      await update(job.id, "failed", "node_stopped", "The Node Manager reports that the node is not running and has no restart request. Open the Node Console logs before retrying.");
+    }
+    return;
+  }
+
+  const peersValue = status.health?.connected_peers ?? status.network?.connected_peers ??
+    status.network?.peer_count ?? status.health?.peer_count;
+  const peers = Number(peersValue || 0);
+  const ready = status.health?.ready === true;
+  if (ready && Number.isFinite(peers) && peers > 0) {
+    const signature = "ready:" + peers;
+    if (signature !== lastMonitorSignature) {
+      lastMonitorSignature = signature;
+      await update(
+        job.id,
+        "ready",
+        "node_online_syncing",
+        "The real Evechain node process is running, the Node API health checks respond, and " + peers +
+        " peer connection(s) are active. Ledger synchronization and public P2P reachability continue to be monitored in the Node Console."
+      );
+    }
+    return;
+  }
+
+  const signature = "waiting:" + String(peersValue ?? "unknown") + ":" + String(ready);
+  if (signature !== lastMonitorSignature) {
+    lastMonitorSignature = signature;
+    await update(
+      job.id,
+      "running",
+      peers > 0 ? "node_starting" : "waiting_for_peers",
+      ready
+        ? "The node API is responding, but no connected peers have been reported yet. Evechain is keeping the deployment in a starting state."
+        : "The node process is running. Evechain is waiting for Node API readiness and peer connectivity before marking the runtime ready."
+    );
+  }
 }
 
 async function main() {
@@ -74,7 +141,8 @@ async function main() {
       const result = await request("poll");
       if (result.agentVerified !== true) throw new Error("GitHub could not verify this Codespace identity.");
       if (result.job?.id) {
-        await deploy(result.job);
+        if (result.job.monitor === true) await monitor(result.job);
+        else await deploy(result.job);
       }
     } catch (error) {
       log((error instanceof Error ? error.message : "Agent check failed.") + " Retrying.");
