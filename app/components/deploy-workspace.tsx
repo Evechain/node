@@ -281,6 +281,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
   }
 
 
+  const launchResultError = String(launchResult?.error || "");
   const selectedMachine = launchResult?.plans?.find((plan: any) => String(plan.id) === selectedPlan) || null;
   const selectedRegionRate = selectedMachine?.priceByRegion
     ? selectedMachine.priceByRegion[selectedRegion]
@@ -323,15 +324,16 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
   return (
     <>
       <OperationOverlay
-        status={creatingDeployment || checkingProvider ? "running" : launchError || error ? "error" : null}
-        title={creatingDeployment ? "Creating your node server" : checkingProvider ? "Checking provider readiness" : launchError ? "Node operation failed" : "Live data unavailable"}
+        status={creatingDeployment || checkingProvider ? "running" : launchError || launchResultError || error ? "error" : null}
+        title={creatingDeployment ? "Creating your node server" : checkingProvider ? "Checking provider readiness" : launchError || launchResultError ? "Provider check needs attention" : "Live data unavailable"}
         message={creatingDeployment
           ? "Evechain has sent the server request to your connected provider and is waiting for its response."
           : checkingProvider
             ? "Checking account access, available regions, machine plans and node launch requirements."
-            : launchError || error}
+            : launchError || launchResultError || error}
         onDismiss={() => {
           if (launchError) setLaunchError("");
+          else if (launchResultError) setLaunchResult(current => current ? { ...current, error: "" } : current);
           else if (error) setError("");
         }}
       />
@@ -529,7 +531,6 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
               {launchResult.providerVerified ? "Connected" : "Not verified"}
             </span>
           </div>
-          {launchResult.error ? <p className="mt-3 break-words rounded-lg bg-slate-50 px-3 py-2.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">{launchResult.error}</p> : null}
           {launchResult.runtimeWarning ? <p className="mt-3 break-words rounded-lg bg-amber-50 px-3 py-2.5 text-[10px] leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">{launchResult.runtimeWarning}</p> : null}
           {Array.isArray(launchResult.plans) && launchResult.createAllowed === true && !launchResult.deployment ? (
             <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 dark:border-slate-800">
