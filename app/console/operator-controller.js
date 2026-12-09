@@ -4,6 +4,8 @@ let preflightPassed = false;
 let refreshTimer = null;
 let toastTimer = null;
 let nodeSnapshot = null;
+let lastRefreshError = "";
+let lastRenderedNodeError = "";
 let networkReady = false;
 let networkBootstrap = null;
 let agentConnectAttempted = false;
@@ -190,7 +192,8 @@ function showConnect(message = '') {
   $('#show-recovery').classList.add('hidden');
   $('#change-server').classList.add('hidden');
   $('#backend-message').classList.add('hidden');
-  $('#backend-connect-error').textContent = message;
+  $('#backend-connect-error').textContent = '';
+  if (message) toast(message, 'error');
   $('#backend-url').value = apiBaseUrl;
   clearInterval(refreshTimer);
 }
@@ -229,9 +232,9 @@ function showSetupUnavailable(message) {
   $('#setup-form').classList.add('hidden');
   $('#recovery-form').classList.add('hidden');
   $('#show-recovery').classList.add('hidden');
-  $('#backend-message').classList.remove('hidden');
-  $('#backend-message').classList.add('error');
-  $('#backend-message').textContent = message;
+  $('#backend-message').classList.add('hidden');
+  $('#backend-message').textContent = '';
+  toast(message, 'error');
   $('#change-server').classList.remove('hidden');
   clearInterval(refreshTimer);
 }
@@ -377,16 +380,23 @@ function renderNode(node) {
   $('#network-protocol').textContent = node.protocolVersion || '—';
   $('#network-quorum').textContent = node.quorumThresholdBps == null ? '—' : (node.quorumThresholdBps / 100).toFixed(2) + '% (' + node.quorumThresholdBps + ' bps)';
   $('#network-signers').textContent = node.activeSigners == null ? '—' : String(node.activeSigners);
-  if (node.lastError) toast(node.lastError);
+  if (node.lastError && node.lastError !== lastRenderedNodeError) {
+    lastRenderedNodeError = node.lastError;
+    toast(node.lastError, 'error');
+  } else if (!node.lastError) {
+    lastRenderedNodeError = '';
+  }
 }
 
 async function refreshAll() {
   await refreshBootstrap();
   try {
     const node = await api('/api/node');
+    lastRefreshError = '';
     renderNode(node);
   } catch (error) {
-    toast(error.message);
+    if (error.message !== lastRefreshError) toast(error.message, 'error');
+    lastRefreshError = error.message;
   }
 }
 
@@ -396,7 +406,8 @@ async function loadLogs() {
     $('#node-logs').textContent = data.logs || 'No node logs available yet.';
     $('#node-logs').scrollTop = $('#node-logs').scrollHeight;
   } catch (error) {
-    $('#node-logs').textContent = error.message;
+    $('#node-logs').textContent = 'Node logs are temporarily unavailable.';
+    toast(error.message, 'error');
   }
 }
 
@@ -406,7 +417,8 @@ async function loadProviderMetadata() {
     const metadata = await api('/api/provider-metadata');
     $('#provider-json').textContent = JSON.stringify(metadata, null, 2);
   } catch (error) {
-    $('#provider-json').textContent = error.message;
+    $('#provider-json').textContent = 'Provider metadata is temporarily unavailable.';
+    toast(error.message, 'error');
   }
 }
 
@@ -434,11 +446,12 @@ $('#create-form').addEventListener('input', invalidatePreflight);
 $('#create-form').addEventListener('change', invalidatePreflight);
 
 $('#preflight-button').addEventListener('click', async () => {
-  if (!networkReady) return toast('The canonical Beta network is not ready on this host yet.');
+  if (!networkReady) return toast('The canonical Beta network is not ready on this host yet.', 'error');
   const button = $('#preflight-button');
   button.disabled = true;
   button.textContent = 'Validating…';
   $('#create-error').textContent = '';
+  showProcess('Validating node configuration and checking the canonical Beta network…');
   try {
     const values = await formValues();
     const { passphrase: _nodePassphrase, ...preflightValues } = values;
@@ -458,9 +471,8 @@ $('#preflight-button').addEventListener('click', async () => {
   } catch (error) {
     preflightPassed = false;
     $('#create-button').disabled = true;
-    $('#preflight-result').classList.remove('hidden');
-    $('#preflight-result').classList.add('error');
-    $('#preflight-result').textContent = error.message;
+    $('#preflight-result').classList.add('hidden');
+    toast(error.message, 'error');
   } finally {
     button.disabled = false;
     button.textContent = 'Validate configuration';
@@ -474,6 +486,7 @@ $('#create-form').addEventListener('submit', async event => {
   button.disabled = true;
   button.textContent = 'Provisioning identity and starting node…';
   $('#create-error').textContent = '';
+  showProcess('Creating the encrypted node identity and requesting runtime startup…');
   try {
     const values = await formValues();
     const result = await api('/api/node', { method: 'POST', body: JSON.stringify(values) });
@@ -484,7 +497,7 @@ $('#create-form').addEventListener('submit', async event => {
     navigate('overview');
     toast('Node identity provisioned. Runtime startup has been requested.');
   } catch (error) {
-    $('#create-error').textContent = error.message;
+    toast(error.message, 'error');
   } finally {
     button.disabled = !preflightPassed;
     button.textContent = 'Create and start node';
@@ -493,14 +506,14 @@ $('#create-form').addEventListener('submit', async event => {
 
 async function nodeAction(action) {
   const labels = { start: 'Starting node…', stop: 'Stopping node gracefully…', restart: 'Restarting node…' };
-  toast(labels[action]);
+  showProcess(labels[action]);
   try {
     const result = await api('/api/node/action', { method: 'POST', body: JSON.stringify({ action }) });
     renderNode(result);
     await loadLogs();
     toast('Node ' + action + ' request completed.');
   } catch (error) {
-    toast(error.message);
+    toast(error.message, 'error');
   }
 }
 $('#start-button').addEventListener('click', () => nodeAction('start'));
@@ -517,6 +530,7 @@ $('#manifest-button').addEventListener('click', async () => {
   button.disabled = true;
   button.textContent = 'Verifying signatures…';
   $('#manifest-result').textContent = '';
+  showProcess('Verifying the quorum signatures and installing the approved network manifest…');
   try {
     const result = await api('/api/node/manifest', {
       method: 'POST',
@@ -526,7 +540,8 @@ $('#manifest-button').addEventListener('click', async () => {
     await refreshAll();
     toast('Approved network manifest installed.');
   } catch (error) {
-    $('#manifest-result').textContent = error.message;
+    $('#manifest-result').textContent = '';
+    toast(error.message, 'error');
   } finally {
     button.disabled = false;
     button.textContent = 'Verify and install manifest';
@@ -537,7 +552,7 @@ $('#copy-provider').addEventListener('click', async () => {
   const value = $('#provider-json').textContent;
   if (!value || value.startsWith('No node')) return;
   try { await navigator.clipboard.writeText(value); toast('Public provider record copied.'); }
-  catch { toast('Clipboard access was blocked by the browser.'); }
+  catch { toast('Clipboard access was blocked by the browser.', 'error'); }
 });
 
 $$('[data-view]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.view)));
@@ -548,12 +563,13 @@ $('#setup-form').addEventListener('submit', async event => {
   $('#setup-error').textContent = '';
   const password = $('#setup-password').value;
   if (password !== $('#setup-password-confirm').value) {
-    $('#setup-error').textContent = 'The two passwords do not match.';
+    toast('The two passwords do not match.', 'error');
     return;
   }
   const button = $('#setup-form button[type="submit"]');
   button.disabled = true;
   button.textContent = 'Creating administrator…';
+  showProcess('Creating the first Node Agent administrator account…');
   try {
     await api('/api/setup', {
       method: 'POST',
@@ -565,7 +581,7 @@ $('#setup-form').addEventListener('submit', async event => {
     showApp();
     toast('Administrator created. Your console is ready.');
   } catch (error) {
-    $('#setup-error').textContent = error.message;
+    toast(error.message, 'error');
   } finally {
     button.disabled = false;
     button.textContent = 'Create administrator';
@@ -590,12 +606,13 @@ $('#recovery-form').addEventListener('submit', async event => {
   $('#recovery-error').textContent = '';
   const password = $('#recovery-password').value;
   if (password !== $('#recovery-password-confirm').value) {
-    $('#recovery-error').textContent = 'The two passwords do not match.';
+    toast('The two passwords do not match.', 'error');
     return;
   }
   const button = $('#recovery-form button[type="submit"]');
   button.disabled = true;
   button.textContent = 'Resetting administrator password…';
+  showProcess('Verifying the recovery code and resetting the administrator password…');
   try {
     await api('/api/recover', {
       method: 'POST',
@@ -610,7 +627,7 @@ $('#recovery-form').addEventListener('submit', async event => {
     showApp();
     toast('Administrator password reset. The recovery token has been consumed.');
   } catch (error) {
-    $('#recovery-error').textContent = error.message;
+    toast(error.message, 'error');
   } finally {
     button.disabled = false;
     button.textContent = 'Reset password';
@@ -620,12 +637,13 @@ $('#recovery-form').addEventListener('submit', async event => {
 $('#login-form').addEventListener('submit', async event => {
   event.preventDefault();
   $('#login-error').textContent = '';
+  showProcess('Authenticating with the Node Agent…');
   try {
     await api('/api/session', { method: 'POST', body: JSON.stringify({ password: $('#login-password').value }) });
     $('#login-password').value = '';
     showApp();
   } catch (error) {
-    $('#login-error').textContent = error.message;
+    toast(error.message, 'error');
   }
 });
 $('#logout-button').addEventListener('click', async () => {
@@ -649,9 +667,10 @@ $('#backend-connect-form').addEventListener('submit', async event => {
     try { localStorage.setItem(API_STORAGE_KEY, selected); } catch {
       // The selected Agent still works for this page session without browser storage.
     }
+    showProcess('Connecting to the Node Agent and checking its secure API…');
     await initialize();
   } catch (error) {
-    $('#backend-connect-error').textContent = error.message;
+    toast(error.message, 'error');
   }
 });
 
@@ -691,6 +710,7 @@ $('#provider-inspect-form').addEventListener('submit', async event => {
   $('#provider-inspect-result').classList.add('hidden');
   submit.disabled = true;
   submit.textContent = 'Verifying provider account…';
+  showProcess('Verifying provider credentials and loading available server regions and plans…');
   try {
     const response = await fetch('/api/providers/' + encodeURIComponent(selectedCloudProvider) + '/inspect', {
       method: 'POST',
@@ -717,7 +737,7 @@ $('#provider-inspect-form').addEventListener('submit', async event => {
     $('#provider-inspect-result').classList.remove('hidden');
     $('#provider-api-token').value = '';
   } catch (error) {
-    $('#provider-inspect-error').textContent = error.message;
+    toast(error.message, 'error');
     $('#provider-api-token').value = '';
   } finally {
     submit.disabled = false;
