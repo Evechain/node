@@ -423,9 +423,13 @@ export default function DeployWizard() {
                   ? <Link href={"/deployments?provider=" + encodeURIComponent(selected.id)} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white transition hover:bg-blue-800">
                       Run a node on {selected.name} <ExternalLink size={13}/>
                     </Link>
-                  : <Link href="/providers" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
-                      Browse VPS hosts <ExternalLink size={13}/>
-                    </Link>}
+                  : selected.id === "github-codespaces"
+                    ? <a href="#github-codespaces-title" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-slate-950 px-3 text-xs font-semibold text-white transition hover:bg-slate-800">
+                        Choose a Codespace and deploy <ArrowRight size={13}/>
+                      </a>
+                    : <Link href="/providers" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+                        Browse VPS hosts <ExternalLink size={13}/>
+                      </Link>}
               </div>
               {!canRunNode && selected.catalogMode !== "sandboxes" && selected.catalogMode !== "notebooks" ? <p className="mt-3 border-t border-slate-100 pt-3 text-[11px] leading-5 text-slate-500">No server will be created and no provider charges will be incurred from this connection check.</p> : null}
             </div> : null}
