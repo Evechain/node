@@ -371,6 +371,14 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
               <div><LoaderCircle size={22} className="mx-auto animate-spin text-blue-600"/><p className="mt-3 text-xs text-slate-500">Loading providers…</p></div>
             </div>
           ) : connectedProviders.length ? (
+            <>
+            {!connectedProviders.some(provider => provider.serverProvisioning === true) ? (
+              <div className="mx-3 mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/25 sm:mx-4">
+                <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">Connect a VPS provider to deploy a node</p>
+                <p className="mt-1 text-[10px] leading-5 text-amber-800 dark:text-amber-300">Daytona sandboxes and Kaggle notebooks are not public VPS hosts. DigitalOcean and Hetzner Cloud are the first providers with real Evechain VM creation.</p>
+                <Link href="/providers" className="mt-2 inline-flex min-h-8 items-center gap-1 text-[10px] font-semibold text-blue-700 underline underline-offset-2 dark:text-blue-300">Connect a VPS provider <ArrowRight size={12}/></Link>
+              </div>
+            ) : null}
             <div className="grid min-w-0 gap-3 p-3 sm:grid-cols-2 sm:p-4">
               {connectedProviders.map(provider => (
                 <article key={provider.id} className="min-w-0 rounded-xl border border-slate-200 p-3.5 transition hover:border-slate-300 hover:shadow-sm dark:border-slate-700 dark:hover:border-slate-600 sm:p-4">
@@ -398,11 +406,11 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                     <button
                       type="button"
                       onClick={() => void checkLaunch(provider)}
-                      disabled={checkingProvider !== null}
-                      className="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-2.5 text-center text-[10px] font-semibold leading-tight text-white transition hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60 sm:text-[11px]"
+                      disabled={checkingProvider !== null || provider.serverProvisioning !== true}
+                      className="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-2.5 text-center text-[10px] font-semibold leading-tight text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-45 sm:text-[11px]"
                     >
                       {checkingProvider === provider.id ? <LoaderCircle size={13} className="shrink-0 animate-spin"/> : <Zap size={13} className="shrink-0"/>}
-                      <span className="min-w-0">{checkingProvider === provider.id ? "Checking…" : "Run a node on " + provider.name}</span>
+                      <span className="min-w-0">{checkingProvider === provider.id ? "Checking…" : provider.serverProvisioning === true ? "Run a node on " + provider.name : "Not a VPS host"}</span>
                     </button>
                     <Link
                       href={"/deploy?provider=" + encodeURIComponent(provider.id) + "#provider-connection"}
@@ -415,6 +423,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                 </article>
               ))}
             </div>
+            </>
           ) : (
             <div className="px-5 py-10 text-center sm:py-12">
               <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300"><Cloud size={21}/></span>
@@ -500,7 +509,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
           </div>
           {launchResult.error ? <p className="mt-3 break-words rounded-lg bg-slate-50 px-3 py-2.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">{launchResult.error}</p> : null}
           {launchResult.runtimeWarning ? <p className="mt-3 break-words rounded-lg bg-amber-50 px-3 py-2.5 text-[10px] leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">{launchResult.runtimeWarning}</p> : null}
-          {Array.isArray(launchResult.plans) && launchResult.createAllowed === true ? (
+          {Array.isArray(launchResult.plans) && launchResult.createAllowed === true && !launchResult.deployment ? (
             <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 dark:border-slate-800">
               <div>
                 <h3 className="text-sm font-semibold text-slate-950 dark:text-white">Choose your server</h3>
@@ -557,7 +566,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
               </div>
               <p className="text-[10px] text-slate-500 dark:text-slate-400">Deployment ID · {launchResult.deployment.id}</p>
               {launchResult.publicIpv4 ? <p className="break-all text-xs text-slate-700 dark:text-slate-200">Public IPv4 · {launchResult.publicIpv4}</p> : null}
-              {launchResult.nodeAgentUrl ? <a href={launchResult.nodeAgentUrl} target="_blank" rel="noreferrer" className="break-all text-xs font-semibold text-blue-700 underline underline-offset-2 dark:text-blue-300">Open Node Agent · {launchResult.nodeAgentUrl}</a> : <p className="text-xs text-slate-500 dark:text-slate-400">The provider is assigning a public IP address.</p>}
+              {launchResult.nodeAgentUrl ? <a href={launchResult.nodeAgentUrl + "/api/healthz"} target="_blank" rel="noreferrer" className="break-all text-xs font-semibold text-blue-700 underline underline-offset-2 dark:text-blue-300">Open Node Agent health · {launchResult.nodeAgentUrl}/api/healthz</a> : <p className="text-xs text-slate-500 dark:text-slate-400">The provider is assigning a public IP address.</p>}
               {adminSetupToken ? (
                 <div className="mt-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
                   <p className="text-xs font-semibold text-slate-900 dark:text-white">One-time administrator setup token</p>
