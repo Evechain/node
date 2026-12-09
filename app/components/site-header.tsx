@@ -12,6 +12,7 @@ import {
   Cloud,
   Command,
   LayoutDashboard,
+  History,
   LogOut,
   Menu,
   Search,
@@ -85,6 +86,7 @@ export default function SiteHeader({ account }) {
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const [connectedProviders, setConnectedProviders] = useState<{id:string;name:string}[]>([]);
+  const [recentSessions, setRecentSessions] = useState<{id:string;title:string;updatedAt:number}[]>([]);
   const sidebarRef = useRef<HTMLElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -93,7 +95,41 @@ export default function SiteHeader({ account }) {
     return match?.[1] || "Workspace";
   }, [pathname]);
 
-  useEffect(() => { setMenuOpen(false); }, [pathname]);
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (pathname !== "/search") {
+      setRecentSessions([]);
+      return;
+    }
+    let active = true;
+    const refreshHistory = async () => {
+      try {
+        const response = await fetch("/api/intelligence/chat", { cache: "no-store" });
+        const payload = await response.json();
+        if (!response.ok || !active) return;
+        setRecentSessions((Array.isArray(payload.conversations) ? payload.conversations : [])
+          .map(item => ({
+            id: String(item.id || ""),
+            title: String(item.title || "Untitled session"),
+            updatedAt: Number(item.updatedAt || 0)
+          }))
+          .filter(item => item.id)
+          .slice(0, 10));
+      } catch {
+        // History is optional; the search workspace remains usable if it is unavailable.
+      }
+    };
+    const onHistoryChanged = () => void refreshHistory();
+    void refreshHistory();
+    window.addEventListener("eve-intelligence-history-updated", onHistoryChanged);
+    return () => {
+      active = false;
+      window.removeEventListener("eve-intelligence-history-updated", onHistoryChanged);
+    };
+  }, [pathname]);
 
   useEffect(() => {
     let active = true;
@@ -206,6 +242,11 @@ export default function SiteHeader({ account }) {
     };
   }, [menuOpen]);
 
+  function openRecentSession(id: string) {
+    setMenuOpen(false);
+    window.dispatchEvent(new CustomEvent("eve-intelligence-open-session", { detail: { id } }));
+  }
+
   async function signOut() {
     setSigningOut(true);
     setSignOutError("");
@@ -293,6 +334,28 @@ export default function SiteHeader({ account }) {
               </nav>
             </section>
           ))}
+          {pathname === "/search" && recentSessions.length > 0 ? (
+            <section className="app-nav-group eve-nav-group" aria-label="Session history">
+              <h2 className="app-nav-label eve-nav-label">History</h2>
+              <nav className="app-nav-list eve-nav-list" aria-label="Recent chats and searches">
+                {recentSessions.map(session => (
+                  <button
+                    key={session.id}
+                    type="button"
+                    onClick={() => openRecentSession(session.id)}
+                    aria-current="false"
+                    className="app-nav-link eve-nav-link w-full text-left"
+                    title={session.title}
+                  >
+                    <span className="eve-nav-icon"><History size={17} strokeWidth={1.8}/></span>
+                    <span className="eve-nav-text min-w-0">
+                      <span className="block truncate">{session.title}</span>
+                    </span>
+                  </button>
+                ))}
+              </nav>
+            </section>
+          ) : null}
         </div>
 
         <div className="app-sidebar-bottom eve-sidebar-bottom">
