@@ -82,8 +82,13 @@ export async function POST(request) {
     }
 
     await enforceRateLimit(request, env.DB, "daytona-sandbox-mutate", action === "createSandbox" ? 3 : 12);
+    if (action === "createSandbox" &&
+        (typeof body.snapshot !== "string" || body.snapshot.length > 160 ||
+         typeof body.target !== "string" || body.target.length > 80)) {
+      return json({ error: "Select a Daytona Linux VM snapshot and its available region." }, 400);
+    }
     const argument = action === "createSandbox"
-      ? { size: body.size }
+      ? { snapshot: body.snapshot, target: body.target }
       : body.sandboxId;
     const result = await runProviderSessionAction("daytona", credentials, action, argument);
     return json({
