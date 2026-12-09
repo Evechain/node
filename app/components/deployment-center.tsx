@@ -490,7 +490,7 @@ export default function DeploymentCenter() {
   const overlayHasError = Boolean(selectedError || failedPreflight || error || historyError);
   const overlayStatus = overlayHasError ? "error" : refreshing || activePreflight ? "running" : null;
   const overlayTitle = selectedError?.title
-    || (failedPreflight ? "Provider check needs attention" : error ? "Deployment readiness unavailable" : historyError ? "Deployment history unavailable" : activePreflight ? "Checking provider readiness" : "Refreshing deployments");
+    || (failedPreflight ? (failedPreflightProvider?.name || "Provider") + " check needs attention" : error ? "Deployment readiness unavailable" : historyError ? "Deployment history unavailable" : activePreflight ? "Checking provider readiness" : "Refreshing deployments");
   const overlayMessage = selectedError?.message
     || failedPreflightMessage
     || error
