@@ -279,7 +279,20 @@ export default function DeployWizard() {
               <h3 className="text-lg font-semibold text-slate-950">{result.name} connection verified</h3>
               <Badge tone="success">Verified</Badge>
             </div>
-            <p className="mt-2 text-sm text-slate-500">{result.account?.email || result.account?.account || result.account?.project || result.account?.username || "Provider account authorized"}. The verified credential is encrypted and saved to your Evechain account.</p>
+            <p className="mt-2 text-sm text-slate-500">{result.account?.project ? result.account.project + " · " + (result.account.account || "Daytona organization") : result.account?.email || result.account?.account || result.account?.project || result.account?.username || "Provider account authorized"}. The verified credential is encrypted and saved to your Evechain account.</p>
+            {result.apiVersion === "v2" ? (
+              <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <p className="text-xs font-semibold text-slate-800">Daytona v2 key verified</p>
+                <p className="mt-1 text-[11px] leading-5 text-slate-600">
+                  Project {result.account?.project || "—"} · Key {result.keyPrefix || "dtn_…"}{result.keySuffix ? "…" + result.keySuffix : ""}
+                </p>
+                <p className="mt-1 break-words text-[10px] leading-5 text-slate-500">
+                  Permissions: {(result.projectPermissions || []).join(", ") || "None reported"}
+                </p>
+                {result.keyExpiresAt ? <p className="mt-1 text-[10px] text-slate-500">Expires {new Date(result.keyExpiresAt).toLocaleString()}</p> : <p className="mt-1 text-[10px] text-slate-500">No expiry reported</p>}
+                {result.imageCatalogError ? <p className="mt-2 text-[11px] leading-5 text-amber-800">{result.imageCatalogError}</p> : null}
+              </div>
+            ) : null}
             {result.catalogMode === "inventory" ? <p className="mt-3 text-xs leading-5 text-slate-600">This provider adapter returns existing VPS inventory for your account rather than public plans to purchase.</p> : null}
             {result.catalogMode === "sandboxes" ? <DaytonaSandboxManager initialSandboxes={result.sandboxes || []} initialSnapshots={result.snapshots || []} apiVersion={result.apiVersion || "v0"} imageCatalogError={result.imageCatalogError || null}/> : result.catalogMode === "notebooks" ? <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
               <p className="text-sm font-semibold text-slate-900">Kaggle account connected</p>
