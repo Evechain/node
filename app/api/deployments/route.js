@@ -1,7 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { deploymentCapabilities, enforceRateLimit } from "../../../lib/deployment-runtime.mjs";
 import { accountSchemaReady, getAccountFromRequest, requireSameOrigin } from "../../../lib/account-auth.mjs";
-import { listProviders, inspectProvider } from "../../../lib/cloud-providers.mjs";
+import { listProviders, inspectProvider, runProviderServerAction } from "../../../lib/cloud-providers.mjs";
 import {
   getProviderConnectionCredential,
   listProviderConnections
@@ -11,6 +11,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_PAGE_SIZE = 50;
+const DEFAULT_CORE_COMMIT = "c77bd134df87e6770772377771905f41d591f9d9";
+const DEFAULT_NODE_AGENT_COMMIT = "e25a3a37a851e534214695cb38d491899dfd56f7";
+const MINIMUM_NODE = { vcpus: 4, memoryGb: 8, diskGb: 80 };
 
 function json(payload, status = 200) {
   return Response.json(payload, {
@@ -36,8 +39,7 @@ function progressFor(status) {
     installing_node_agent: 63,
     verifying_beta_network: 74,
     creating_node_identity: 80,
-    configuring_rpc: 87,
-    starting_node: 93,
+    waiting_for_beta_trust: 82,
     waiting_for_sync: 97,
     ready: 100,
     failed: 0,
@@ -107,6 +109,73 @@ function presentConnectedProviders(connections, providers, capabilities) {
   });
 }
 
+function toHex(bytes) {
+  return [...bytes].map(byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function sha256(value) {
+  return toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))));
+}
+
+function base64Utf8(value) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+function buildCloudInit(config, nodeAgentCommit) {
+  const encodedConfig = base64Utf8(JSON.stringify(config));
+  const bootstrapUrl = "https://raw.githubusercontent.com/Evechain/node/" + nodeAgentCommit + "/scripts/bootstrap-cloud-node.sh";
+  return [
+    "#!/bin/bash",
+    "set -Eeuo pipefail",
+    "install -d -m 0700 /root/evechain",
+    "printf '%s' '" + encodedConfig + "' | base64 -d > /root/evechain/deployment.json",
+    "chmod 0600 /root/evechain/deployment.json",
+    "curl --proto '=https' --tlsv1.2 -fsSL --retry 3 '" + bootstrapUrl + "' -o /root/evechain/bootstrap-cloud-node.sh",
+    "chmod 0700 /root/evechain/bootstrap-cloud-node.sh",
+    "exec bash /root/evechain/bootstrap-cloud-node.sh /root/evechain/deployment.json",
+    ""
+  ].join("\n");
+}
+
+function planMetrics(plan) {
+  const vcpus = Number(plan.vcpus || 0);
+  const memoryGb = Number(plan.memoryGb || (Number(plan.memoryMb || 0) / 1024) || 0);
+  const diskGb = Number(plan.diskGb || 0);
+  const monthly = Number(plan.priceMonthly || 0);
+  const hourly = Number(plan.priceHourly || 0);
+  return { vcpus, memoryGb, diskGb, monthly, hourly };
+}
+
+function providerCatalog(providerId, providerResult) {
+  const currency = providerId === "hetzner" ? "EUR" : providerId === "digitalocean" ? "USD" : null;
+  const regions = Array.isArray(providerResult.regions) ? providerResult.regions : [];
+  const plans = Array.isArray(providerResult.plans) ? providerResult.plans : [];
+  const eligiblePlans = plans
+    .map(plan => {
+      const metrics = planMetrics(plan);
+      return {
+        ...plan,
+        ...metrics,
+        priceCurrency: currency,
+        meetsMinimum: metrics.vcpus >= MINIMUM_NODE.vcpus &&
+          metrics.memoryGb >= MINIMUM_NODE.memoryGb &&
+          metrics.diskGb >= MINIMUM_NODE.diskGb
+      };
+    })
+    .filter(plan => plan.meetsMinimum && (plan.monthly > 0 || plan.hourly > 0))
+    .slice(0, 100);
+  return { regions, plans: eligiblePlans };
+}
+
+async function appendEvent(db, deploymentId, type, message) {
+  await db.prepare(
+    "INSERT INTO deployment_events (deployment_id,event_type,message,created_at) VALUES (?,?,?,?)"
+  ).bind(deploymentId, type, String(message || "").slice(0, 500), new Date().toISOString()).run();
+}
+
 export async function GET(request) {
   try {
     const { env } = getCloudflareContext();
@@ -143,11 +212,41 @@ export async function GET(request) {
 
 async function readRequestBody(request) {
   const length = Number(request.headers.get("content-length") || 0);
-  if (Number.isFinite(length) && length > 4096) throw Object.assign(new Error("Request body is too large."), { status: 413 });
+  if (Number.isFinite(length) && length > 8192) throw Object.assign(new Error("Request body is too large."), { status: 413 });
   const text = await request.text();
-  if (text.length > 4096) throw Object.assign(new Error("Request body is too large."), { status: 413 });
+  if (text.length > 8192) throw Object.assign(new Error("Request body is too large."), { status: 413 });
   try { return JSON.parse(text || "{}"); }
   catch { throw Object.assign(new Error("Request body must be valid JSON."), { status: 400 }); }
+}
+
+async function loadAuthorizedProvider(env, account, providerId) {
+  const provider = listProviders().find(item => item.id === providerId);
+  if (!provider) throw Object.assign(new Error("Choose a provider supported by Evechain."), { status: 400 });
+  if (!provider.serverProvisioning) {
+    throw Object.assign(new Error(
+      provider.catalogMode === "notebooks"
+        ? "Kaggle notebooks are temporary compute and cannot host a persistent public P2P node."
+        : provider.catalogMode === "sandboxes"
+          ? "This provider connection manages sandboxes, not public VPS instances with inbound P2P networking."
+          : "Evechain does not yet have a real VM create, inspect and delete adapter for this provider."
+    ), { status: 409, code: "PROVIDER_VM_LIFECYCLE_NOT_IMPLEMENTED" });
+  }
+
+  const connections = await listProviderConnections(env.DB, account.id);
+  const connection = connections.find(item => item.provider === providerId);
+  if (!connection) {
+    throw Object.assign(new Error("Connect and verify this provider account before requesting a node deployment."), {
+      status: 409, code: "PROVIDER_NOT_CONNECTED"
+    });
+  }
+  const credentials = await getProviderConnectionCredential(env.DB, env, account.id, providerId);
+  if (!credentials) {
+    throw Object.assign(new Error("The saved provider credential is unavailable. Reconnect this provider."), {
+      status: 409, code: "PROVIDER_CREDENTIAL_MISSING"
+    });
+  }
+  const providerResult = await inspectProvider(providerId, credentials);
+  return { provider, connection, credentials, providerResult };
 }
 
 export async function POST(request) {
@@ -165,108 +264,256 @@ export async function POST(request) {
       error: "Sign in to Evechain before requesting a deployment."
     }, 401);
 
-    await enforceRateLimit(request, env.DB, "deployment-preflight", 5);
     const body = await readRequestBody(request);
+    const action = String(body.action || "preflight");
+    if (action !== "preflight" && action !== "create") {
+      return json({ accepted: false, code: "UNSUPPORTED_DEPLOYMENT_ACTION", error: "Choose preflight or create." }, 400);
+    }
+    await enforceRateLimit(request, env.DB, action === "create" ? "deployment-create" : "deployment-preflight", action === "create" ? 3 : 10);
     const providerId = typeof body.provider === "string" ? body.provider : "";
-    const provider = listProviders().find(item => item.id === providerId);
-    if (!provider) return json({
-      accepted: false, code: "PROVIDER_NOT_SUPPORTED",
-      error: "Choose a provider from the Evechain provider directory."
-    }, 400);
+    if (!providerId) return json({ accepted: false, code: "PROVIDER_REQUIRED", error: "Choose a cloud provider." }, 400);
 
-    const connections = await listProviderConnections(env.DB, account.id);
-    const connection = connections.find(item => item.provider === providerId);
-    if (!connection) return json({
-      accepted: false,
-      code: "PROVIDER_NOT_CONNECTED",
-      error: "Connect and verify this provider account before requesting a node deployment.",
-      noServerCreated: true,
-      chargesIncurred: false
-    }, 409);
-
-    const credentials = await getProviderConnectionCredential(env.DB, env, account.id, providerId);
-    if (!credentials) return json({
-      accepted: false, code: "PROVIDER_CREDENTIAL_MISSING",
-      error: "The saved provider credential is unavailable. Update the provider connection and retry.",
-      noServerCreated: true,
-      chargesIncurred: false
-    }, 409);
-
-    // This is a real read-only call to the provider API. It verifies the saved
-    // authorization at launch time but does not create or modify cloud resources.
-    let providerResult;
-    try {
-      providerResult = await inspectProvider(providerId, credentials);
-    } catch (error) {
+    const { provider, connection, credentials, providerResult } = await loadAuthorizedProvider(env, account, providerId);
+    const capabilities = await deploymentCapabilities(env);
+    if (!capabilities.databaseReady) {
       return json({
-        accepted: false,
-        code: "PROVIDER_AUTHORIZATION_FAILED",
-        provider: providerId,
-        providerName: provider.name,
-        error: error instanceof Error ? error.message : "The saved provider authorization could not be verified.",
-        noServerCreated: true,
-        chargesIncurred: false
-      }, 422);
+        accepted: false, code: "DEPLOYMENT_DATABASE_NOT_READY",
+        error: "The deployment database is not ready. No server was created.",
+        noServerCreated: true, chargesIncurred: false
+      }, 503);
     }
 
-    const capabilities = await deploymentCapabilities(env);
-    const isNotebookRuntime = provider.catalogMode === "notebooks" || connection.catalogMode === "notebooks";
-    const isDaytonaSandbox = provider.catalogMode === "sandboxes" || connection.catalogMode === "sandboxes";
-    const isTemporaryCompute = isNotebookRuntime || isDaytonaSandbox;
-    const runtimeWarning = isDaytonaSandbox
-      ? "Daytona provides persistent Linux sandboxes, not guaranteed 24/7 VPS hosting. Starter credits are one-time, Starter sessions are limited to one hour, and usage after credits may be billed. Filesystem state survives stop/start; you are responsible for starting or stopping compute and for any Daytona usage."
-      : isNotebookRuntime
-        ? provider.name + " is a temporary compute runtime. It may stop sessions, restrict inbound networking or discard local storage; continuing is at your own risk and persistent uptime is not guaranteed."
-        : "Evechain does not reject a provider because its machine appears undersized. A low-resource server may fail during compilation, fall behind synchronization or stop under load. You are responsible for selecting the machine and for provider billing, availability and operating limits.";
-    const providerLifecycleReady = provider.serverProvisioning === true || provider.sandboxProvisioning === true;
+    const catalog = providerCatalog(providerId, providerResult);
     const checks = [
-      { id: "provider_account", label: "Provider account authorization", ready: true, message: "The saved credential was accepted by " + provider.name + "." },
-      { id: "provider_vm_lifecycle", label: provider.sandboxProvisioning ? "Sandbox create, inspect, start, stop and delete adapter" : "Provider VM create, inspect and delete adapter", ready: providerLifecycleReady, message: providerLifecycleReady ? (provider.sandboxProvisioning ? "The provider's persistent sandbox lifecycle is available. This is not a generic VPS." : "The provider VM lifecycle adapter is enabled.") : "Evechain does not yet have a tested create, inspect and delete adapter for this provider." },
-      { id: "beta_bootstrap", label: "Canonical Evechain Beta bootstrap", ready: capabilities.betaBootstrapReady === true, message: capabilities.betaBootstrapReady ? "The pinned Beta network package is configured." : "The canonical Beta genesis, commitment, Core and Node Agent revisions, and approved bootstrap peers are not configured in the production Worker." },
-      { id: "deployment_service", label: "Deployment service", ready: capabilities.databaseReady === true, message: capabilities.databaseReady ? "The deployment database is available." : "The deployment database is not ready." },
-      { id: "deployment_controller", label: "Node provisioning controller", ready: capabilities.provisioningEnabled === true, message: capabilities.provisioningEnabled ? "The verified deployment controller is enabled." : "The production deployment controller is still fail-closed until the provider create pipeline passes end-to-end acceptance." }
+      { id: "provider_account", label: "Provider account authorization", ready: true, message: "The saved provider credential was accepted by " + provider.name + "." },
+      { id: "provider_vm_lifecycle", label: "VM creation and lifecycle", ready: true, message: provider.name + " exposes real create, inspect and delete API operations." },
+      { id: "deployment_database", label: "Deployment records", ready: true, message: "The production deployment database is available." },
+      {
+        id: "beta_trust",
+        label: "Canonical Beta trust package",
+        ready: capabilities.betaBootstrapReady === true,
+        message: capabilities.betaBootstrapReady
+          ? "The pinned public Beta genesis, commitment, software revisions and approved peers are configured."
+          : "The VM can install Core and the Node Agent, but it cannot start a shared Beta node until the canonical genesis, commitment and approved seed peers are configured."
+      }
     ];
-    const ready = checks.every(check => check.ready) && capabilities.provisioningEnabled === true;
-    if (!ready) {
+
+    if (action === "preflight") {
       return json({
-        accepted: false,
+        accepted: true,
         stage: "preflight",
-        code: !capabilities.betaBootstrapReady ? "BETA_BOOTSTRAP_NOT_CONFIGURED" : !providerLifecycleReady ? "PROVIDER_VM_LIFECYCLE_NOT_IMPLEMENTED" : capabilities.code,
         provider: providerId,
         providerName: provider.name,
         accountLabel: connection.accountLabel,
         providerVerified: true,
-        bestEffort: true,
-        runtimeWarning,
-        runtimeType: isDaytonaSandbox ? "persistent-sandbox" : isNotebookRuntime ? "temporary-compute" : "cloud-provider",
-        hardwareSuitabilityEnforced: false,
-        regionsAvailable: Array.isArray(providerResult.regions) ? providerResult.regions.length : null,
-        machinePlansAvailable: Array.isArray(providerResult.plans) ? providerResult.plans.length : null,
+        serverProvisioning: true,
+        createAllowed: catalog.regions.length > 0 && catalog.plans.length > 0,
+        regions: catalog.regions,
+        plans: catalog.plans,
+        minimumMachine: MINIMUM_NODE,
+        nodeActivationEnabled: capabilities.nodeActivationEnabled === true,
+        betaBootstrapReady: capabilities.betaBootstrapReady === true,
+        runtimeWarning: "The cloud provider bills this server to your account. Evechain creates one Ubuntu 24.04 VM, installs the pinned Core build and Node Agent, and opens TCP 9000 for P2P. Provider usage, bandwidth, IPv4, storage and taxes may be billed separately.",
         checks,
-        blockers: checks.filter(check => !check.ready).map(check => check.message),
-        error: "Evechain successfully contacted " + provider.name + ". Hardware suitability is not used to reject your request; the launch is waiting on the provider automation and trusted Beta network requirements listed below.",
+        noServerCreated: true,
+        chargesIncurred: false
+      });
+    }
+
+    if (body.acknowledgeBilling !== true) {
+      return json({
+        accepted: false,
+        code: "BILLING_ACKNOWLEDGEMENT_REQUIRED",
+        error: "Confirm the provider's estimated machine price and possible additional usage charges before continuing.",
+        noServerCreated: true,
+        chargesIncurred: false
+      }, 400);
+    }
+
+    const idempotencyKey = String(body.idempotencyKey || "");
+    if (!/^[a-f0-9-]{36}$/i.test(idempotencyKey)) {
+      return json({
+        accepted: false,
+        code: "IDEMPOTENCY_KEY_REQUIRED",
+        error: "Refresh the deployment form and try again. A valid deployment request identifier is required.",
+        noServerCreated: true,
+        chargesIncurred: false
+      }, 400);
+    }
+
+    const existing = await env.DB.prepare(
+      "SELECT id,provider,status,region,plan,provider_resource_id,public_ipv4,public_ipv6,node_agent_url,error_code,error_message,created_at,updated_at,completed_at,deleted_at " +
+      "FROM deployments WHERE account_id=? AND idempotency_key=? LIMIT 1"
+    ).bind(account.id, idempotencyKey).first();
+    if (existing) {
+      return json({
+        accepted: true,
+        duplicateRequest: true,
+        deployment: presentDeployment(existing),
+        message: "This deployment request was already accepted. Evechain did not create a second server."
+      }, 202);
+    }
+
+    const regionId = String(body.region || "");
+    const planId = String(body.plan || "");
+    const selectedRegion = catalog.regions.find(item => String(item.id) === regionId);
+    const selectedPlan = catalog.plans.find(item => String(item.id) === planId);
+    if (!selectedRegion || !selectedPlan) {
+      return json({
+        accepted: false,
+        code: "MACHINE_SELECTION_INVALID",
+        error: "The selected region or machine is no longer available. Refresh the provider catalogue and choose again.",
         noServerCreated: true,
         chargesIncurred: false
       }, 409);
     }
 
-    // A provider is never charged until a separately reviewed create flow
-    // confirms a specific region, machine size and user-approved price.
-    return json({
-      accepted: false,
-      code: "DEPLOYMENT_REVIEW_REQUIRED",
-      provider: providerId,
-      providerName: provider.name,
-      error: "The provider is ready. A machine, region and price confirmation must be selected before a server can be created.",
-      noServerCreated: true,
-      chargesIncurred: false
-    }, 409);
+    const metrics = planMetrics(selectedPlan);
+    if (metrics.vcpus < MINIMUM_NODE.vcpus || metrics.memoryGb < MINIMUM_NODE.memoryGb || metrics.diskGb < MINIMUM_NODE.diskGb) {
+      return json({
+        accepted: false,
+        code: "MACHINE_BELOW_NODE_MINIMUM",
+        error: "Choose a machine with at least 4 vCPU, 8 GB RAM and 80 GB storage. The cloud bootstrap compiles the production Core binary on the VM.",
+        minimumMachine: MINIMUM_NODE,
+        noServerCreated: true,
+        chargesIncurred: false
+      }, 422);
+    }
+    if (metrics.monthly <= 0 && metrics.hourly <= 0) {
+      return json({
+        accepted: false,
+        code: "PROVIDER_PRICE_UNAVAILABLE",
+        error: "The provider did not return a usable price for this machine. Evechain will not create a paid resource without showing an estimate.",
+        noServerCreated: true,
+        chargesIncurred: false
+      }, 409);
+    }
+
+    const deploymentId = crypto.randomUUID();
+    const callbackToken = toHex(crypto.getRandomValues(new Uint8Array(32)));
+    const adminSetupToken = toHex(crypto.getRandomValues(new Uint8Array(32)));
+    const callbackTokenHash = await sha256(callbackToken);
+    const coreCommit = String(env.EVECHAIN_CORE_COMMIT || DEFAULT_CORE_COMMIT);
+    const nodeAgentCommit = String(env.EVECHAIN_NODE_AGENT_COMMIT || DEFAULT_NODE_AGENT_COMMIT);
+    if (!/^[a-f0-9]{40}$/i.test(coreCommit) || !/^[a-f0-9]{40}$/i.test(nodeAgentCommit)) {
+      return json({
+        accepted: false,
+        code: "SOFTWARE_COMMIT_PIN_INVALID",
+        error: "The server-side Core or Node Agent release pin is invalid. No server was created.",
+        noServerCreated: true,
+        chargesIncurred: false
+      }, 503);
+    }
+
+    const betaReady = capabilities.betaBootstrapReady === true;
+    const appOrigin = new URL(String(env.PUBLIC_APP_URL || "https://node.evechain.org")).origin;
+    const callbackUrl = new URL("/api/deployments/" + deploymentId + "/bootstrap", appOrigin).toString();
+    const config = {
+      deploymentId,
+      callbackUrl,
+      callbackToken,
+      adminSetupToken,
+      coreCommit,
+      nodeAgentCommit,
+      betaNetworkId: betaReady ? String(env.EVECHAIN_BETA_NETWORK_ID) : "",
+      betaGenesisUrl: betaReady ? String(env.EVECHAIN_BETA_GENESIS_URL) : "",
+      betaGenesisCommitment: betaReady ? String(env.EVECHAIN_BETA_GENESIS_COMMITMENT) : "",
+      betaBootstrapPeers: betaReady ? String(env.EVECHAIN_BETA_BOOTSTRAP_PEERS) : "",
+      portalOrigin: appOrigin
+    };
+    const userData = buildCloudInit(config, nodeAgentCommit);
+    if (new TextEncoder().encode(userData).byteLength > 24000) {
+      return json({
+        accepted: false, code: "CLOUD_INIT_TOO_LARGE",
+        error: "The deployment bootstrap configuration exceeds the provider user-data limit.",
+        noServerCreated: true, chargesIncurred: false
+      }, 413);
+    }
+
+    const createdAt = new Date().toISOString();
+    const planLabel = String(selectedPlan.name || selectedPlan.id);
+    await env.DB.prepare(
+      "INSERT INTO deployments (id,provider,status,region,plan,bootstrap_token_hash,created_at,updated_at,account_id,idempotency_key) " +
+      "VALUES (?,?,?,?,?,?,?,?,?,?)"
+    ).bind(
+      deploymentId, providerId, "creating_server", regionId, planLabel,
+      callbackTokenHash, createdAt, createdAt, account.id, idempotencyKey
+    ).run();
+    await appendEvent(env.DB, deploymentId, "creating_server", "Evechain accepted the confirmed " + provider.name + " machine request.");
+
+    try {
+      const resource = await runProviderServerAction(providerId, credentials, "createServer", {
+        deploymentId,
+        name: "evechain-" + deploymentId.replace(/-/g, "").slice(0, 16),
+        region: regionId,
+        plan: planId,
+        userData
+      });
+      if (!resource?.id) throw new Error("The provider did not return a server resource ID.");
+      const latest = await env.DB.prepare("SELECT status FROM deployments WHERE id=? LIMIT 1").bind(deploymentId).first();
+      const currentStatus = String(latest?.status || "creating_server");
+      const initialProgress = progressFor(currentStatus);
+      const responseStatus = initialProgress > progressFor("server_created") ? currentStatus : "server_created";
+      const publicIpv4 = typeof resource.publicIpv4 === "string" ? resource.publicIpv4 : null;
+      const publicIpv6 = typeof resource.publicIpv6 === "string" ? resource.publicIpv6 : null;
+      const nodeAgentUrl = publicIpv4 ? "https://" + publicIpv4 : null;
+      await env.DB.prepare(
+        "UPDATE deployments SET status=?,provider_resource_id=?,public_ipv4=?,public_ipv6=?,node_agent_url=?,updated_at=? WHERE id=?"
+      ).bind(responseStatus, String(resource.id), publicIpv4, publicIpv6, nodeAgentUrl, new Date().toISOString(), deploymentId).run();
+      await appendEvent(env.DB, deploymentId, "server_created", provider.name + " accepted the VM request. Cloud-init is installing the node software.");
+      const row = await env.DB.prepare(
+        "SELECT id,provider,status,region,plan,provider_resource_id,public_ipv4,public_ipv6,node_agent_url,error_code,error_message,created_at,updated_at,completed_at,deleted_at FROM deployments WHERE id=? LIMIT 1"
+      ).bind(deploymentId).first();
+      return json({
+        accepted: true,
+        stage: "provisioning",
+        deployment: presentDeployment(row),
+        provider: providerId,
+        providerName: provider.name,
+        providerResourceId: String(resource.id),
+        publicIpv4,
+        publicIpv6,
+        nodeAgentUrl,
+        nodeAgentPort: 443,
+        p2pPort: 9000,
+        adminSetupToken,
+        setupTokenExpires: "This is a one-time first-administrator token. Use it after the Node Agent becomes reachable.",
+        betaBootstrapReady: betaReady,
+        nodeActivationEnabled: betaReady,
+        activationMessage: betaReady
+          ? "The Beta trust package is pinned. The host will verify genesis before creating a non-signing node."
+          : "The VM and Node Agent will be installed, but the Beta node remains stopped until the canonical public Beta trust package is configured.",
+        priceEstimate: {
+          monthly: metrics.monthly || null,
+          hourly: metrics.hourly || null,
+          currency: selectedPlan.priceCurrency
+        },
+        chargesIncurred: true,
+        noServerCreated: false
+      }, 202);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "The provider did not confirm VM creation.";
+      const updated = new Date().toISOString();
+      await env.DB.prepare(
+        "UPDATE deployments SET status='cleanup_required',error_code='PROVIDER_CREATE_RESULT_UNKNOWN',error_message=?,updated_at=? WHERE id=?"
+      ).bind(message.slice(0, 500), updated, deploymentId).run();
+      await appendEvent(env.DB, deploymentId, "cleanup_required",
+        "The provider did not return a confirmed resource ID. Check the provider account before retrying; a timed-out create request may still have created a billable VM.");
+      return json({
+        accepted: false,
+        code: "PROVIDER_CREATE_RESULT_UNKNOWN",
+        deploymentId,
+        error: "The provider did not confirm the result of the create request. Check the provider dashboard before retrying so you do not create a duplicate billable server.",
+        chargesIncurred: null,
+        noServerCreated: null
+      }, 502);
+    }
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Deployment preflight failed.";
+    const message = error instanceof Error ? error.message : "Deployment request failed.";
     const status = error.status || (/Too many requests/i.test(message) ? 429 : 503);
     return json({
       accepted: false,
-      code: "DEPLOYMENT_CHECK_FAILED",
+      code: error.code || "DEPLOYMENT_REQUEST_FAILED",
       error: message,
       noServerCreated: true,
       chargesIncurred: false
