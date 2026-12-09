@@ -281,7 +281,7 @@ export default function DeployWizard() {
             </div>
             <p className="mt-2 text-sm text-slate-500">{result.account?.email || result.account?.account || result.account?.project || result.account?.username || "Provider account authorized"}. The verified credential is encrypted and saved to your Evechain account.</p>
             {result.catalogMode === "inventory" ? <p className="mt-3 text-xs leading-5 text-slate-600">This provider adapter returns existing VPS inventory for your account rather than public plans to purchase.</p> : null}
-            {result.catalogMode === "sandboxes" ? <DaytonaSandboxManager initialSandboxes={result.sandboxes || []} defaultImage={result.defaultImage || null}/> : result.catalogMode === "notebooks" ? <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            {result.catalogMode === "sandboxes" ? <DaytonaSandboxManager initialSandboxes={result.sandboxes || []} initialSnapshots={result.snapshots || []}/> : result.catalogMode === "notebooks" ? <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
               <p className="text-sm font-semibold text-slate-900">Kaggle account connected</p>
               <p className="mt-1 text-xs leading-6 text-slate-600">Kaggle provides temporary notebook sessions, not a persistent VPS. Evechain will keep this account connection available in your workspace, but it cannot host a continuously running RPC node. To deploy an Evechain node, connect a VPS provider that supports persistent Linux servers.</p>
               <Link href="/providers" className="mt-3 inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-blue-700">Browse VPS providers <ExternalLink size={12}/></Link>
@@ -295,14 +295,14 @@ export default function DeployWizard() {
         <aside className="min-w-0 space-y-6">
           <section className="border-t border-slate-200 pt-5">
             <p className="text-[10px] font-bold uppercase tracking-[.16em] text-slate-500">Billing and ownership</p>
-            <h3 className="mt-2 text-lg font-semibold tracking-tight text-slate-950">{selected?.id === "kaggle" ? "Your Kaggle account stays yours." : selected?.id === "daytona" ? "Your Daytona project stays yours." : "Your cloud account stays yours."}</h3>
+            <h3 className="mt-2 text-lg font-semibold tracking-tight text-slate-950">{selected?.id === "kaggle" ? "Your Kaggle account stays yours." : selected?.id === "daytona" ? "Your Daytona organization stays yours." : "Your cloud account stays yours."}</h3>
             <p className="mt-2 text-sm leading-6 text-slate-600">{selected?.id === "kaggle" ? "Kaggle supplies the notebook runtime under its free usage limits. Availability, accelerators and session duration are controlled by Kaggle; Evechain does not host or resell the runtime." : selected?.id === "daytona" ? "Daytona creates and bills sandboxes inside your own project. Evechain stores your API key encrypted in your account vault and sends sandbox actions to Daytona on your behalf." : "Your provider bills for compute, storage, public IP addresses, bandwidth, backups and applicable taxes. Evechain does not resell your server."}</p>
             <div className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-700"/> Verified credentials are encrypted in your account vault.</div>
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
             <div className="flex items-center gap-2"><Info size={17} className="text-blue-700"/><h3 className="text-sm font-semibold text-slate-950">Before you continue</h3></div>
-            <p className="mt-3 text-xs leading-6 text-slate-600">{selected?.id === "daytona" ? "Create a restricted project API key with read:sandboxes, write:sandboxes, delete:sandboxes and read:images. These permissions let Evechain list, create, resume, stop and delete sandboxes and select a published Linux image in this Daytona project." : "Create a credential with only the minimum account, region and server-catalogue permissions this provider requires. Do not share your main account password or keys with anyone."}</p>
+            <p className="mt-3 text-xs leading-6 text-slate-600">{selected?.id === "daytona" ? "Create a Daytona organization API key with write:sandboxes and delete:sandboxes. Read access to sandboxes is included automatically. Evechain uses the published daytona-vm-small, medium and large Linux snapshots; no image permission is needed." : "Create a credential with only the minimum account, region and server-catalogue permissions this provider requires. Do not share your main account password or keys with anyone."}</p>
             <Link href="/guide" className="mt-4 inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-blue-700 hover:text-blue-900">Read the setup guide <ExternalLink size={13}/></Link>
           </section>
 
