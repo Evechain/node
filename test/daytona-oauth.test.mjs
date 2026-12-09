@@ -280,19 +280,24 @@ test("Daytona OAuth exchanges the user's session for short-lived project tokens 
     }
     if (parsed.pathname === "/sandboxes/search") return json({ items: [] });
     if (parsed.pathname === "/regions") return json({ items: [{ id: "us-east", name: "US East" }] });
-    if (parsed.pathname === "/images" && parsed.searchParams.get("platform") === "true") {
-      return json({ items: [{
-        id: "img-ubuntu-2404",
-        name: "ubuntu:24.04",
-        status: "ready",
-        class: "linux",
-        region_ids: ["us-east"],
-        platform: true,
-        default: true
-      }] });
-    }
-    if (parsed.pathname === "/images" && parsed.searchParams.get("platform") === "false") {
-      return json({ items: [] });
+    if (parsed.pathname === "/images/search") {
+      assert.equal(parsed.searchParams.get("class"), "linux");
+      assert.equal(parsed.searchParams.get("status"), "ready");
+      assert.equal(parsed.searchParams.get("limit"), "200");
+      if (parsed.searchParams.get("platform") === "true") {
+        return json({ images: [{
+          id: "img-ubuntu-2404",
+          name: "ubuntu:24.04",
+          status: "ready",
+          class: "linux",
+          region_ids: ["us-east"],
+          platform: true,
+          default: true
+        }], next_cursor: null });
+      }
+      if (parsed.searchParams.get("platform") === "false") {
+        return json({ images: [], next_cursor: null });
+      }
     }
     if (parsed.pathname.includes("/api-keys")) {
       throw new Error("OAuth session must not create or inspect project API keys.");
