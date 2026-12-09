@@ -45,7 +45,8 @@ export async function GET(request) {
     return json({
       provider: "daytona",
       sandboxes: Array.isArray(result.sandboxes) ? result.sandboxes : [],
-      defaultImage: result.defaultImage || null,
+      snapshots: Array.isArray(result.snapshots) ? result.snapshots : [],
+      plans: Array.isArray(result.plans) ? result.plans : [],
       account: result.account,
       refreshedAt: Date.now()
     });
@@ -82,7 +83,7 @@ export async function POST(request) {
 
     await enforceRateLimit(request, env.DB, "daytona-sandbox-mutate", action === "createSandbox" ? 3 : 12);
     const argument = action === "createSandbox"
-      ? { size: body.size, name: body.name }
+      ? { size: body.size }
       : body.sandboxId;
     const result = await runProviderSessionAction("daytona", credentials, action, argument);
     return json({
