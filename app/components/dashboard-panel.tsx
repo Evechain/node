@@ -7,7 +7,7 @@ import {
   Layers3, RefreshCw, Server, ShieldCheck, TerminalSquare, Zap, XCircle
 } from "lucide-react";
 import HomeAvailability from "./home-availability";
-import EvechainLoader from "./evechain-loader";
+import OperationOverlay from "./operation-overlay";
 import ProviderLogo from "./provider-logo";
 
 type Provider = {
@@ -171,7 +171,10 @@ export default function DashboardPanel() {
   const [updatedAt, setUpdatedAt] = useState("");
 
   const load = useCallback(async (manual = false) => {
-    if (manual) setRefreshing(true);
+    if (manual) {
+      setRefreshing(true);
+      setError("");
+    }
     try {
       const [providerResponse, deploymentResponse] = await Promise.all([
         fetch("/api/providers", { cache: "no-store" }),
@@ -219,7 +222,14 @@ export default function DashboardPanel() {
 
   return (
     <>
-      {loading ? <EvechainLoader fullScreen label="Loading dashboard…" /> : null}
+      <OperationOverlay
+        status={error ? "error" : loading || refreshing ? "running" : null}
+        title={error ? "Dashboard data unavailable" : loading ? "Loading dashboard" : "Refreshing dashboard"}
+        message={error || (loading ? "Loading your providers, deployments and network readiness." : "Updating your workspace overview.")}
+        actionLabel={error ? "Retry" : undefined}
+        onAction={() => void load(true)}
+        onDismiss={() => setError("")}
+      />
       <main id="main-content" className="mx-auto w-full max-w-[1580px] px-4 pb-16 pt-7 sm:px-7 lg:px-10 lg:pt-9">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-5">
           <div>
@@ -233,8 +243,6 @@ export default function DashboardPanel() {
             <Link href="/deploy" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-slate-950 px-3.5 text-[11px] font-semibold text-white hover:bg-slate-800"><Zap size={13}/> Deploy <ArrowRight size={13}/></Link>
           </div>
         </header>
-
-        {error ? <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[11px] text-rose-800">{error}</div> : null}
 
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Workspace metrics">
           <MetricCard label="Deployments" value={metrics.total} detail="Recent records" icon={Layers3}/>
