@@ -23,7 +23,7 @@ test("provider directory exposes twenty-two credential-backed cloud and sandbox 
   assert.ok(providers.every(provider => provider.documentationUrl?.startsWith("https://")));
 });
 
-test("Daytona uses documented v2 Linux VM snapshots and sandbox lifecycle endpoints", async () => {
+test("Daytona selects active Linux VM snapshots only in regions where they are published", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
   let state = "started";
@@ -33,24 +33,62 @@ test("Daytona uses documented v2 Linux VM snapshots and sandbox lifecycle endpoi
     calls.push({ url: target, method, options });
     assert.equal(target.startsWith("https://app.daytona.io/api/"), true);
     assert.equal(options.headers?.authorization, "Bearer daytona_org_api_key_123456789");
+
     if (target.endsWith("/sandbox") && method === "GET") {
       return Response.json([{
         id: "sbx_daytona_1234", name: "evechain-build", state,
-        snapshot: "daytona-vm-medium",
-        resources: { cpu: 2, memory: 4, disk: 8 }
+        snapshot: "daytona-vm-small", target: "eu",
+        cpu: 1, memory: 1, disk: 3
       }]);
+    }
+    if (target.endsWith("/snapshots?limit=200") && method === "GET") {
+      return Response.json({ items: [
+        {
+          id: "snapshot-small", name: "daytona-vm-small", general: true, state: "active",
+          sandboxClass: "linux-vm", regionIds: ["eu"], cpu: 1, mem: 1, disk: 3
+        },
+        {
+          id: "snapshot-medium", name: "daytona-vm-medium", general: true, state: "active",
+          sandboxClass: "linux-vm", regionIds: ["ap-southeast"], cpu: 2, mem: 4, disk: 8
+        },
+        {
+          id: "snapshot-large", name: "daytona-vm-large", general: true, state: "active",
+          sandboxClass: "linux-vm", regionIds: ["us"], cpu: 4, mem: 8, disk: 10
+        },
+        {
+          id: "snapshot-container", name: "daytona-medium", general: true, state: "active",
+          sandboxClass: "container", regionIds: ["us", "eu"], cpu: 2, mem: 4, disk: 8
+        },
+        {
+          id: "snapshot-broken", name: "broken-vm", general: true, state: "error",
+          sandboxClass: "linux-vm", regionIds: ["us"], cpu: 2, mem: 4, disk: 8
+        }
+      ] });
+    }
+    if (target.endsWith("/regions") && method === "GET") {
+      return Response.json([
+        { id: "us", name: "United States" },
+        { id: "eu", name: "Europe" }
+      ]);
+    }
+    if (target.endsWith("/shared-regions") && method === "GET") {
+      return Response.json([
+        { id: "us", name: "United States" },
+        { id: "eu", name: "Europe" }
+      ]);
     }
     if (target.endsWith("/sandbox") && method === "POST") {
       const body = JSON.parse(options.body);
       assert.deepEqual(body, {
-        snapshot: "daytona-vm-medium",
+        snapshot: "daytona-vm-small",
+        target: "eu",
         autoPauseInterval: 60
       });
       state = "started";
       return Response.json({
         id: "sbx_daytona_1234", name: "evechain-build", state,
-        snapshot: body.snapshot,
-        resources: { cpu: 2, memory: 4, disk: 8 }
+        snapshot: body.snapshot, target: body.target,
+        cpu: 1, memory: 1, disk: 3
       }, { status: 201 });
     }
     if (target.endsWith("/sandbox/sbx_daytona_1234/start") && method === "POST") {
@@ -68,8 +106,8 @@ test("Daytona uses documented v2 Linux VM snapshots and sandbox lifecycle endpoi
     if (target.endsWith("/sandbox/sbx_daytona_1234") && method === "GET") {
       return Response.json({
         id: "sbx_daytona_1234", name: "evechain-build", state,
-        snapshot: "daytona-vm-medium",
-        resources: { cpu: 2, memory: 4, disk: 8 }
+        snapshot: "daytona-vm-small", target: "eu",
+        cpu: 1, memory: 1, disk: 3
       });
     }
     if (target.endsWith("/sandbox/sbx_daytona_1234") && method === "DELETE") {
@@ -94,14 +132,32 @@ test("Daytona uses documented v2 Linux VM snapshots and sandbox lifecycle endpoi
     assert.equal(inspected.catalogMode, "sandboxes");
     assert.equal(inspected.sandboxes.length, 1);
     assert.equal(inspected.sandboxes[0].id, "sbx_daytona_1234");
-    assert.equal(inspected.sandboxes[0].vcpus, 2);
-    assert.equal(inspected.snapshots.find(item => item.id === "medium").snapshot, "daytona-vm-medium");
+    assert.equal(inspected.sandboxes[0].vcpus, 1);
+    assert.deepEqual(inspected.snapshots.map(item => item.snapshot), ["daytona-vm-small", "daytona-vm-large"]);
+    assert.deepEqual(inspected.snapshots[0].regionIds, ["eu"]);
+    assert.equal(inspected.snapshots[0].regions[0].name, "Europe");
 
-    const created = await runProviderSessionAction("daytona", token, "createSandbox", { size: "medium" });
+    const postsBeforeInvalidRegion = calls.filter(call => call.url.endsWith("/sandbox") && call.method === "POST").length;
+    await assert.rejects(
+      runProviderSessionAction("daytona", token, "createSandbox", {
+        snapshot: "daytona-vm-small", target: "us"
+      }),
+      /does not publish daytona-vm-small in region us/
+    );
+    assert.equal(
+      calls.filter(call => call.url.endsWith("/sandbox") && call.method === "POST").length,
+      postsBeforeInvalidRegion,
+      "A snapshot/region mismatch must be rejected before creating a billable VM"
+    );
+
+    const created = await runProviderSessionAction("daytona", token, "createSandbox", {
+      snapshot: "daytona-vm-small", target: "eu"
+    });
     assert.equal(created.accepted, true);
     assert.equal(created.sandbox.status, "started");
     assert.equal(created.persistent, true);
-    assert.equal(created.snapshot, "daytona-vm-medium");
+    assert.equal(created.snapshot, "daytona-vm-small");
+    assert.equal(created.target, "eu");
     assert.equal(created.autoPauseInterval, 60);
 
     const checked = await runProviderSessionAction("daytona", token, "sandboxStatus", "sbx_daytona_1234");
