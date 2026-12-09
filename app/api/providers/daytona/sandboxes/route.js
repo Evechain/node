@@ -49,8 +49,15 @@ export async function GET(request) {
       snapshots: Array.isArray(result.snapshots) ? result.snapshots : [],
       plans: Array.isArray(result.plans) ? result.plans : [],
       apiVersion: result.apiVersion || "v0",
-      sandboxCatalogError: result.sandboxCatalogError || null,
+      sandboxCatalogError: [
+        result.sandboxCatalogError,
+        result.sandboxClassAvailabilityError,
+        result.snapshotCatalogError
+      ].filter(Boolean).join(" ") || null,
       imageCatalogError: result.imageCatalogError || null,
+      canCreateSandbox: result.canCreateSandbox ?? result.createAllowed ?? null,
+      canDeleteSandbox: result.canDeleteSandbox ?? null,
+      permissions: result.permissions || result.projectPermissions || [],
       account: result.account,
       refreshedAt: Date.now()
     });
