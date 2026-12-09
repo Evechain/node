@@ -13,14 +13,14 @@ const required = [
   "app/components/site-header.tsx", "app/components/site-footer.tsx", "app/components/account-access.tsx",
   "app/components/provider-logo.tsx", "app/components/deploy-wizard.tsx", "app/components/deploy-workspace.tsx", "app/components/provider-connections-panel.tsx", "app/components/service-status.tsx",
   "app/components/dashboard-panel.tsx", "app/components/deployment-center.tsx", "app/components/search-panel.tsx", "app/components/eve-intelligence-chat.tsx",
-  "app/components/ui/button.tsx", "app/components/ui/badge.tsx",
+  "app/components/ui/button.tsx", "app/components/ui/badge.tsx", "app/components/eve-intelligence-insight.tsx",
   "app/api/account/register/route.js", "app/api/account/login/route.js", "app/api/account/session/route.js",
   "app/api/account/verify/email/route.js", "app/api/account/verify/phone/route.js", "app/api/account/verify/complete/route.js",
   "app/api/account/telegram/webhook/route.js", "app/api/account/oauth/[provider]/route.js", "app/api/account/oauth/[provider]/callback/route.js",
   "app/api/deployment/capabilities/route.js", "app/api/deployments/route.js", "app/api/deployments/[id]/route.js", "app/api/providers/route.js",
-  "app/api/providers/[provider]/inspect/route.js", "app/api/providers/[provider]/connection/route.js", "app/api/providers/kaggle/session/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/providers/github-codespaces/oauth/start/route.js", "app/api/providers/github-codespaces/codespaces/route.js", "app/api/live/route.js", "app/api/intelligence/chat/route.js",
+  "app/api/providers/[provider]/inspect/route.js", "app/api/providers/[provider]/connection/route.js", "app/api/providers/kaggle/session/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/providers/github-codespaces/oauth/start/route.js", "app/api/providers/github-codespaces/codespaces/route.js", "app/api/live/route.js", "app/api/intelligence/chat/route.js", "app/api/intelligence/assist/route.js",
   "lib/account-auth.mjs", "lib/eve-ai.mjs", "lib/eve-persona.mjs", "lib/provider-connections.mjs", "lib/account-integrations.mjs", "lib/github-codespaces.mjs", "lib/vps-recommendations.mjs", "lib/free-compute-catalog.mjs",
-  "lib/cloud-provider-helpers.mjs", "lib/cloud-providers-extra.mjs", "migrations/0002_accounts.sql", "migrations/0009_eve_ai.sql",
+  "lib/cloud-provider-helpers.mjs", "lib/cloud-providers-extra.mjs", "lib/eve-guidance-cache.mjs", "migrations/0002_accounts.sql", "migrations/0009_eve_ai.sql", "migrations/0010_eve_guidance_cache.sql",
   "migrations/0003_account_identity_verification.sql", "migrations/0004_persistent_provider_connections.sql", "migrations/0005_account_owned_deployments.sql", "public/evechain-mark.svg", "tsconfig.json"
 ];
 
@@ -87,7 +87,7 @@ test("the twenty-two-provider compute showcase is progressive and appears in one
   assert.ok(directory.includes("provider-catalog-footer"));
   assert.ok(directory.includes("Connect <ArrowRight"));
   assert.ok(directory.includes("View more providers"));
-  assert.ok(directory.includes("item.tags.map"));
+  assert.ok(directory.includes("item.tags.slice(0, 1).map"));
   assert.ok(directory.includes('"Free"'));
   assert.ok(providersPage.includes("FreeVpsDirectory"));
   assert.ok(!deploy.includes("FreeVpsDirectory"));
