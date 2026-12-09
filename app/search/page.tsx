@@ -1,7 +1,7 @@
-import SearchPanel from "../components/search-panel";
+import EveIntelligenceChat from "../components/eve-intelligence-chat";
 
 export const metadata = { title: "EVE Intelligence" };
 
 export default function SearchPage() {
-  return <SearchPanel />;
+  return <EveIntelligenceChat />;
 }
