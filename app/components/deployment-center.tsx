@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   AlertTriangle, ArrowRight, Boxes, CheckCircle2, Circle, Cloud, Database,
-  LockKeyhole, LoaderCircle, Network, Server, ShieldCheck, XCircle
+  LockKeyhole, LoaderCircle, Server, ShieldCheck, XCircle
 } from "lucide-react";
 import LiveIndicator from "./live-indicator";
 import EvechainLoader from "./evechain-loader";
