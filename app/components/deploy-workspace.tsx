@@ -326,13 +326,15 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
   return (
     <>
       <OperationOverlay
-        status={creatingDeployment || checkingProvider ? "running" : launchError || launchResultError || error ? "error" : null}
-        title={creatingDeployment ? "Creating your node server" : checkingProvider ? "Checking provider readiness" : launchError || launchResultError ? "Provider check needs attention" : "Live data unavailable"}
-        message={creatingDeployment
-          ? "I've sent the server request to your connected provider and I'm waiting for its response."
-          : checkingProvider
-            ? "I'm checking account access, available regions, machine plans and node launch requirements."
-            : launchError || launchResultError || error}
+        status={loading || creatingDeployment || checkingProvider ? "running" : launchError || launchResultError || error ? "error" : null}
+        title={loading ? "Loading cloud providers" : creatingDeployment ? "Creating your node server" : checkingProvider ? "Checking provider readiness" : launchError || launchResultError ? "Provider check needs attention" : "Live data unavailable"}
+        message={loading
+          ? "I'm loading your connected providers, saved accounts and available node deployment options."
+          : creatingDeployment
+            ? "I've sent the server request to your connected provider and I'm waiting for its response."
+            : checkingProvider
+              ? "I'm checking account access, available regions, machine plans and node launch requirements."
+              : launchError || launchResultError || error}
         onDismiss={() => {
           if (launchError) setLaunchError("");
           else if (launchResultError) setLaunchResult(current => current ? { ...current, error: "" } : current);
@@ -396,11 +398,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
             </Link>
           </div>
 
-          {loading && !providers.length ? (
-            <div className="grid min-h-48 place-items-center p-8 text-center">
-              <div><LoaderCircle size={22} className="mx-auto animate-spin text-blue-600"/><p className="mt-3 text-xs text-slate-500">Loading providers…</p></div>
-            </div>
-          ) : connectedProviders.length ? (
+          {!loading && connectedProviders.length ? (
             <>
             {!connectedProviders.some(provider => provider.serverProvisioning === true) ? (
               <div className="mx-3 mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/25 sm:mx-4">
