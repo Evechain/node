@@ -237,16 +237,64 @@ export default function EveMarkdown({
   variant?: "default" | "connection-guide";
 }) {
   const source = String(content || "").trim();
+  const [completedSteps, setCompletedSteps] = useState<number[]>([]);
+  const stepHeadings = variant === "connection-guide"
+    ? Array.from(source.matchAll(/^###\\s+Step\\s+\\d+\\b[^\\n]*/gim))
+    : [];
+  const stepCount = stepHeadings.length;
+
+  useEffect(() => {
+    setCompletedSteps([]);
+  }, [source, variant]);
+
   if (!source) return null;
+  let renderedStepIndex = 0;
   const components: Components = variant === "connection-guide"
     ? {
         ...markdownComponents,
+        h3: ({ children }) => {
+          const headingText = nodeText(children).trim();
+          if (!/^Step\\s+\\d+\\b/i.test(headingText)) return <h3>{children}</h3>;
+          const stepIndex = renderedStepIndex++;
+          const done = completedSteps.includes(stepIndex);
+          return (
+            <h3 className={"eve-markdown-guide-step-heading" + (done ? " is-complete" : "")}>
+              <button
+                type="button"
+                className="eve-markdown-guide-step-toggle"
+                aria-pressed={done}
+                aria-label={(done ? "Mark" : "Complete") + " step " + (stepIndex + 1)}
+                title={done ? "Mark as not complete" : "Mark as complete"}
+                onClick={() => setCompletedSteps(current =>
+                  done ? current.filter(item => item !== stepIndex) : [...current, stepIndex]
+                )}
+              >
+                {done ? <Check size={12} strokeWidth={2.5}/> : <span/>}
+              </button>
+              <span>{children}</span>
+            </h3>
+          );
+        },
         table: ({ children }) => <ConnectionGuideTable>{children}</ConnectionGuideTable>
       }
     : markdownComponents;
 
+  const completedCount = completedSteps.length;
+  const progress = stepCount ? Math.round((completedCount / stepCount) * 100) : 0;
+
   return (
     <div className={"eve-markdown" + (variant === "connection-guide" ? " eve-markdown-connection-guide" : "")}>
+      {stepCount > 0 ? (
+        <div className="eve-markdown-guide-progress" aria-label="Connection checklist progress">
+          <div className="eve-markdown-guide-progress-copy">
+            <span>Connection checklist</span>
+            <strong>{completedCount} of {stepCount} complete</strong>
+          </div>
+          <div className="eve-markdown-guide-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={stepCount} aria-valuenow={completedCount} aria-label="Steps completed">
+            <span style={{ width: progress + "%" }}/>
+          </div>
+        </div>
+      ) : null}
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {source}
       </ReactMarkdown>
