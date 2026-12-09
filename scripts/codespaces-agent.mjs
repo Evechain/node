@@ -88,8 +88,9 @@ async function monitor(job) {
   const peersValue = status.health?.connected_peers ?? status.network?.connected_peers ??
     status.network?.peer_count ?? status.health?.peer_count;
   const peers = Number(peersValue || 0);
+  const healthy = status.health?.healthy === true;
   const ready = status.health?.ready === true;
-  if (ready && Number.isFinite(peers) && peers > 0) {
+  if (healthy && ready && Number.isFinite(peers) && peers > 0) {
     const signature = "ready:" + peers;
     if (signature !== lastMonitorSignature) {
       lastMonitorSignature = signature;
@@ -104,17 +105,20 @@ async function monitor(job) {
     return;
   }
 
-  const signature = "waiting:" + String(peersValue ?? "unknown") + ":" + String(ready);
+  const signature = "waiting:" + String(peersValue ?? "unknown") + ":" + String(healthy) + ":" + String(ready);
   if (signature !== lastMonitorSignature) {
     lastMonitorSignature = signature;
-    await update(
-      job.id,
-      "running",
-      peers > 0 ? "node_starting" : "waiting_for_peers",
-      ready
-        ? "The node API is responding, but no connected peers have been reported yet. Evechain is keeping the deployment in a starting state."
-        : "The node process is running. Evechain is waiting for Node API readiness and peer connectivity before marking the runtime ready."
-    );
+    const stage = !healthy
+      ? "node_health_degraded"
+      : !ready
+        ? "node_starting"
+        : "waiting_for_peers";
+    const message = !healthy
+      ? "The node process is running, but Core health reports an unhealthy storage or consistency check. Evechain will not mark this node ready."
+      : !ready
+        ? "The node process is running. Evechain is waiting for the Core readiness probe to pass."
+        : "Core is healthy and ready, but no connected peers have been reported yet. Evechain is keeping the deployment in a starting state.";
+    await update(job.id, "running", stage, message);
   }
 }
 
