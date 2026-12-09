@@ -453,11 +453,11 @@ test("Daytona v2 reports credentials rejected by both introspection and sandbox 
         assert.equal(error.status, 401);
         assert.match(error.message, /rejected this project key on both \/api-keys\/current and \/sandboxes\/search/);
         assert.match(error.message, /not a permission-scope failure/);
-        assert.match(error.message, /Evechain request diagnostics: HTTPS host api\\.daytona\\.com/);
+        assert.ok(error.message.includes("Evechain request diagnostics: HTTPS host api.daytona.com"));
         assert.match(error.message, /Authorization Bearer header attached/);
         assert.match(error.message, /credential type v2-project/);
         assert.match(error.message, /prefix check passed/);
-        assert.match(error.message, /ellipsis\\/mask not detected/);
+        assert.ok(error.message.includes("ellipsis/mask not detected"));
         return true;
       }
     );
