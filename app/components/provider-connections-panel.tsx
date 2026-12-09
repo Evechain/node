@@ -67,9 +67,9 @@ export default function ProviderConnectionsPanel() {
       status={busy || loading ? "running" : error ? "error" : notice ? "success" : null}
       title={busy ? "Disconnecting provider" : loading ? "Loading provider accounts" : error ? "Provider connection unavailable" : "Provider disconnected"}
       message={busy
-        ? "Evechain is removing this provider connection from your account and refreshing the workspace."
+        ? "I'm removing this provider connection from your account and refreshing your workspace."
         : loading
-          ? "Loading the provider accounts saved to this Evechain workspace."
+          ? "I'm loading the provider accounts saved to your Evechain workspace."
           : error || notice}
       onDismiss={() => {
         setError("");
