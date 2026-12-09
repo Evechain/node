@@ -30,7 +30,7 @@ export async function GET(request, { params }) {
     const connection = await getProviderConnection(env.DB, account.id, provider);
     if (!connection) return json({ error: "This provider is not connected to your Evechain account." }, 404);
     const credentials = await getProviderConnectionCredential(env.DB, env, account.id, provider);
-    const result = await inspectProvider(provider, credentials);
+    const result = await inspectProvider(provider, credentials, { apiVersion: connection.apiVersion || undefined });
     return json({ ...result, connection });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not load the saved provider connection.";
