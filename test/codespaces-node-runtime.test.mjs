@@ -2,25 +2,56 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 
-const devcontainer = JSON.parse(await fs.readFile(new URL("../.devcontainer/devcontainer.json", import.meta.url), "utf8"));
-const bootstrap = await fs.readFile(new URL("../scripts/bootstrap-codespaces-node.sh", import.meta.url), "utf8");
+const root = new URL("../", import.meta.url);
+const read = path => fs.readFile(new URL(path, root), "utf8");
+const devcontainer = JSON.parse(await read(".devcontainer/devcontainer.json"));
+const bootstrap = await read("scripts/bootstrap-codespaces-node.sh");
+const deploymentAgent = await read("scripts/codespaces-agent.mjs");
+const deployRoute = await read("app/api/providers/github-codespaces/deploy/route.js");
+const agentRoute = await read("app/api/providers/github-codespaces/agent/route.js");
+const migration = await read("migrations/0011_codespaces_node_jobs.sql");
 
-test("Evechain Codespaces Dev Container bootstraps and resumes the Node runtime", () => {
+test("Codespaces installs only the Evechain runtime controller before the user deploys", () => {
   assert.match(devcontainer.image, /javascript-node:1-22/);
   assert.deepEqual(devcontainer.forwardPorts, [8787, 8080, 9000]);
   assert.equal(devcontainer.postCreateCommand, "bash scripts/bootstrap-codespaces-node.sh install");
   assert.equal(devcontainer.postStartCommand, "bash scripts/bootstrap-codespaces-node.sh start");
-  assert.match(bootstrap, /cargo build|build-core\.mjs/);
-  assert.match(bootstrap, /EVECHAIN_BETA_GENESIS_COMMITMENT/);
+
+  const installCase = bootstrap.split("case \"$ACTION\" in")[1].split("  start)")[0];
+  assert.match(installCase, /start_agent/);
+  assert.match(installCase, /start_watchdog/);
+  assert.match(installCase, /start_deployment_agent/);
+  assert.doesNotMatch(installCase, /build_core|bootstrap-beta-node\.mjs/,
+    "the Dev Container lifecycle must not compile Core or create a node before explicit deployment");
+  assert.match(bootstrap, /deploy\)/);
+  assert.match(bootstrap, /build_core/);
   assert.match(bootstrap, /bootstrap-beta-node\.mjs/);
-  assert.match(bootstrap, /watchdog/);
   assert.match(bootstrap, /remove_used_setup_token/);
-  assert.match(bootstrap, /public-network/);
-  assert.match(bootstrap, /gh codespace ports visibility 8787:public 8080:public 9000:public/);
 });
 
-test("Codespaces bootstrap never invents shared Beta trust material", () => {
-  assert.match(bootstrap, /Node creation is blocked/i);
+test("the outbound agent receives jobs from Evechain without forwarding the stored GitHub OAuth token", () => {
+  assert.match(deploymentAgent, /\/api\/providers\/github-codespaces\/agent/);
+  assert.match(deploymentAgent, /CODESPACE_NAME/);
+  assert.match(deploymentAgent, /GITHUB_USER/);
+  assert.match(deploymentAgent, /action: "poll"/);
+  assert.match(deploymentAgent, /bootstrap-codespaces-node\.sh/);
+  assert.doesNotMatch(deploymentAgent, /gh auth token|GITHUB_TOKEN|GH_TOKEN/);
+  assert.match(deployRoute, /getGitHubCodespace/);
+  assert.match(deployRoute, /Evechain\/node/);
+  assert.match(deployRoute, /status IN \('queued','running'\)/);
+  assert.match(agentRoute, /verifyLinkedCodespace/);
+  assert.match(agentRoute, /githubUser/);
+});
+
+test("only one active Codespaces deployment is allowed per account", () => {
+  assert.match(migration, /WHERE status IN \('queued','running'\)/);
+  assert.match(migration, /one_per_account/);
+  assert.match(migration, /one_per_codespace/);
+});
+
+test("Codespaces node bootstrap never invents shared Beta trust material", () => {
+  assert.match(bootstrap, /beta_trust_not_configured/);
   assert.match(bootstrap, /EVECHAIN_BETA_NETWORK_ID/);
-  assert.match(bootstrap, /EVECHAIN_BETA_BOOTSTRAP_PEERS/);
+  assert.match(bootstrap, /EVECHAIN_BETA_GENESIS_COMMITMENT/);
+  assert.match(bootstrap, /EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE/);
 });
