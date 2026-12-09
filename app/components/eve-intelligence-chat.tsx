@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import { ArrowUp, Bot, Plus, Search, Sparkles, UserRound, WifiOff } from "lucide-react";
 
 type EveMessage = {
@@ -147,6 +148,7 @@ export default function EveIntelligenceChat() {
             {readyProvider ? "AI ready · " + readyProvider.label : configuredCount ? "Providers cooling down" : "AI providers not configured"}
             <span className="text-slate-300 dark:text-slate-700">·</span>
             <span>{configuredCount} of 4 engines connected</span>
+            {memories.length > 0 && <span className="text-slate-400">· {memories.length} saved memories</span>}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {PROVIDER_ORDER.map(id => {
@@ -159,12 +161,21 @@ export default function EveIntelligenceChat() {
           </div>
         </section>
 
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 pt-5 lg:grid-cols-[190px_minmax(0,1fr)]">
+        <div className="mb-3 flex gap-2 overflow-x-auto pb-1 lg:hidden">
+          {conversations.slice(0, 8).map(item => (
+            <button type="button" key={item.id} onClick={() => void loadConversation(item.id).catch(cause => setError(cause instanceof Error ? cause.message : "Conversation could not be loaded."))}
+              className={"max-w-52 shrink-0 truncate rounded-lg border px-3 py-2 text-xs " + (conversationId === item.id ? "border-slate-400 bg-slate-100 text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-white" : "border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400")}>
+              {item.title}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 pt-2 lg:grid-cols-[190px_minmax(0,1fr)]">
           <aside className="hidden lg:block">
             <p className="mb-3 text-[10px] font-semibold uppercase tracking-[.16em] text-slate-400">Recent chats</p>
             <div className="space-y-1">
               {conversations.slice(0, 12).map(item => (
-                <button type="button" key={item.id} onClick={() => void loadConversation(item.id)}
+                <button type="button" key={item.id} onClick={() => void loadConversation(item.id).catch(cause => setError(cause instanceof Error ? cause.message : "Conversation could not be loaded."))}
                   className={"block w-full truncate rounded-lg px-3 py-2 text-left text-xs " + (conversationId === item.id ? "bg-slate-100 font-semibold text-slate-900 dark:bg-slate-900 dark:text-white" : "text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-900")}>
                   {item.title}
                 </button>
@@ -216,7 +227,7 @@ export default function EveIntelligenceChat() {
               <div className="flex items-end gap-2 rounded-xl border border-slate-200 bg-white p-2 focus-within:border-slate-400 dark:border-slate-700 dark:bg-slate-950">
                 <textarea ref={inputRef} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={event => {
                   if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void sendMessage(); }
-                }} rows={2} maxLength={4000} placeholder="Message Eve…" className="max-h-36 min-h-12 flex-1 resize-y bg-transparent px-2 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-white" />
+                }} rows={2} maxLength={4000} placeholder="Message Eve…" aria-label="Message Eve" className="max-h-36 min-h-12 flex-1 resize-y bg-transparent px-2 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-white" />
                 <button type="submit" disabled={busy || !draft.trim()} aria-label="Send message" className="grid size-10 shrink-0 place-items-center rounded-lg bg-slate-950 text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-slate-950"><ArrowUp size={18}/></button>
               </div>
               <div className="mt-2 flex flex-wrap justify-between gap-2 px-1 text-[10px] text-slate-400">
