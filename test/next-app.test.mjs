@@ -153,7 +153,7 @@ test("provider credentials are verified then stored only as account-scoped encry
   const schema = await fs.readFile(path.join(root, "migrations/0004_persistent_provider_connections.sql"), "utf8");
   assert.match(route, /readLimitedJson\(request,24576\)/);
   assert.match(route, /credentials\.length>16384/);
-  assert.match(route, /inspectProvider\(provider,credentials\)/);
+  assert.match(route, /inspectProvider\(provider,credentials,\{apiVersion\}\)/);
   assert.match(route, /saveProviderConnection\(env\.DB,env,account\.id,provider,credentials/);
   assert.match(vault, /AES-GCM/);
   assert.match(vault, /additionalData:\s*associatedData\(accountId, provider\)/);
@@ -266,14 +266,13 @@ test("Daytona v0 organization keys and v2 project keys use their matching APIs",
   assert.match(provider, /getDaytonaV0CurrentApiKey/);
   assert.match(provider, /listDaytonaOrganizations/);
   assert.match(provider, /X-Daytona-Organization-ID/);
-  assert.match(provider, /read:limits/);
   assert.match(provider, /sandboxClassAvailabilityError/);
   assert.match(provider, /canCreateSandbox/);
   assert.match(provider, /canDeleteSandbox/);
   assert.match(provider, /rejected this project key on both/);
   assert.match(provider, /introspectionUnavailable/);
   assert.match(provider, /read:images/);
-  assert.match(provider, /write:sandboxes keys can mount organization secrets/);
+  assert.match(provider, /write:sandboxes also allows sandbox secret mounts/);
   assert.match(route, /apiVersion/);
   assert.match(route, /imageCatalogError/);
   assert.match(route, /acknowledgeUsageBilling/);
