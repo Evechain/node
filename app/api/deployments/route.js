@@ -49,6 +49,55 @@ function progressFor(status) {
   return values[status] ?? 0;
 }
 
+function codespacesProgressFor(status, stage) {
+  if (status === "ready") return 100;
+  if (status === "failed") return 0;
+  const stages = {
+    waiting_for_agent: 2,
+    preparing_runtime: 10,
+    building_core: 30,
+    exposing_network_ports: 62,
+    verifying_beta_network: 74,
+    starting_node: 86,
+    node_starting: 88,
+    waiting_for_peers: 93,
+    node_process_started: 95,
+    node_online_syncing: 98,
+    node_restarting: 86,
+    node_health_degraded: 90
+  };
+  return stages[stage] ?? (status === "queued" ? 2 : status === "blocked" ? 75 : 10);
+}
+
+function presentCodespacesJob(row) {
+  const createdAt = new Date(Number(row.created_at)).toISOString();
+  const updatedAt = new Date(Number(row.updated_at)).toISOString();
+  const terminal = ["ready", "blocked", "failed"].includes(row.status);
+  return {
+    id: row.job_id,
+    deploymentType: "codespaces",
+    provider: "github-codespaces",
+    status: row.status,
+    progress: codespacesProgressFor(row.status, row.stage),
+    region: "GitHub Codespaces",
+    plan: row.codespace_name,
+    codespaceName: row.codespace_name,
+    stage: row.stage,
+    message: row.message,
+    providerResourceId: null,
+    publicIpv4: null,
+    publicIpv6: null,
+    nodeAgentUrl: null,
+    errorCode: row.status === "failed" || row.status === "blocked" ? row.stage : null,
+    errorMessage: row.status === "failed" || row.status === "blocked" ? row.message : null,
+    createdAt,
+    updatedAt,
+    completedAt: terminal ? updatedAt : null,
+    deletedAt: null,
+    events: [{ type: row.stage, message: row.message, createdAt: updatedAt }]
+  };
+}
+
 function presentDeployment(row, events = []) {
   return {
     id: row.id,
@@ -224,21 +273,36 @@ export async function GET(request) {
     if (!account) return json({ error: "Sign in to view your deployment history." }, 401);
     await enforceRateLimit(request, env.DB, "deployments-list", 30);
     const limit = safeLimit(new URL(request.url).searchParams.get("limit"));
-    const [result, connections, capabilities] = await Promise.all([
+    const [result, connections, capabilities, codespacesResult] = await Promise.all([
       env.DB.prepare(
         "SELECT id,provider,status,region,plan,provider_resource_id,public_ipv4,public_ipv6,node_agent_url," +
         "error_code,error_message,created_at,updated_at,completed_at,deleted_at " +
         "FROM deployments WHERE account_id=? ORDER BY created_at DESC LIMIT ?"
       ).bind(account.id, limit).all(),
       listProviderConnections(env.DB, account.id),
-      deploymentCapabilities(env)
+      deploymentCapabilities(env),
+      env.DB.prepare(
+        "SELECT job_id,codespace_name,status,stage,message,created_at,updated_at " +
+        "FROM evechain_codespaces_node_jobs WHERE account_id=? ORDER BY created_at DESC LIMIT ?"
+      ).bind(account.id, limit).all().catch(error => {
+        const message = error instanceof Error ? error.message : String(error || "");
+        if (/no such table:\s*evechain_codespaces_node_jobs/i.test(message)) return { results: [] };
+        throw error;
+      })
     ]);
     const rows = result.results || [];
+    const codespaceRows = codespacesResult.results || [];
     const grouped = await readEvents(env.DB, rows.map(row => row.id));
+    const deployments = [
+      ...rows.map(row => presentDeployment(row, grouped.get(row.id) || [])),
+      ...codespaceRows.map(presentCodespacesJob)
+    ].sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()).slice(0, limit);
     return json({
-      deployments: rows.map(row => presentDeployment(row, grouped.get(row.id) || [])),
+      deployments,
       connectedProviders: presentConnectedProviders(connections, listProviders(), capabilities),
-      count: rows.length,
+      count: deployments.length,
+      vpsDeploymentCount: rows.length,
+      codespacesJobCount: codespaceRows.length,
       connectedProviderCount: connections.length,
       limit,
       capabilities
