@@ -519,7 +519,9 @@ test("Daytona v2 falls back to the sandbox API when current-key introspection re
   };
 
   try {
-    const result = await inspectProvider("daytona", token);
+    // Leading/trailing spaces and line breaks from a paste must be trimmed
+    // before the API generation is inferred from the normalized dtn_ token.
+    const result = await inspectProvider("daytona", " \n" + token + "\n ");
     assert.equal(result.apiVersion, "v2");
     assert.equal(result.account.apiVersion, "v2");
     assert.equal(result.account.project, "Daytona project");
