@@ -22,6 +22,8 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.match(component, /role="progressbar"/);
   assert.match(component, /aria-pressed=\{done\}/);
   assert.match(component, /eve-markdown-guide-step-toggle/);
+  assert.ok(component.includes('className={variant === "connection-guide" ? "eve-markdown-guide-content" : undefined}'));
+  assert.ok(component.includes('style={variant === "connection-guide" ? { fontSize: guideFontSize + "rem" } : undefined}'));
   assert.match(component, /remarkGfm/);
   assert.match(component, /function CodeBlock/);
   assert.match(component, /navigator\.clipboard\.writeText/);
