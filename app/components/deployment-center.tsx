@@ -309,8 +309,9 @@ export default function DeploymentCenter() {
                           </div>
                         </div>
 
+                        <p className="mt-3 rounded-lg bg-slate-50 px-3 py-3 text-[11px] leading-5 text-slate-600">Machine suitability is your decision. Evechain does not reject a provider because of CPU or memory size; an undersized machine may fail to compile, fall behind sync or stop under load. You are responsible for provider usage, terms and charges.</p>
                         {provider.isNotebookRuntime ? (
-                          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-3 text-xs leading-5 text-amber-900">Best-effort compute: this provider may suspend sessions, restrict networking or remove temporary storage. You choose to run on it at your own risk and remain responsible for provider terms and charges. Evechain will attempt the available launch path but cannot promise persistent uptime.</p>
+                          <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-3 text-xs leading-5 text-amber-900">Temporary compute warning: this provider may suspend sessions, restrict inbound networking or remove temporary storage. Persistent uptime is not guaranteed.</p>
                         ) : null}
 
                         {feedback ? (
