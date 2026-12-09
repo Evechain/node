@@ -65,7 +65,7 @@ export default function ServiceStatus() {
     <OperationOverlay
       status={error ? "error" : !data ? "running" : null}
       title={error ? "Deployment status unavailable" : "Loading deployment readiness"}
-      message={error || "Evechain is connecting to the live deployment controller and loading the current Beta and provider readiness state."}
+      message={error || "I'm connecting to the live deployment controller and checking the current Beta and provider readiness."}
       onDismiss={() => setError("")}
     />
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -76,7 +76,7 @@ export default function ServiceStatus() {
         </div>
         <div className="divide-y divide-slate-200 px-2">{rows.map(row => <ReadinessRow key={row.label} {...row} />)}</div>
         <div className="border-b border-slate-200 px-2 py-4">
-          <p className="text-xs leading-6 text-slate-500" role="status" aria-live="polite">{data?.reason || "Live readiness is displayed as the controller reports it."}</p>
+          <p className="text-xs leading-6 text-slate-500" role="status" aria-live="polite">{data?.reason || "I'll keep this readiness view updated as the controller reports changes."}</p>
         </div>
       </section>
 
