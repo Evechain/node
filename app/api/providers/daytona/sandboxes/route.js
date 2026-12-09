@@ -48,6 +48,7 @@ export async function GET(request) {
       snapshots: Array.isArray(result.snapshots) ? result.snapshots : [],
       plans: Array.isArray(result.plans) ? result.plans : [],
       apiVersion: result.apiVersion || "v0",
+      sandboxCatalogError: result.sandboxCatalogError || null,
       imageCatalogError: result.imageCatalogError || null,
       account: result.account,
       refreshedAt: Date.now()
