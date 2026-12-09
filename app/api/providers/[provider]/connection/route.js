@@ -34,7 +34,12 @@ export async function GET(request, { params }) {
       ? await getDaytonaApiCredential(env.DB, env, account.id)
       : {
           credential: await getProviderConnectionCredential(env.DB, env, account.id, provider),
-          options: { apiVersion: connection.apiVersion || undefined }
+          options: {
+            apiVersion: connection.apiVersion || undefined,
+            ...(provider === "github-codespaces" && connection.accountLabel
+              ? { accountLabel: connection.accountLabel }
+              : {})
+          }
         };
     const result = await inspectProvider(provider, authorization.credential, authorization.options);
     return json({ ...result, connection });
