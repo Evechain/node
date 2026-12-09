@@ -232,10 +232,12 @@ test("every connected provider gets a best-effort Run a node action, including t
   const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
   const deployments = await fs.readFile(path.join(root, "app/components/deployment-center.tsx"), "utf8");
   const route = await fs.readFile(path.join(root, "app/api/deployments/route.js"), "utf8");
-  assert.match(wizard, /Kaggle provides temporary notebook sessions, not a persistent VPS/);
+  assert.match(wizard, /Run a node on \{selected\.name\}/);
+  assert.match(wizard, /Best-effort compute/);
   assert.doesNotMatch(wizard, /Start your notebook session|Start session|Check status/);
   assert.match(deployments, /Run a node on /);
   assert.match(deployments, /at your own risk/);
+  assert.match(deployments, /runtimeWarning/);
   assert.doesNotMatch(deployments, /provider\.isNotebookRuntime \?/);
   assert.doesNotMatch(route, /PERSISTENT_VM_NOT_SUPPORTED/);
   assert.match(route, /hardwareSuitabilityEnforced: false/);
