@@ -18,6 +18,7 @@ type Codespace = {
   webUrl?: string | null;
   createdAt?: string | null;
   updatedAt?: string | null;
+  agentStatus?: "checking" | "online" | "unreachable";
 };
 
 function stateLabel(value: string) {
@@ -61,6 +62,31 @@ export default function GitHubCodespacesManager({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  async function probeAgents(items: Codespace[]) {
+    const checked = await Promise.all(items.map(async item => {
+      const isNodeWorkspace = (item.repository || "").toLowerCase() === "evechain/node" && item.branch === "main";
+      if (!isNodeWorkspace || !/available|running/i.test(item.status)) return { ...item, agentStatus: undefined };
+      try {
+        const response = await fetch(agentAddress(item) + "/api/healthz", {
+          cache: "no-store",
+          mode: "cors",
+          credentials: "omit",
+          signal: AbortSignal.timeout(5000)
+        });
+        const health = await response.json().catch(() => ({}));
+        return {
+          ...item,
+          agentStatus: response.ok && health.service === "evechain-node-agent" && health.apiVersion === 1
+            ? "online" as const
+            : "unreachable" as const
+        };
+      } catch {
+        return { ...item, agentStatus: "unreachable" as const };
+      }
+    }));
+    setCodespaces(current => current.map(item => checked.find(candidate => candidate.id === item.id) || item));
+  }
+
   const automaticBootstrapAvailable = repository.trim().toLowerCase() === "evechain/node" &&
     ref.trim() === "main";
 
@@ -76,6 +102,7 @@ export default function GitHubCodespacesManager({
   useEffect(() => {
     setCodespaces(initialCodespaces);
     setCatalogWarning(initialWarning || "");
+    void probeAgents(initialCodespaces);
   }, [initialCodespaces, initialWarning]);
 
   async function refresh() {
@@ -89,7 +116,9 @@ export default function GitHubCodespacesManager({
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "GitHub Codespaces could not be refreshed.");
-      setCodespaces(Array.isArray(data.sandboxes) ? data.sandboxes : []);
+      const inventory = Array.isArray(data.sandboxes) ? data.sandboxes as Codespace[] : [];
+      setCodespaces(inventory.map(item => ({ ...item, agentStatus: "checking" as const })));
+      void probeAgents(inventory);
       setCatalogWarning("");
       setNotice("GitHub Codespaces inventory refreshed.");
     } catch (cause) {
@@ -187,7 +216,7 @@ export default function GitHubCodespacesManager({
 
         <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3.5">
           <p className="flex items-center gap-2 text-xs font-semibold text-amber-950"><AlertTriangle size={14}/> Not a persistent VPS</p>
-          <p className="mt-1 text-[11px] leading-5 text-amber-900">GitHub enforces a maximum 12-hour lifetime for an active Codespace and stops it after its idle timeout. Public port forwarding does not guarantee inbound P2P reachability. Use this for development and time-limited node experiments, not as an always-on production node host.</p>
+          <p className="mt-1 text-[11px] leading-5 text-amber-900">Evechain can build Core and run a real temporary node runtime inside this Codespace. GitHub enforces a maximum 12-hour active lifetime and stops idle workspaces; the node resumes when the Codespace starts again. Public port forwarding does not by itself prove that external P2P peers can reach the node.</p>
           <a href="https://docs.github.com/en/codespaces/about-codespaces/understanding-the-codespace-lifecycle" target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-amber-950 underline underline-offset-2">GitHub lifecycle documentation <ExternalLink size={11}/></a>
         </div>
 
@@ -224,7 +253,7 @@ export default function GitHubCodespacesManager({
         </label>
         <button type="button" onClick={() => void act("createSandbox")} disabled={Boolean(busy) || !acknowledge || !repository.trim() || !ref.trim()} className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg bg-slate-950 px-4 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50">
           {busy === "create" ? <LoaderCircle size={13} className="animate-spin"/> : <Plus size={13}/>}
-          Create Codespace
+          Create Codespace & prepare node runtime
         </button>
 
         {catalogWarning ? (
@@ -249,6 +278,11 @@ export default function GitHubCodespacesManager({
                       <p className="break-all text-xs font-semibold text-slate-900">{item.displayName || item.name}</p>
                       <p className="mt-1 break-all text-[10px] text-slate-500">{item.repository || "Repository unavailable"}{item.branch ? " · " + item.branch : ""}</p>
                       <p className="mt-1 text-[10px] text-slate-500">{stateLabel(item.status)}{item.machineDisplayName ? " · " + item.machineDisplayName : ""}</p>
+                      {(item.repository || "").toLowerCase() === "evechain/node" && item.branch === "main" ? (
+                        <p className="mt-1 text-[10px] font-medium text-slate-600" role="status">
+                          {item.agentStatus === "online" ? "Evechain Agent online · open Console for node health" : item.agentStatus === "unreachable" ? "Agent not reachable yet · open the Codespace and expose port 8787" : "Checking Evechain Agent…"}
+                        </p>
+                      ) : null}
                     </div>
                     {item.webUrl ? <a href={item.webUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-[10px] font-semibold text-slate-700">Open in GitHub <ExternalLink size={11}/></a> : null}
                   </div>
