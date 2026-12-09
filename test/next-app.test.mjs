@@ -205,6 +205,38 @@ test("deployment history is private to the owning Evechain account", async () =>
   assert.match(panel, /fetch\("\/api\/deployments\?limit=20"/);
 });
 
+test("connected infrastructure appears in Dashboard and Deployments and runs a real provider preflight", async () => {
+  const listing = await fs.readFile(path.join(root, "app/api/deployments/route.js"), "utf8");
+  const providerRegistry = await fs.readFile(path.join(root, "lib/cloud-providers.mjs"), "utf8");
+  const dashboard = await fs.readFile(path.join(root, "app/components/dashboard-panel.tsx"), "utf8");
+  const deployments = await fs.readFile(path.join(root, "app/components/deployment-center.tsx"), "utf8");
+  const providerRoute = await fs.readFile(path.join(root, "app/api/providers/route.js"), "utf8");
+  assert.match(listing, /listProviderConnections/);
+  assert.match(listing, /connectedProviders:/);
+  assert.match(listing, /presentConnectedProviders/);
+  assert.match(listing, /inspectProvider\(providerId, credentials\)/);
+  assert.match(listing, /getProviderConnectionCredential/);
+  assert.match(listing, /provider_vm_lifecycle/);
+  assert.match(listing, /noServerCreated: true/);
+  assert.match(listing, /chargesIncurred: false/);
+  assert.match(providerRegistry, /serverProvisioning: typeof provider\.createServer === "function"/);
+  assert.match(providerRoute, /connected:Boolean\(connection\)/);
+  assert.match(dashboard, /Connected providers/);
+  assert.match(dashboard, /\/deployments\?provider=/);
+  assert.match(deployments, /Connected infrastructure/);
+  assert.match(deployments, /Run a node on /);
+  assert.match(deployments, /Contacting /);
+  assert.match(deployments, /Preflight only: no VM was created/);
+});
+
+test("Kaggle is not presented as a permanent node deployment provider", async () => {
+  const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
+  const deployments = await fs.readFile(path.join(root, "app/components/deployment-center.tsx"), "utf8");
+  assert.match(wizard, /Kaggle provides temporary notebook sessions, not a persistent VPS/);
+  assert.doesNotMatch(wizard, /Start your notebook session|Start session|Check status/);
+  assert.match(deployments, /Cannot host a persistent node/);
+});
+
 test("live readiness remains event-driven and VM provisioning remains fail-closed", async () => {
   const live = await fs.readFile(path.join(root, "app/api/live/route.js"), "utf8");
   const create = await fs.readFile(path.join(root, "app/api/deployments/route.js"), "utf8");
