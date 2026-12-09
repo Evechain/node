@@ -2632,3 +2632,87 @@ html.dark .eve-error-text { color: #d1d8e0 !important; }
   .provider-setup-step-line { right: -.2rem; width: .35rem; }
   .provider-summary-grid { gap: .45rem; }
 }
+
+
+/* Connection guidance — readable, numbered steps instead of tabular instructions. */
+.eve-intelligence-insight-heading.is-connection-guide { align-items: flex-start; }
+.eve-intelligence-insight-guide-title { display: grid; gap: .13rem; }
+.eve-intelligence-insight-guide-title h3 {
+  margin: 0;
+  color: #26394d;
+  font-size: .92rem;
+  font-weight: 700;
+  letter-spacing: -.018em;
+  line-height: 1.25;
+}
+.eve-intelligence-insight-guide-title > span {
+  color: #8793a0;
+  font-size: .52rem;
+  font-weight: 800;
+  letter-spacing: .15em;
+}
+.eve-markdown-connection-guide h2,
+.eve-markdown-connection-guide h3 {
+  margin: .95rem 0 .25rem;
+  color: #26394d;
+  font-size: .82rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.eve-markdown-connection-guide > :first-child h2,
+.eve-markdown-connection-guide > :first-child h3 { margin-top: 0; }
+.eve-markdown-connection-guide ol {
+  display: grid;
+  gap: .8rem;
+  margin: .75rem 0;
+  padding-left: 1.2rem;
+}
+.eve-markdown-connection-guide ol > li { padding-left: .15rem; }
+.eve-markdown-guide-steps {
+  display: grid;
+  gap: .8rem;
+  margin: .75rem 0;
+  padding: 0;
+  list-style: none;
+}
+.eve-markdown-guide-steps > li {
+  display: grid;
+  grid-template-columns: 1.55rem minmax(0, 1fr);
+  align-items: start;
+  gap: .65rem;
+  padding: .1rem 0 .75rem;
+  border-bottom: 1px solid #e9edf1;
+}
+.eve-markdown-guide-steps > li:last-child { padding-bottom: 0; border-bottom: 0; }
+.eve-markdown-guide-step-number {
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  border: 1px solid #dfe5eb;
+  border-radius: 50%;
+  background: #f6f8fa;
+  color: #50657a;
+  font-size: .58rem;
+  font-weight: 750;
+  line-height: 1;
+}
+.eve-markdown-guide-step-copy { min-width: 0; }
+.eve-markdown-guide-step-copy h3 {
+  margin: .05rem 0 .25rem;
+  color: #2a3e52;
+  font-size: .77rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.eve-markdown-guide-step-detail { color: #617184; font-size: .72rem; line-height: 1.65; }
+.eve-markdown-guide-step-detail p { margin: .25rem 0; }
+.eve-markdown-guide-table-fallback { display: block; overflow-wrap: anywhere; }
+.dark .eve-intelligence-insight-guide-title h3,
+.dark .eve-markdown-connection-guide h2,
+.dark .eve-markdown-connection-guide h3,
+.dark .eve-markdown-guide-step-copy h3 { color: #dce6f0; }
+.dark .eve-intelligence-insight-guide-title > span { color: #91a2b4; }
+.dark .eve-markdown-guide-steps > li { border-bottom-color: #2c3b4b; }
+.dark .eve-markdown-guide-step-number { border-color: #39495a; background: #1d2a38; color: #b3c1ce; }
+.dark .eve-markdown-guide-step-detail { color: #aab9c8; }
