@@ -272,8 +272,11 @@ test("Daytona direct OAuth uses device authorization and server-side encrypted f
   assert.match(helper, /urn:ietf:params:oauth:grant-type:device_code/);
   assert.match(helper, /offline_access/);
   assert.match(helper, /encryptProviderSecret/);
-  assert.match(helper, /write:project_api_keys/);
-  assert.match(helper, /project_permissions/);
+  assert.match(helper, /urn:ietf:params:oauth:grant-type:token-exchange/);
+  assert.match(helper, /subject_token_type/);
+  assert.match(helper, /project_id/);
+  assert.match(helper, /OAUTH_CREDENTIAL_PREFIX/);
+  assert.doesNotMatch(helper, /createRestrictedProjectKey/);
   assert.match(helper, /saveProviderConnection/);
   assert.match(start, /requireSameOrigin/);
   assert.match(start, /getAccountFromRequest/);

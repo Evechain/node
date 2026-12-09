@@ -328,7 +328,7 @@ test("Daytona OAuth exchanges the user's session for short-lived project tokens 
     const saved = db.connections.get("evechain-account-123::daytona");
     assert.ok(saved);
     assert.equal(saved.api_version, "v2");
-    assert.equal(saved.account_label, "Personal Daytona");
+    assert.equal(saved.account_label, "owner@example.test");
     assert.notEqual(saved.credential_ciphertext, projectToken);
     assert.equal(JSON.stringify(connected).includes(projectToken), false);
 
