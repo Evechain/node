@@ -20,11 +20,13 @@ type DaytonaSandbox = {
   updatedAt?: string | null;
 };
 
-const SNAPSHOTS = [
-  { id: "daytona-vm-small", label: "Small Linux VM", specs: "1 vCPU · 1 GiB RAM · 3 GiB disk" },
-  { id: "daytona-vm-medium", label: "Medium Linux VM", specs: "2 vCPU · 4 GiB RAM · 8 GiB disk" },
-  { id: "daytona-vm-large", label: "Large Linux VM", specs: "4 vCPU · 8 GiB RAM · 10 GiB disk" }
+const SANDBOX_SIZES = [
+  { id: "small", label: "Small Linux VM", specs: "1 vCPU · 1 GiB RAM · 5 GiB disk" },
+  { id: "medium", label: "Medium Linux VM", specs: "2 vCPU · 4 GiB RAM · 10 GiB disk" },
+  { id: "large", label: "Large Linux VM", specs: "4 vCPU · 8 GiB RAM · 20 GiB disk" }
 ];
+
+type DaytonaImage = { id: string; name?: string | null; default: boolean; status: string };
 
 function statusLabel(status: string) {
   return status.replaceAll("_", " ").replace(/^./, value => value.toUpperCase());
@@ -34,9 +36,9 @@ function sandboxState(status: string) {
   return String(status || "").toLowerCase();
 }
 
-export default function DaytonaSandboxManager({ initialSandboxes = [] }: { initialSandboxes?: DaytonaSandbox[] }) {
+export default function DaytonaSandboxManager({ initialSandboxes = [], defaultImage = null }: { initialSandboxes?: DaytonaSandbox[]; defaultImage?: DaytonaImage | null }) {
   const [sandboxes, setSandboxes] = useState<DaytonaSandbox[]>(initialSandboxes);
-  const [snapshot, setSnapshot] = useState("daytona-vm-medium");
+  const [size, setSize] = useState("medium");
   const [acknowledgeUsage, setAcknowledgeUsage] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -80,7 +82,7 @@ export default function DaytonaSandboxManager({ initialSandboxes = [] }: { initi
         body: JSON.stringify({
           action,
           sandboxId: sandbox?.id,
-          snapshot,
+          size,
           name: "evechain-" + Date.now(),
           acknowledgeUsageBilling: action === "createSandbox" && acknowledgeUsage,
           confirmDelete: action === "deleteSandbox"
@@ -128,14 +130,22 @@ export default function DaytonaSandboxManager({ initialSandboxes = [] }: { initi
         <p className="mt-1 text-[11px] leading-5 text-amber-900">Starter advertises a one-time $200 compute credit with no payment card required to start. It is not a monthly allowance. Starter sessions are limited to one hour; usage after available credits may be billed per second. Daytona says stopped sandboxes do not consume compute and disk is free; attached volumes may be billed separately. Stop or delete compute you are not using.</p>
       </div>
 
+      <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
+        {defaultImage?.id ? (
+          <p className="text-[11px] leading-5 text-slate-700">Ready platform Linux image: <strong>{defaultImage.name || defaultImage.id}</strong>. New sandboxes use this image with persistent storage enabled.</p>
+        ) : (
+          <p className="text-[11px] leading-5 text-amber-800">No ready platform Linux image is available to this Daytona project. Configure or enable a default Linux image in Daytona before creating a sandbox; Evechain will not create one with an unverified image.</p>
+        )}
+      </div>
+
       <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
         <label className="grid gap-1.5">
           <span className="text-xs font-semibold text-slate-800">Linux VM size</span>
-          <select value={snapshot} onChange={event => setSnapshot(event.target.value)} disabled={Boolean(busy)} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800">
-            {SNAPSHOTS.map(item => <option key={item.id} value={item.id}>{item.label} — {item.specs}</option>)}
+          <select value={size} onChange={event => setSize(event.target.value)} disabled={Boolean(busy)} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800">
+            {SANDBOX_SIZES.map(item => <option key={item.id} value={item.id}>{item.label} — {item.specs}</option>)}
           </select>
         </label>
-        <button type="button" disabled={Boolean(busy) || !acknowledgeUsage} onClick={() => void act("createSandbox")} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" disabled={Boolean(busy) || !acknowledgeUsage || !defaultImage?.id} onClick={() => void act("createSandbox")} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
           {busy === "create" ? <LoaderCircle size={14} className="animate-spin"/> : <Plus size={14}/>}
           {busy === "create" ? "Creating sandbox…" : "Create persistent sandbox"}
         </button>
