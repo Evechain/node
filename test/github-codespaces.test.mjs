@@ -93,6 +93,11 @@ test("GitHub Codespaces verifies the account and exposes managed temporary compu
     assert.equal(provider.catalogMode, "sandboxes");
     assert.equal(provider.sandboxProvisioning, true);
     assert.equal(provider.serverProvisioning, false);
+    const directoryEntry = FREE_COMPUTE_CATALOG.find(item => item.providerId === "github-codespaces");
+    assert.ok(directoryEntry, "GitHub Codespaces must be visible in the connected-provider directory");
+    assert.equal(directoryEntry.integrated, true);
+    assert.equal(directoryEntry.catalogMode, "sandboxes");
+    assert.match(directoryEntry.caveat, /12-hour maximum active lifetime/i);
 
     const inspected = await inspectProvider("github-codespaces", TOKEN);
     assert.equal(inspected.account.username, "evechain-operator");
