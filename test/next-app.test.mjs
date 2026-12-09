@@ -228,12 +228,19 @@ test("connected infrastructure appears in Dashboard and Deployments and runs a r
   assert.match(deployments, /Preflight only: no VM was created/);
 });
 
-test("Kaggle is not presented as a permanent node deployment provider", async () => {
+test("every connected provider gets a best-effort Run a node action, including temporary compute", async () => {
   const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
   const deployments = await fs.readFile(path.join(root, "app/components/deployment-center.tsx"), "utf8");
+  const route = await fs.readFile(path.join(root, "app/api/deployments/route.js"), "utf8");
   assert.match(wizard, /Kaggle provides temporary notebook sessions, not a persistent VPS/);
   assert.doesNotMatch(wizard, /Start your notebook session|Start session|Check status/);
-  assert.match(deployments, /Cannot host a persistent node/);
+  assert.match(deployments, /Run a node on /);
+  assert.match(deployments, /at your own risk/);
+  assert.doesNotMatch(deployments, /provider\.isNotebookRuntime \?/);
+  assert.doesNotMatch(route, /PERSISTENT_VM_NOT_SUPPORTED/);
+  assert.match(route, /hardwareSuitabilityEnforced: false/);
+  assert.match(route, /runtimeWarning/);
+  assert.match(route, /bestEffort: true/);
 });
 
 test("live readiness remains event-driven and VM provisioning remains fail-closed", async () => {
