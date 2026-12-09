@@ -343,7 +343,7 @@ export default function DeployWizard() {
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-slate-950">Connect directly to Daytona</p>
-                      <p className="mt-1 text-xs leading-5 text-slate-600">Sign in to Daytona in your browser. Evechain will securely create and store a restricted project connection for this workspace.</p>
+                      <p className="mt-1 text-xs leading-5 text-slate-600">Sign in to Daytona in your browser. Evechain uses short-lived, project-scoped tokens from your session; it does not create a permanent project API key.</p>
                     </div>
                     <Button
                       type="button"
@@ -459,17 +459,28 @@ export default function DeployWizard() {
             <p className="mt-2 text-sm text-slate-500">{result.account?.project ? result.account.project + " · " + (result.account.account || "Daytona organization") : result.account?.email || result.account?.account || result.account?.project || result.account?.username || "Provider account authorized"}. The verified credential is encrypted and saved to your Evechain account.</p>
             {result.apiVersion === "v2" ? (
               <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="text-xs font-semibold text-slate-800">Daytona v2 key verified</p>
-                <p className="mt-1 text-[11px] leading-5 text-slate-600">
-                  Project {result.account?.project || "—"} · Key {result.keyPrefix || "dtn_…"}{result.keySuffix ? "…" + result.keySuffix : ""}
-                </p>
-                <p className="mt-1 break-words text-[10px] leading-5 text-slate-500">
-                  Permissions: {result.introspectionUnavailable
-                    ? "Metadata endpoint unavailable; Evechain checks each operation directly."
-                    : (result.projectPermissions || []).join(", ") || "None reported"}
-                </p>
-                {result.introspectionWarning ? <p className="mt-2 text-[11px] leading-5 text-amber-800">{result.introspectionWarning}</p> : null}
-                {result.keyExpiresAt ? <p className="mt-1 text-[10px] text-slate-500">Expires {new Date(result.keyExpiresAt).toLocaleString()}</p> : <p className="mt-1 text-[10px] text-slate-500">No expiry reported</p>}
+                {result.authMethod === "daytona-oauth" ? (
+                  <>
+                    <p className="text-xs font-semibold text-slate-800">Daytona sign-in connected</p>
+                    <p className="mt-1 text-[11px] leading-5 text-slate-600">Project {result.account?.project || "—"} · Short-lived project token</p>
+                    <p className="mt-1 text-[10px] leading-5 text-slate-500">Your Daytona user permissions apply. Evechain refreshes the session and exchanges a new short-lived token when needed. No permanent project API key is stored.</p>
+                    {result.introspectionWarning ? <p className="mt-2 text-[11px] leading-5 text-slate-500">{result.introspectionWarning}</p> : null}
+                  </>
+                ) : (
+                  <>
+                    <p className="text-xs font-semibold text-slate-800">Daytona v2 project key verified</p>
+                    <p className="mt-1 text-[11px] leading-5 text-slate-600">
+                      Project {result.account?.project || "—"} · Key {result.keyPrefix || "dtn_…"}{result.keySuffix ? "…" + result.keySuffix : ""}
+                    </p>
+                    <p className="mt-1 break-words text-[10px] leading-5 text-slate-500">
+                      Permissions: {result.introspectionUnavailable
+                        ? "Metadata endpoint unavailable; Evechain checks each operation directly."
+                        : (result.projectPermissions || []).join(", ") || "None reported"}
+                    </p>
+                    {result.introspectionWarning ? <p className="mt-2 text-[11px] leading-5 text-amber-800">{result.introspectionWarning}</p> : null}
+                    {result.keyExpiresAt ? <p className="mt-1 text-[10px] text-slate-500">Expires {new Date(result.keyExpiresAt).toLocaleString()}</p> : <p className="mt-1 text-[10px] text-slate-500">No expiry reported</p>}
+                  </>
+                )}
               </div>
             ) : null}
             {result.catalogMode === "inventory" ? <p className="mt-3 text-xs leading-5 text-slate-600">This provider adapter returns existing VPS inventory for your account rather than public plans to purchase.</p> : null}
@@ -488,13 +499,13 @@ export default function DeployWizard() {
           <section className="border-t border-slate-200 pt-5">
             <p className="text-[10px] font-bold uppercase tracking-[.16em] text-slate-500">Billing and ownership</p>
             <h3 className="mt-2 text-lg font-semibold tracking-tight text-slate-950">{selected?.id === "kaggle" ? "Your Kaggle account stays yours." : selected?.id === "daytona" ? result?.apiVersion === "v2" ? "Your Daytona project stays yours." : "Your Daytona organization stays yours." : "Your cloud account stays yours."}</h3>
-            <p className="mt-2 text-sm leading-6 text-slate-600">{selected?.id === "kaggle" ? "Kaggle supplies the notebook runtime under its free usage limits. Availability, accelerators and session duration are controlled by Kaggle; Evechain does not host or resell the runtime." : selected?.id === "daytona" ? "Daytona creates and bills compute inside your selected project. Evechain stores the restricted project key encrypted in your account vault and sends sandbox lifecycle actions to Daytona on your behalf. Your Daytona password and browser sign-in token are not stored." : "Your provider bills for compute, storage, public IP addresses, bandwidth, backups and applicable taxes. Evechain does not resell your server."}</p>
+            <p className="mt-2 text-sm leading-6 text-slate-600">{selected?.id === "kaggle" ? "Kaggle supplies the notebook runtime under its free usage limits. Availability, accelerators and session duration are controlled by Kaggle; Evechain does not host or resell the runtime." : selected?.id === "daytona" ? "Daytona creates and bills compute inside your selected project. Evechain stores your sign-in session encrypted and exchanges it for short-lived project tokens whenever it needs to manage compute. Your Daytona password is never stored, and the preferred sign-in path does not create a permanent project API key." : "Your provider bills for compute, storage, public IP addresses, bandwidth, backups and applicable taxes. Evechain does not resell your server."}</p>
             <div className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-700"/> Verified credentials are encrypted in your account vault.</div>
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
             <div className="flex items-center gap-2"><Info size={17} className="text-blue-700"/><h3 className="text-sm font-semibold text-slate-950">Before you continue</h3></div>
-            <p className="mt-3 text-xs leading-6 text-slate-600">{selected?.id === "daytona" ? "Preferred: select Connect with Daytona and approve the sign-in in Daytona's own browser page. Evechain discovers your personal organization and default project, then requests a restricted project key with write:sandboxes, delete:sandboxes and read:images. Daytona must allow your member role to create project keys (write:project_api_keys) and grant those project permissions. Manual fallback: create a Restricted project key with those same three permissions and paste it below. Disconnecting removes Evechain's encrypted copy; to revoke the generated key completely, delete the Evechain Node key in your Daytona project. Security: write:sandboxes keys can mount organization secrets, so apply host allowlists to secrets." : "Create a credential with only the minimum account, region and server-catalogue permissions this provider requires. Do not share your main account password or keys with anyone."}</p>
+            <p className="mt-3 text-xs leading-6 text-slate-600">{selected?.id === "daytona" ? "Preferred: select Connect with Daytona and approve the sign-in in Daytona's browser page. Evechain exchanges your signed-in session for a short-lived token scoped to your selected project. The token inherits your Daytona user's own project permissions, so this method does not require write:project_api_keys or create a permanent project API key. Manual fallback: paste a restricted Daytona project API key below. Disconnecting removes Evechain's encrypted session or key from your workspace." : "Create a credential with only the minimum account, region and server-catalogue permissions this provider requires. Do not share your main account password or keys with anyone."}</p>
             <Link href="/guide" className="mt-4 inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-blue-700 hover:text-blue-900">Read the setup guide <ExternalLink size={13}/></Link>
           </section>
 

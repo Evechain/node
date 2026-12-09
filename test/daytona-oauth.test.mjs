@@ -2,8 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   startDaytonaDeviceAuthorization,
-  pollDaytonaDeviceAuthorization
+  pollDaytonaDeviceAuthorization,
+  getDaytonaApiCredential
 } from "../lib/daytona-oauth.mjs";
+import {
+  encryptProviderSecret,
+  getProviderConnectionCredential,
+  saveProviderConnection
+} from "../lib/provider-connections.mjs";
 
 class MemoryD1 {
   constructor() {
@@ -76,6 +82,25 @@ class MemoryD1 {
             if (sql.includes("FROM evechain_daytona_device_flows")) {
               const row = db.flows.get(values[0]);
               return row?.account_id === values[1] ? { ...row } : null;
+            }
+            if (sql.includes("FROM evechain_provider_connections")) {
+              const row = db.connections.get(values[0] + "::" + values[1]);
+              if (!row) return null;
+              if (sql.includes("credential_ciphertext")) {
+                return {
+                  credential_ciphertext: row.credential_ciphertext,
+                  credential_iv: row.credential_iv
+                };
+              }
+              return {
+                provider: row.provider,
+                account_label: row.account_label,
+                catalog_mode: row.catalog_mode,
+                api_version: row.api_version,
+                connected_at: row.connected_at,
+                updated_at: row.updated_at,
+                verified_at: row.verified_at
+              };
             }
             throw new Error("Unexpected D1 first: " + sql);
           }
@@ -154,13 +179,17 @@ test("Daytona OAuth device login discovers the official endpoints and keeps devi
   }
 });
 
-test("Daytona OAuth approval chooses the default project, mints a restricted key and saves it encrypted", async () => {
+test("Daytona OAuth exchanges the user's session for short-lived project tokens without creating an API key", async () => {
   const originalFetch = globalThis.fetch;
   const db = new MemoryD1();
   const env = encryptionEnvironment();
   const flowId = crypto.randomUUID();
   const deviceCode = "approved-device-code";
-  const mintedToken = "dtn_" + "a".repeat(72);
+  const oidcAccessToken = "eyJ.daytona-oidc-access-token.signature";
+  const refreshedOidcAccessToken = "eyJ.daytona-oidc-refreshed-access-token.signature";
+  const projectToken = "eyJ.daytona-project-scoped-access-token.signature";
+  const initialRefreshToken = "refresh-token-for-daytona-session";
+  const rotatedRefreshToken = "rotated-refresh-token-for-daytona-session";
   const apiCalls = [];
   const now = Date.now();
   db.flows.set(flowId, {
@@ -181,7 +210,6 @@ test("Daytona OAuth approval chooses the default project, mints a restricted key
     last_polled_at: 0,
     created_at: now
   });
-  const { encryptProviderSecret } = await import("../lib/provider-connections.mjs");
   const encrypted = await encryptProviderSecret(env, "evechain-account-123", "daytona-device:" + flowId, deviceCode);
   Object.assign(db.flows.get(flowId), {
     device_code_ciphertext: encrypted.ciphertext,
@@ -189,6 +217,7 @@ test("Daytona OAuth approval chooses the default project, mints a restricted key
   });
 
   let tokenPolls = 0;
+  let refreshCalls = 0;
   globalThis.fetch = async (url, options = {}) => {
     const parsed = new URL(String(url));
     const method = options.method || "GET";
@@ -196,21 +225,31 @@ test("Daytona OAuth approval chooses the default project, mints a restricted key
 
     if (parsed.href === "https://login.daytona.example/oauth/token") {
       const form = new URLSearchParams(options.body);
-      assert.equal(form.get("device_code"), deviceCode);
-      tokenPolls += 1;
-      if (tokenPolls === 1) {
-        return json({ error: "authorization_pending" }, 400);
+      if (form.get("grant_type") === "urn:ietf:params:oauth:grant-type:device_code") {
+        assert.equal(form.get("device_code"), deviceCode);
+        tokenPolls += 1;
+        if (tokenPolls === 1) return json({ error: "authorization_pending" }, 400);
+        if (tokenPolls === 2) return json({ error: "slow_down" }, 400);
+        return json({
+          access_token: oidcAccessToken,
+          refresh_token: initialRefreshToken,
+          token_type: "Bearer",
+          expires_in: 300,
+          scope: "openid profile email offline_access"
+        });
       }
-      if (tokenPolls === 2) {
-        return json({ error: "slow_down" }, 400);
+      if (form.get("grant_type") === "refresh_token") {
+        assert.equal(form.get("client_id"), "daytona-cli-public-client");
+        assert.equal(form.get("refresh_token"), initialRefreshToken);
+        refreshCalls += 1;
+        return json({
+          access_token: refreshedOidcAccessToken,
+          refresh_token: rotatedRefreshToken,
+          token_type: "Bearer",
+          expires_in: 300
+        });
       }
-      return json({
-        access_token: "eyJ.daytona-oidc-access-token.signature",
-        refresh_token: "refresh-token-not-used-after-key-mint",
-        token_type: "Bearer",
-        expires_in: 300,
-        scope: "openid profile email offline_access"
-      });
+      throw new Error("Unexpected Daytona OIDC grant: " + form.get("grant_type"));
     }
 
     if (parsed.origin !== "https://api.daytona.com") {
@@ -224,35 +263,19 @@ test("Daytona OAuth approval chooses the default project, mints a restricted key
       { id: "project-secondary", name: "staging", default: false },
       { id: "project-1", name: "default", default: true }
     ], next_cursor: null });
-    if (parsed.pathname === "/projects/project-secondary/api-keys" && method === "POST") {
-      assert.equal(options.headers.Authorization, "Bearer eyJ.daytona-oidc-access-token.signature");
+    if (parsed.pathname === "/auth/token" && method === "POST") {
       const body = JSON.parse(options.body);
-      assert.match(body.name, /^Evechain Node /);
-      assert.deepEqual(body.project_permissions, ["write:sandboxes", "delete:sandboxes", "read:images"]);
-      assert.equal(body.sync_to_v0, true);
+      const bearer = String(options.headers.Authorization || "").replace(/^Bearer\s+/, "");
+      assert.equal(body.grant_type, "urn:ietf:params:oauth:grant-type:token-exchange");
+      assert.equal(body.subject_token_type, "urn:ietf:params:oauth:token-type:access_token");
+      assert.equal(body.subject_token, bearer);
+      assert.equal(body.project_id, "project-secondary");
+      assert.ok([oidcAccessToken, refreshedOidcAccessToken].includes(bearer));
       return json({
-        id: "key-1",
-        name: body.name,
-        project_id: "project-secondary",
-        key_prefix: "dtn_aaaaaaaa",
-        token: mintedToken,
-        project_permissions: body.project_permissions,
-        sync_to_v0: true
-      });
-    }
-    if (parsed.pathname === "/api-keys/current") {
-      return json({
-        id: "key-1",
-        name: "Evechain Node",
-        project_id: "project-secondary",
-        project_permissions: ["write:sandboxes", "delete:sandboxes", "read:images"],
-        expires_at: null,
-        revoked_at: null,
-        context: {
-          org_id: "org-1",
-          org_name: "Personal Daytona",
-          project_name: "staging"
-        }
+        access_token: projectToken,
+        issued_token_type: "urn:ietf:params:oauth:token-type:access_token",
+        token_type: "Bearer",
+        expires_in: 300
       });
     }
     if (parsed.pathname === "/sandboxes/search") return json({ items: [] });
@@ -271,6 +294,9 @@ test("Daytona OAuth approval chooses the default project, mints a restricted key
     if (parsed.pathname === "/images" && parsed.searchParams.get("platform") === "false") {
       return json({ items: [] });
     }
+    if (parsed.pathname.includes("/api-keys")) {
+      throw new Error("OAuth session must not create or inspect project API keys.");
+    }
     throw new Error("Unexpected API request: " + method + " " + parsed.href);
   };
 
@@ -282,9 +308,11 @@ test("Daytona OAuth approval chooses the default project, mints a restricted key
     assert.equal(slowDown.status, "pending");
     assert.equal(slowDown.intervalSeconds, 10);
     db.flows.get(flowId).last_polled_at = 0;
+
     const connected = await pollDaytonaDeviceAuthorization(db, env, "evechain-account-123", flowId);
     assert.equal(connected.status, "connected");
     assert.equal(connected.result.apiVersion, "v2");
+    assert.equal(connected.result.authMethod, "daytona-oauth");
     assert.equal(connected.result.account.organizationId, "org-1");
     assert.equal(connected.result.account.projectId, "project-secondary");
     assert.equal(connected.result.account.project, "staging");
@@ -294,12 +322,43 @@ test("Daytona OAuth approval chooses the default project, mints a restricted key
 
     const saved = db.connections.get("evechain-account-123::daytona");
     assert.ok(saved);
-    assert.notEqual(saved.credential_ciphertext, mintedToken);
     assert.equal(saved.api_version, "v2");
     assert.equal(saved.account_label, "Personal Daytona");
-    assert.equal(JSON.stringify(connected).includes(mintedToken), false);
+    assert.notEqual(saved.credential_ciphertext, projectToken);
+    assert.equal(JSON.stringify(connected).includes(projectToken), false);
+
+    let stored = await getProviderConnectionCredential(db, env, "evechain-account-123", "daytona");
+    assert.match(stored, /^evechain-daytona-oauth:v1:/);
+    let session = JSON.parse(stored.slice("evechain-daytona-oauth:v1:".length));
+    assert.equal(session.authMethod, "daytona-oauth");
+    assert.equal(session.projectId, "project-secondary");
+    assert.equal(session.refreshToken, initialRefreshToken);
+    assert.equal(session.accessToken, oidcAccessToken);
+
+    const resolved = await getDaytonaApiCredential(db, env, "evechain-account-123");
+    assert.equal(resolved.credential, projectToken);
+    assert.equal(resolved.options.apiVersion, "v2");
+    assert.equal(resolved.options.daytonaAuthMethod, "oauth");
+
+    session.accessTokenExpiresAt = Date.now() - 1000;
+    await saveProviderConnection(
+      db, env, "evechain-account-123", "daytona",
+      "evechain-daytona-oauth:v1:" + JSON.stringify(session),
+      { account: "Personal Daytona", organizationId: "org-1", project: "staging", projectId: "project-secondary" },
+      "sandboxes",
+      "v2"
+    );
+    const refreshed = await getDaytonaApiCredential(db, env, "evechain-account-123");
+    assert.equal(refreshed.credential, projectToken);
+    assert.equal(refreshCalls, 1);
+    stored = await getProviderConnectionCredential(db, env, "evechain-account-123", "daytona");
+    session = JSON.parse(stored.slice("evechain-daytona-oauth:v1:".length));
+    assert.equal(session.accessToken, refreshedOidcAccessToken);
+    assert.equal(session.refreshToken, rotatedRefreshToken);
+
     assert.ok(apiCalls.some(call => call.url === "https://api.daytona.com/orgs/org-1/projects?limit=200"));
-    assert.ok(apiCalls.some(call => call.url === "https://api.daytona.com/projects/project-secondary/api-keys"));
+    assert.ok(apiCalls.some(call => call.url === "https://api.daytona.com/auth/token"));
+    assert.equal(apiCalls.some(call => call.url.includes("/projects/project-secondary/api-keys")), false);
   } finally {
     globalThis.fetch = originalFetch;
   }
