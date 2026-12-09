@@ -388,7 +388,7 @@ export default function SearchPanel() {
         status={webResearchBusy ? "running" : webResearchError ? "error" : null}
         title={webResearchBusy ? "I'm analysing this for you" : "I couldn't complete this analysis"}
         message={webResearchBusy
-          ? "I'm checking relevant public sources, comparing the information and preparing a verified analysis for:\\n\\n" + submittedQuery
+          ? "I'm checking relevant public sources, comparing the information and preparing a verified analysis for:\n\n" + submittedQuery
           : webResearchError}
         actionLabel={webResearchError ? "Retry analysis" : undefined}
         onAction={() => void runWebResearch(submittedQuery)}
@@ -407,7 +407,7 @@ export default function SearchPanel() {
               <Bot size={27} strokeWidth={1.75} aria-hidden="true"/>
             </span>
             <div className="min-w-0">
-              <p className="mb-1 text-[9px] font-bold uppercase tracking-[.18em] text-blue-700 dark:text-blue-300">Search</p>
+              <p className="mb-1 text-[9px] font-bold uppercase tracking-[.18em] text-blue-700 dark:text-blue-300">EVE INTELLIGENCE</p>
               <h1 className="font-display text-3xl font-semibold tracking-[-.045em] text-slate-950 dark:text-slate-50 sm:text-4xl">EVE Intelligence</h1>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Search Evechain, providers and documentation.</p>
             </div>
@@ -696,7 +696,7 @@ export default function SearchPanel() {
           </div>
           {isThinking ? (
             <div className="eve-intelligence-thinking" role="status" aria-live="polite">
-              <LoaderCircle size={13} className="animate-spin" aria-hidden="true"/>
+              <Bot size={15} aria-hidden="true"/>
               <span>I'm thinking through your question…</span>
               <span className="eve-intelligence-thinking-hint">Press Enter or tap search to get the answer</span>
             </div>
