@@ -15,12 +15,20 @@ AGENT_ENV="$CONFIG_DIR/agent.env"
 TOKEN_FILE="$CONFIG_DIR/setup-token"
 AGENT_PID="$STATE_DIR/agent.pid"
 WATCHDOG_PID="$STATE_DIR/watchdog.pid"
+JOB_AGENT_PID="$STATE_DIR/deployment-agent.pid"
 AGENT_LOG="$STATE_DIR/agent.log"
 WATCHDOG_LOG="$STATE_DIR/watchdog.log"
+JOB_AGENT_LOG="$STATE_DIR/deployment-agent.log"
 PORT=8787
 
 log() { printf '[Evechain Codespaces] %s\n' "$*"; }
 fail() { log "ERROR: $*" >&2; exit 1; }
+
+report_stage() {
+  [ -n "${EVECHAIN_CODESPACES_JOB_ID:-}" ] || return 0
+  node "$NODE_SOURCE/scripts/codespaces-agent.mjs" update \
+    "$EVECHAIN_CODESPACES_JOB_ID" "$1" "$2" "$3" || true
+}
 
 require_codespaces() {
   CODESPACE_NAME="$(printenv CODESPACE_NAME || true)"
@@ -225,6 +233,17 @@ start_watchdog() {
   printf '%s\n' "$!" > "$WATCHDOG_PID"
 }
 
+start_deployment_agent() {
+  if [ -s "$JOB_AGENT_PID" ] && kill -0 "$(cat "$JOB_AGENT_PID")" 2>/dev/null; then return 0; fi
+  command -v gh >/dev/null 2>&1 || {
+    log "GitHub CLI is unavailable. Evechain can verify the GitHub account, but this Codespace cannot receive one-click deployment jobs until gh is authenticated."
+    return 0
+  }
+  nohup node "$NODE_SOURCE/scripts/codespaces-agent.mjs" >> "$JOB_AGENT_LOG" 2>&1 < /dev/null &
+  printf '%s\n' "$!" > "$JOB_AGENT_PID"
+  log "Outbound deployment agent started. It waits for the user's Deploy node action in Evechain."
+}
+
 public_ports() {
   require_codespaces
   command -v gh >/dev/null 2>&1 || fail "GitHub CLI is unavailable. Set ports 8787, 8080 and 9000 to Public in the Codespaces Ports panel."
@@ -253,7 +272,7 @@ maybe_create_beta_node() {
     export EVECHAIN_NODE_PUBLIC_API_URL="https://$CODESPACE_NAME-8080.$DOMAIN"
     export EVECHAIN_DEPLOYMENT_ID="$DEPLOYMENT_ID"
     node "$NODE_SOURCE/scripts/bootstrap-beta-node.mjs"
-  ) || log "Node bootstrap failed. Inspect the Agent logs and ensure forwarded ports are reachable."
+  )
 }
 
 case "$ACTION" in
@@ -261,13 +280,11 @@ case "$ACTION" in
     require_codespaces
     resolve_source
     install_tools
-    CORE_BUILD_FAILED=0
-    build_core || CORE_BUILD_FAILED=1
     write_agent_env
     start_agent
-    maybe_create_beta_node
     start_watchdog
-    [ "$CORE_BUILD_FAILED" -eq 0 ] || log "Core build is incomplete; rerun install after resolving the build error."
+    start_deployment_agent
+    log "Runtime controller installed. Core compilation and node creation are held until the user selects this Codespace and presses Deploy node in Evechain."
     ;;
   start)
     require_codespaces
@@ -278,16 +295,57 @@ case "$ACTION" in
       gh codespace ports visibility 8787:public 8080:public 9000:public -c "$CODESPACE_NAME" || log "Recheck public port visibility in Codespaces."
     fi
     start_agent
-    maybe_create_beta_node
     start_watchdog
+    start_deployment_agent
+    ;;
+  deploy)
+    require_codespaces
+    resolve_source
+    [ -f "$AGENT_ENV" ] || fail "The Evechain Node Agent is not installed. Rebuild the Codespace container and try again."
+    report_stage running building_core "Evechain received your request. Installing the build toolchain and compiling the real Core node binary."
+    install_tools
+    build_core || {
+      report_stage failed core_build_failed "The Evechain Core release build failed. Review the Codespace terminal output and retry after correcting the build error."
+      exit 1
+    }
+    set -a
+    # shellcheck disable=SC1090
+    source "$AGENT_ENV"
+    set +a
+    if [ -z "${EVECHAIN_BETA_NETWORK_ID:-}" ] || [ -z "${EVECHAIN_BETA_GENESIS_FILE:-}" ] ||
+       [ ! -s "${EVECHAIN_BETA_GENESIS_FILE:-/nonexistent}" ] ||
+       ! [[ "${EVECHAIN_BETA_GENESIS_COMMITMENT:-}" =~ ^[a-f0-9]{64}$ ]] ||
+       [ -z "${EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE:-}" ] ||
+       [ ! -s "${EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE:-/nonexistent}" ]; then
+      report_stage blocked beta_trust_not_configured "Core compiled successfully, but shared Beta node creation is blocked because this Codespace has no canonical network ID, verified genesis commitment and approved peer package. Evechain will not invent network trust data."
+      exit 0
+    fi
+    report_stage running exposing_network_ports "Canonical Beta settings are present. Enabling the Agent, RPC and P2P forwarded ports for this deployment."
+    public_ports
+    report_stage running verifying_beta_network "Verifying the canonical Beta genesis, protocol, signer set and approved bootstrap peers."
+    if ! maybe_create_beta_node; then
+      report_stage failed beta_node_creation_failed "Core built, but the Beta node could not be provisioned. Inspect the Codespace deployment-agent log and Node Agent logs."
+      exit 1
+    fi
+    STATE_FILE="$DATA_DIR/node/operator-state.json"
+    if [ ! -s "$STATE_FILE" ]; then
+      report_stage failed node_state_missing "The Beta bootstrap finished without writing its node state. No node is reported as deployed."
+      exit 1
+    fi
+    NODE_RUNNING="$(node -e 'try { const s=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if (s.desiredRunning && Number.isInteger(s.pid) && s.pid>1) process.stdout.write("yes"); } catch {}' "$STATE_FILE")"
+    if [ "$NODE_RUNNING" != "yes" ]; then
+      report_stage failed node_not_running "The node identity was not left in a running state. Evechain will not mark this deployment as successful."
+      exit 1
+    fi
+    report_stage running node_process_started "The non-signing Beta node process has started. Peer reachability and synchronization still need live health confirmation."
     ;;
   public-network)
     require_codespaces
     resolve_source
     public_ports
     start_agent
-    maybe_create_beta_node
     start_watchdog
+    start_deployment_agent
     ;;
   watchdog)
     require_codespaces
@@ -295,6 +353,6 @@ case "$ACTION" in
     watchdog
     ;;
   *)
-    fail "Usage: $0 [install|start|watchdog|public-network]"
+    fail "Usage: $0 [install|start|deploy|watchdog|public-network]"
     ;;
 esac
