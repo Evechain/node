@@ -61,7 +61,7 @@ function DataRows({ items, kind }: { items: any[]; kind: "regions" | "plans" }) 
 export default function DeployWizard() {
   const [selected, setSelected] = useState<Provider | null>(null);
   const [credentials, setCredentials] = useState("");
-  const [daytonaApiVersion, setDaytonaApiVersion] = useState<"v0" | "v2">("v0");
+  const [daytonaApiVersion, setDaytonaApiVersion] = useState<"auto" | "v0" | "v2">("auto");
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -94,7 +94,7 @@ export default function DeployWizard() {
           if (active) {
             setResult(savedData);
             if (requestedProvider.id === "daytona") {
-              setDaytonaApiVersion(savedData.apiVersion === "v2" ? "v2" : "v0");
+              setDaytonaApiVersion(savedData.apiVersion === "v2" ? "v2" : savedData.apiVersion === "v0" ? "v0" : "auto");
             }
           }
         }
@@ -123,7 +123,7 @@ export default function DeployWizard() {
     setSelected(null);
     setEditingCredential(false);
     setCredentials("");
-    setDaytonaApiVersion("v0");
+    setDaytonaApiVersion("auto");
     setResult(null);
     setError("");
   }
@@ -140,7 +140,7 @@ export default function DeployWizard() {
         headers: { "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify({
           credentials: credentials.trim(),
-          ...(selected.id === "daytona" ? { apiVersion: daytonaApiVersion } : {})
+          ...(selected.id === "daytona" && daytonaApiVersion !== "auto" ? { apiVersion: daytonaApiVersion } : {})
         }),
         cache: "no-store"
       });
@@ -261,11 +261,12 @@ export default function DeployWizard() {
                       onChange={event => setDaytonaApiVersion(event.target.value === "v2" ? "v2" : "v0")}
                       className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
                     >
-                      <option value="v0">Daytona v0 · Organization API key</option>
+                      <option value="auto">Automatic · detect from key (recommended)</option>
+                      <option value="v0">Daytona v0 compatibility · project key must be enabled for v0</option>
                       <option value="v2">Daytona v2 · Project API key</option>
                     </select>
                     <p className="text-[11px] leading-5 text-slate-500">
-                      v0 follows the linked documentation and uses https://app.daytona.io/api. v2 uses the project API at https://api.daytona.com. Evechain keeps the selected generation with your encrypted connection.
+                      Automatic mode routes dtn_ project keys to https://api.daytona.com and legacy organization keys to https://app.daytona.io/api. Select v0 only when the project key was created with “Also allow this key on Daytona v0” enabled. Evechain stores the verified generation with your encrypted connection.
                     </p>
                   </div>
                 ) : null}
@@ -296,9 +297,9 @@ export default function DeployWizard() {
                     onChange={event => {
                       const value = event.target.value;
                       setCredentials(value);
-                      if (selected.id === "daytona") {
-                        setDaytonaApiVersion(value.startsWith("dtn_") ? "v2" : "v0");
-                      }
+                      // Automatic mode lets the server inspect the normalized token.
+                      // Do not infer protocol from raw input before leading whitespace
+                      // has been normalized by the credential parser.
                     }}
                     className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-base text-slate-950 outline-none placeholder:text-slate-400 hover:outline-none focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
                     placeholder="Paste your provider API token"
