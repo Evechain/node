@@ -211,7 +211,9 @@ export default function DeployWizard() {
                   <p className="text-sm font-semibold text-slate-900">Run a node on {selected.name}</p>
                   <p className="mt-1 text-xs leading-5 text-slate-500">{canProvision && selected.serverProvisioning ? "Your provider is enabled for deployment. You will review the machine choice and billing confirmation before a server is created." : "Your account is connected, but Evechain has not enabled real VM creation and automatic Beta node bootstrap for this provider yet."}</p>
                 </div>
-                <Button type="button" disabled={!canProvision || selected.serverProvisioning !== true || loading} title={!canProvision || selected.serverProvisioning !== true ? "Waiting for verified provider provisioning and the shared Beta launch package" : "Start the node deployment flow"}>Run a node on {selected.name}</Button>
+                <Link href={"/deployments?provider=" + encodeURIComponent(selected.id)} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white transition hover:bg-blue-800">
+                  Run a node on {selected.name} <ExternalLink size={13}/>
+                </Link>
               </div>
               {!canProvision ? <p className="mt-3 border-t border-slate-100 pt-3 text-[11px] leading-5 text-amber-800">No server will be created and no charges will be made until provider creation, startup installation, Core verification and Beta network bootstrap have passed acceptance tests.</p> : null}
             </div> : null}
