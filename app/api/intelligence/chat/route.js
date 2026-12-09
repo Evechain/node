@@ -1,7 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { accountSchemaReady, getAccountFromRequest, requireSameOrigin } from "../../../../lib/account-auth.mjs";
 import { buildEveSystemPrompt } from "../../../../lib/eve-persona.mjs";
-import { getEveAiStatus, runEveAI } from "../../../../lib/eve-ai.mjs";
+import { getEveAiStatusFromDb, runEveAI } from "../../../../lib/eve-ai.mjs";
 import { getKnowledgeAnswer } from "../../../../lib/eve-knowledge.mjs";
 
 export const runtime = "nodejs";
@@ -65,7 +65,7 @@ export async function GET(request) {
 
     const url = new URL(request.url);
     const conversationId = String(url.searchParams.get("conversation") || "").trim();
-    const providerStatuses = getEveAiStatus(env);
+    const providerStatuses = await getEveAiStatusFromDb(env, env.DB);
     const memoriesResult = await env.DB.prepare(
       "SELECT id,content,created_at FROM eve_ai_memories WHERE account_id=? ORDER BY created_at DESC LIMIT 30"
     ).bind(account.id).all();
@@ -219,7 +219,7 @@ export async function POST(request) {
 
     return Response.json({
       conversationId, answer: assistantText, provider, model, fallback,
-      providers: getEveAiStatus(env)
+      providers: await getEveAiStatusFromDb(env, env.DB)
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const status = Number(error?.status) || 503;
