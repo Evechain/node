@@ -292,6 +292,10 @@ test("Daytona is a connected persistent Linux VM provider with explicit usage ac
   assert.match(provider, /listDaytonaSnapshots/);
   assert.match(provider, /sandboxClass === "linux-vm"/);
   assert.match(provider, /snapshot\.regionIds\.some/);
+  assert.match(provider, /listDaytonaLinuxVmRegions/);
+  assert.match(provider, /available-sandbox-classes/);
+  assert.match(provider, /vmQuotaRegions\.has\(regionId\)/);
+  assert.match(provider, /no Linux VM sandbox-class quota in that region/);
   assert.match(provider, /Daytona does not publish /);
   assert.doesNotMatch(provider, /const DAYTONA_VM_SNAPSHOTS/);
   assert.match(provider, /autoPauseInterval: 60/);
@@ -309,6 +313,7 @@ test("Daytona is a connected persistent Linux VM provider with explicit usage ac
   assert.match(manager, /selectedSnapshot\?\.snapshot/);
   assert.match(manager, /selectedRegion\?\.id/);
   assert.match(manager, /No active Linux VM snapshot is currently available/);
+  assert.match(manager, /Linux VM quota is separate from container quota/);
   assert.match(manager, /Daytona advertises \$200 in free compute for new accounts/);
   assert.match(manager, /60-minute inactivity auto-pause/);
   assert.match(manager, /paused\/stopped VMs are not billed for vCPU\/RAM, but reserved disk remains billable/);
