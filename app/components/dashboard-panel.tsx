@@ -8,8 +8,17 @@ import {
 } from "lucide-react";
 import HomeAvailability from "./home-availability";
 import EvechainLoader from "./evechain-loader";
+import ProviderLogo from "./provider-logo";
 
-type Provider = { id: string; name: string; accountInspection?: boolean; serverProvisioning?: boolean };
+type Provider = {
+  id: string;
+  name: string;
+  accountInspection?: boolean;
+  serverProvisioning?: boolean;
+  connected?: boolean;
+  catalogMode?: "plans" | "inventory" | "notebooks";
+  connection?: { accountLabel?: string | null; connectedAt?: number; verifiedAt?: number } | null;
+};
 type Capabilities = {
   databaseReady?: boolean;
   betaBootstrapReady?: boolean;
@@ -76,6 +85,45 @@ export default function DashboardPanel() {
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600"><Icon size={18}/></span>
           <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[.12em] text-slate-500">{label}</p><p className="mt-1 text-xl font-semibold tracking-tight text-slate-950">{value}</p><p className="mt-1 text-[11px] leading-5 text-slate-500">{detail}</p></div>
         </div>)}
+      </section>
+
+      <section className="mt-8 border-y border-slate-200 py-6" aria-labelledby="connected-infrastructure-title">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[.16em] text-blue-700">Your infrastructure</p>
+            <h2 id="connected-infrastructure-title" className="mt-1 font-display text-xl font-semibold tracking-tight text-slate-950">Connected providers</h2>
+            <p className="mt-1 text-sm leading-6 text-slate-600">Provider accounts stay attached to your Evechain workspace. Open a connection or go directly to its deployment pipeline.</p>
+          </div>
+          <Link href="/deployments" className="inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-blue-700">Open Deployments <ArrowRight size={14}/></Link>
+        </div>
+        {providers.some(provider => provider.connected) ? (
+          <div className="mt-4 divide-y divide-slate-200 border-t border-slate-100">
+            {providers.filter(provider => provider.connected).map(provider => <article key={provider.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-center gap-3">
+                <ProviderLogo id={provider.id} name={provider.name} size={26}/>
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">
+                    {provider.name}
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700"><CheckCircle2 size={12}/> Connected</span>
+                    {provider.catalogMode === "notebooks" ? <span className="text-[10px] font-medium text-slate-500">Temporary compute</span> : null}
+                  </p>
+                  <p className="mt-1 truncate text-xs text-slate-500">{provider.connection?.accountLabel || "Provider account verified"}</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link href={"/deploy?provider=" + encodeURIComponent(provider.id) + "#provider-connection"} className="text-xs font-semibold text-slate-600 hover:text-slate-950">Manage account</Link>
+                <Link href={"/deployments?provider=" + encodeURIComponent(provider.id)} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-slate-950 px-3 text-xs font-semibold text-white hover:bg-slate-800">
+                  {provider.catalogMode === "notebooks" ? "View compute" : "Run a node"} <ArrowRight size={13}/>
+                </Link>
+              </div>
+            </article>)}
+          </div>
+        ) : (
+          <div className="mt-4 flex flex-col items-start gap-3 border-t border-dashed border-slate-200 py-6 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs leading-5 text-slate-500">No provider accounts connected yet. Once verified, they will appear here automatically.</p>
+            <Link href="/providers" className="inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-blue-700">Connect a provider <ArrowRight size={14}/></Link>
+          </div>
+        )}
       </section>
 
       <div className="mt-8 grid items-start gap-9 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,.65fr)]">
