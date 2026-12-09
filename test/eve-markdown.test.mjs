@@ -32,6 +32,9 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   const insight = await fs.readFile(path.join(root, "app/components/eve-intelligence-insight.tsx"), "utf8");
   const assist = await fs.readFile(path.join(root, "app/api/intelligence/assist/route.js"), "utf8");
   const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
+  const cache = await fs.readFile(path.join(root, "lib/eve-guidance-cache.mjs"), "utf8");
+  const migration = await fs.readFile(path.join(root, "migrations/0010_eve_guidance_cache.sql"), "utf8");
+  const cacheTest = await fs.readFile(path.join(root, "test/eve-guidance-cache.test.mjs"), "utf8");
   assert.match(insight, /\/api\/intelligence\/assist/);
   assert.match(insight, /EveMarkdown/);
   assert.match(assist, /runEveAI/);
@@ -41,6 +44,10 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.match(assist, /compactProviderResult/);
   assert.match(assist, /getCachedEveGuidance/);
   assert.match(assist, /saveEveGuidance/);
+  assert.match(cache, /providerSetupCacheKey/);
+  assert.match(cache, /EVE_GUIDANCE_CACHE_TTL_MS/);
+  assert.match(migration, /eve_intelligence_guidance_cache/);
+  assert.match(cacheTest, /cached globally by provider and guidance version/);
   assert.match(assist, /providerSetupCacheKey/);
   assert.match(assist, /kind !== "provider_setup"/);
   assert.match(insight, /SAVED GUIDE/);

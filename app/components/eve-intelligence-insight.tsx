@@ -86,7 +86,10 @@ export default function EveIntelligenceInsight({
       {loading ? (
         <p className="eve-intelligence-insight-loading"><LoaderCircle size={13} className="animate-spin"/> Checking this against your Evechain workspace…</p>
       ) : answer ? (
-        <div className="eve-intelligence-insight-answer"><EveMarkdown content={answer}/></div>
+        <div className="eve-intelligence-insight-answer">
+          {cached ? <p className="eve-intelligence-insight-cache-note">Saved connection guide · reused without another AI request</p> : null}
+          <EveMarkdown content={answer}/>
+        </div>
       ) : (
         <div className="eve-intelligence-insight-unavailable">
           <p>{unavailable ? "Eve's live guidance could not be generated just now. The operation result above remains authoritative." : "No additional guidance is available."}</p>

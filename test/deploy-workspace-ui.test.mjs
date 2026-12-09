@@ -19,6 +19,16 @@ test("Deploy workspace stays responsive and keeps operational details concise", 
   assert.match(source, /Launch checks/);
   assert.match(source, /Recent deployments/);
   assert.match(source, /Run a node on /);
+  const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
+  const directory = await fs.readFile(path.join(root, "app/components/free-vps-directory.tsx"), "utf8");
+  assert.match(wizard, /ProviderSetupSteps/);
+  assert.match(wizard, /provider-setup-steps/);
+  assert.match(wizard, /provider-verification-facts/);
+  assert.match(wizard, /provider-data-table/);
+  assert.match(wizard, /provider-summary-grid/);
+  assert.match(directory, /provider-catalog-grid/);
+  assert.match(directory, /provider-catalog-card/);
+  assert.match(directory, /provider-catalog-terms/);
 
   assert.doesNotMatch(source, /Live provider connections and node launch readiness/);
   assert.doesNotMatch(source, /Run a live launch check against an account you connected/);
@@ -89,6 +99,9 @@ test("EVE operation feedback uses a draggable intelligence sheet and embedded di
   assert.match(styles, /@keyframes eve-generation-sweep/);
   assert.match(styles, /\.eve-operation-sheet-expanded/);
   assert.match(styles, /\.eve-error-field/);
+  assert.match(styles, /\.provider-setup-steps/);
+  assert.match(styles, /\.provider-catalog-grid/);
+  assert.match(styles, /\.provider-data-table/);
   assert.match(styles, /prefers-reduced-motion: reduce/);
 });
 
