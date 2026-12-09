@@ -26,8 +26,6 @@ export default function EveIntelligenceInsight({
   const [answer, setAnswer] = useState("");
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
-  const [cached, setCached] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [copied, setCopied] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -42,8 +40,6 @@ export default function EveIntelligenceInsight({
     let active = true;
     setAnswer("");
     setUnavailable(false);
-    setCached(false);
-    setSaved(false);
     setLoading(true);
 
     fetch("/api/intelligence/assist", {
@@ -60,8 +56,6 @@ export default function EveIntelligenceInsight({
         }
         if (active) {
           setAnswer(data.answer);
-          setCached(data.cached === true);
-          setSaved(data.saved === true || data.cached === true);
         }
       })
       .catch(error => {
@@ -159,7 +153,6 @@ export default function EveIntelligenceInsight({
         <p className="eve-intelligence-insight-loading"><LoaderCircle size={13} className="animate-spin"/> Checking this against your Evechain workspace…</p>
       ) : answer ? (
         <div className="eve-intelligence-insight-answer">
-          {cached ? <p className="eve-intelligence-insight-cache-note">Saved connection guide · reused without another AI request</p> : saved ? <p className="eve-intelligence-insight-cache-note">Guide saved · future visits will reuse it without another AI request</p> : null}
           <div className="eve-intelligence-insight-answer-tools" aria-label="Guidance actions">
             <button type="button" onClick={() => void copyGuidance()} aria-label="Copy complete guidance" title="Copy guidance">
               {copied ? <Check size={14}/> : <Copy size={14}/>}
