@@ -49,11 +49,13 @@ export default function DaytonaSandboxManager({
   initialSandboxes = [],
   initialSnapshots = [],
   apiVersion = "v0",
+  sandboxCatalogError = null,
   imageCatalogError = null
 }: {
   initialSandboxes?: DaytonaSandbox[];
   initialSnapshots?: DaytonaSnapshot[];
   apiVersion?: "v0" | "v2";
+  sandboxCatalogError?: string | null;
   imageCatalogError?: string | null;
 }) {
   const [sandboxes, setSandboxes] = useState<DaytonaSandbox[]>(initialSandboxes);
@@ -229,7 +231,8 @@ export default function DaytonaSandboxManager({
           </button>
         </div>
       </div>
-      {imageCatalogError ? <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-3 text-[11px] leading-5 text-amber-900">{imageCatalogError}</div> : null}
+      {sandboxCatalogError ? <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-3 text-[11px] leading-5 text-amber-900">Sandbox inventory: {sandboxCatalogError}</div> : null}
+      {imageCatalogError ? <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-3 text-[11px] leading-5 text-amber-900">Image catalogue: {imageCatalogError}</div> : null}
       {snapshots.length === 0 ? <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-3 text-[11px] leading-5 text-amber-900">
         {apiVersion === "v2"
           ? <>Daytona v2 did not return a ready Linux image this project can use. In the Daytona project, confirm that a platform Linux image is available and grant this key <strong>read:images</strong>. Check the <a className="font-semibold underline" href="https://app.daytona.com" target="_blank" rel="noreferrer">Daytona dashboard</a>.</>
