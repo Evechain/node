@@ -62,6 +62,7 @@ function DataRows({ items, kind }: { items: any[]; kind: "regions" | "plans" }) 
 export default function DeployWizard() {
   const [selected, setSelected] = useState<Provider | null>(null);
   const [credentials, setCredentials] = useState("");
+  const [daytonaApiVersion, setDaytonaApiVersion] = useState<"v0" | "v2">("v0");
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -91,7 +92,12 @@ export default function DeployWizard() {
           const savedResponse = await fetch("/api/providers/" + encodeURIComponent(requestedProvider.id) + "/connection", { cache: "no-store" });
           const savedData = await savedResponse.json().catch(() => ({}));
           if (!savedResponse.ok) throw new Error(savedData.error || "The saved provider connection could not be restored.");
-          if (active) setResult(savedData);
+          if (active) {
+            setResult(savedData);
+            if (requestedProvider.id === "daytona") {
+              setDaytonaApiVersion(savedData.apiVersion === "v2" ? "v2" : "v0");
+            }
+          }
         }
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "The provider directory could not be loaded.");
@@ -118,6 +124,7 @@ export default function DeployWizard() {
     setSelected(null);
     setEditingCredential(false);
     setCredentials("");
+    setDaytonaApiVersion("v0");
     setResult(null);
     setError("");
   }
@@ -132,12 +139,16 @@ export default function DeployWizard() {
       const response = await fetch("/api/providers/" + encodeURIComponent(selected.id) + "/inspect", {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ credentials: credentials.trim() }),
+        body: JSON.stringify({
+          credentials: credentials.trim(),
+          ...(selected.id === "daytona" ? { apiVersion: daytonaApiVersion } : {})
+        }),
         cache: "no-store"
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Provider account verification failed.");
       setResult(data);
+      if (selected.id === "daytona") setDaytonaApiVersion(data.apiVersion === "v2" ? "v2" : "v0");
       setEditingCredential(false);
       setSelected(previous => previous ? { ...previous, connected: true, connection: data.connection || null } : previous);
       window.dispatchEvent(new Event("evechain-provider-connections-changed"));
@@ -239,6 +250,23 @@ export default function DeployWizard() {
               </div>
 
               <form className="grid gap-4" onSubmit={verify}>
+                {selected.id === "daytona" ? (
+                  <div className="grid gap-2">
+                    <label htmlFor="daytona-api-version" className="text-xs font-semibold text-slate-700">Daytona API generation</label>
+                    <select
+                      id="daytona-api-version"
+                      value={daytonaApiVersion}
+                      onChange={event => setDaytonaApiVersion(event.target.value === "v2" ? "v2" : "v0")}
+                      className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+                    >
+                      <option value="v0">Daytona v0 · Organization API key</option>
+                      <option value="v2">Daytona v2 · Project API key</option>
+                    </select>
+                    <p className="text-[11px] leading-5 text-slate-500">
+                      v0 follows the linked documentation and uses https://app.daytona.io/api. v2 uses the project API at https://api.daytona.com. Evechain keeps the selected generation with your encrypted connection.
+                    </p>
+                  </div>
+                ) : null}
                 <div className="grid gap-2">
                   <label htmlFor="provider-credentials" className="text-xs font-semibold text-slate-700">{selected.credentialFormat === "json" ? "JSON credentials" : "API token"}</label>
                   {selected.credentialFormat === "json" ? <textarea
