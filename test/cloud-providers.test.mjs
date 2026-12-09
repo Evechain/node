@@ -160,6 +160,14 @@ test("Daytona selects active Linux VM snapshots only in regions where they are p
     assert.equal(inspected.account.defaultRegionId, "eu");
     assert.deepEqual(inspected.permissions, ["write:sandboxes", "delete:sandboxes"]);
     assert.equal(inspected.keyName, "Evechain Node");
+    assert.equal(
+      calls.filter(call => call.url === "https://app.daytona.io/api/api-keys/current").length,
+      1
+    );
+    const currentKeyRequest = calls.find(call => call.url === "https://app.daytona.io/api/api-keys/current");
+    assert.equal(currentKeyRequest.options.headers?.["X-Daytona-Organization-ID"], "org_daytona_123");
+    assert.equal(currentKeyRequest.options.headers?.Authorization, "Bearer " + token);
+    assert.ok(calls.every(call => !call.url.startsWith("https://api.daytona.com")));
     assert.equal(inspected.sandboxes.length, 1);
     assert.equal(inspected.sandboxes[0].id, "sbx_daytona_1234");
     assert.equal(inspected.sandboxes[0].vcpus, 1);
@@ -206,6 +214,50 @@ test("Daytona selects active Linux VM snapshots only in regions where they are p
     assert.equal(deleted.deleted, true);
     assert.ok(calls.some(call => call.method === "DELETE"));
     assert.ok(calls.some(call => call.url.endsWith("/sandbox") && call.method === "POST"));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Daytona dtn project key can explicitly use v0 only when the caller selects v0 compatibility", async () => {
+  const originalFetch = globalThis.fetch;
+  const token = "dtn_project_key_v0_compatibility_enabled_123";
+  const calls = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const target = String(url);
+    calls.push({ target, options });
+    assert.equal(target.startsWith("https://app.daytona.io/api/"), true);
+    if (target.endsWith("/organizations")) {
+      return Response.json([{ id: "org-v0-enabled", name: "Compatible organization" }]);
+    }
+    if (target.endsWith("/api-keys/current")) {
+      assert.equal(options.headers?.["X-Daytona-Organization-ID"], "org-v0-enabled");
+      assert.equal(options.headers?.Authorization, "Bearer " + token);
+      return Response.json({
+        name: "V0-compatible project key",
+        value: "dtn_************123",
+        createdAt: "2026-12-09T00:00:00.000Z",
+        permissions: ["write:sandboxes", "delete:sandboxes"],
+        lastUsedAt: null,
+        expiresAt: null,
+        userId: "user-v0-compat"
+      });
+    }
+    if (target.endsWith("/sandbox")) return Response.json([]);
+    if (target.endsWith("/regions") || target.endsWith("/shared-regions")) {
+      return Response.json([{ id: "us", name: "United States" }]);
+    }
+    if (target.endsWith("/organizations/org-v0-enabled/available-sandbox-classes")) {
+      return Response.json([{ regionId: "us", sandboxClass: "container" }]);
+    }
+    if (target.endsWith("/snapshots?limit=200")) return Response.json({ items: [] });
+    return Response.json({ message: "unexpected route " + target }, { status: 404 });
+  };
+  try {
+    const result = await inspectProvider("daytona", token, { apiVersion: "v0" });
+    assert.equal(result.apiVersion, "v0");
+    assert.equal(result.account.organizationId, "org-v0-enabled");
+    assert.ok(calls.every(call => call.target.startsWith("https://app.daytona.io/api/")));
   } finally {
     globalThis.fetch = originalFetch;
   }
