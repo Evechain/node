@@ -47,6 +47,8 @@ export async function GET(request) {
       sandboxes: Array.isArray(result.sandboxes) ? result.sandboxes : [],
       snapshots: Array.isArray(result.snapshots) ? result.snapshots : [],
       plans: Array.isArray(result.plans) ? result.plans : [],
+      apiVersion: result.apiVersion || "v0",
+      imageCatalogError: result.imageCatalogError || null,
       account: result.account,
       refreshedAt: Date.now()
     });
