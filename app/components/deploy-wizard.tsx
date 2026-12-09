@@ -247,7 +247,14 @@ export default function DeployWizard() {
                 <LockKeyhole size={17} className="mt-0.5 shrink-0 text-blue-700"/>
                 <div className="min-w-0">
                   <p className="text-xs leading-6 text-slate-700">{selected.credentialFormat === "json" ? "This provider uses a credential bundle. Paste the requested JSON fields exactly as described below." : "Use an API token from your provider. Never enter your account password."} "Evechain encrypts verified provider credentials before saving them to your Evechain account. Only your signed-in account can reuse or disconnect this connection."</p>
-                  {selected.documentationUrl ? <a href={selected.documentationUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-8 items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-blue-900">Provider API documentation <ExternalLink size={12}/></a> : null}
+                  {selected.documentationUrl ? <a
+                    href={selected.id === "daytona" && (credentials.trimStart().startsWith("dtn_") || daytonaApiVersion === "v2")
+                      ? "https://www.daytona.com/docs/api-keys"
+                      : selected.documentationUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 inline-flex min-h-8 items-center gap-1.5 text-xs font-semibold text-blue-700 hover:text-blue-900"
+                  >{selected.id === "daytona" ? "Daytona API key documentation" : "Provider API documentation"} <ExternalLink size={12}/></a> : null}
                 </div>
               </div>
 
@@ -258,7 +265,10 @@ export default function DeployWizard() {
                     <select
                       id="daytona-api-version"
                       value={daytonaApiVersion}
-                      onChange={event => setDaytonaApiVersion(event.target.value === "v2" ? "v2" : "v0")}
+                      onChange={event => {
+                        const version = event.target.value;
+                        setDaytonaApiVersion(version === "v0" || version === "v2" ? version : "auto");
+                      }}
                       className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
                     >
                       <option value="auto">Automatic · detect from key (recommended)</option>
