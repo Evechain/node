@@ -495,7 +495,7 @@ export default function DeploymentCenter() {
   const overlayTitle = selectedError?.title
     || (activePreflight ? "Checking provider readiness" : loading ? "Loading deployment operations" : failedPreflight ? (failedPreflightProvider?.name || "Provider") + " check needs attention" : error ? "Deployment readiness unavailable" : historyError ? "Deployment history unavailable" : "Refreshing deployments");
   const overlayMessage = selectedError?.message
-    || (activePreflight ? activePreflight[1].error || "Evechain is checking this provider's launch requirements." : loading ? "Loading your deployment records, network readiness and provider activity." : failedPreflightMessage || error || historyError || "Refreshing deployment history and live readiness.");
+    || (activePreflight ? activePreflight[1].error || "I'm checking this provider's launch requirements." : loading ? "I'm loading your deployment records, network readiness and provider activity." : failedPreflightMessage || error || historyError || "I'm refreshing your deployment history and checking live readiness.");
 
   function openDeployments(filter: StatusFilter = "all") {
     setStatusFilter(filter);
