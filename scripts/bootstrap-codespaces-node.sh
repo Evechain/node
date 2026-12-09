@@ -225,6 +225,7 @@ node_needs_recovery() {
 
 watchdog() {
   while true; do
+    remove_used_setup_token
     if ! curl --silent --fail --max-time 2 "http://127.0.0.1:$PORT/api/healthz" >/dev/null 2>&1 || node_needs_recovery; then
       log "Node Agent or desired node process is down. Restarting the controller from saved node state."
       if agent_alive; then kill "$(cat "$AGENT_PID")" 2>/dev/null || true; fi
