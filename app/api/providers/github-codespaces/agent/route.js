@@ -27,27 +27,23 @@ function validName(value) {
   return name;
 }
 
-async function readIdentity(request, env, name) {
-  const authorization = String(request.headers.get("authorization") || "");
-  const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
-  if (token.length < 20 || token.length > 16384) throw fail("Codespaces agent authentication is missing.", 401);
+async function verifyLinkedCodespace(env, accountId, githubUser, codespaceName) {
+  const savedToken = await getProviderConnectionCredential(env.DB, env, accountId, "github-codespaces");
+  const profile = await validateGitHubCodespacesToken(savedToken);
+  if (String(profile.username).toLowerCase() !== String(githubUser || "").toLowerCase()) {
+    throw fail("The Codespace user does not match the GitHub account connected to Evechain.", 403);
+  }
 
-  const profile = await validateGitHubCodespacesToken(token);
-  const codespace = await getGitHubCodespace(token, name);
+  // The account's encrypted OAuth credential has the Codespaces scope. Use it
+  // to verify the workspace owner and repository; never forward the broader
+  // OAuth credential into the Codespace.
+  const codespace = await getGitHubCodespace(savedToken, codespaceName);
   if (!codespace || codespace.status !== "available" ||
       String(codespace.repository || "").toLowerCase() !== "evechain/node" ||
       branchName(codespace.branch) !== "main") {
-    throw fail("This active Codespace is not the verified Evechain/node main workspace.", 403);
+    throw fail("The selected Codespace is not active on the verified Evechain/node main workspace.", 403);
   }
-  return { token, profile, codespace };
-}
-
-async function verifyLinkedAccount(env, accountId, githubUserId) {
-  const savedToken = await getProviderConnectionCredential(env.DB, env, accountId, "github-codespaces");
-  const savedProfile = await validateGitHubCodespacesToken(savedToken);
-  if (String(savedProfile.id) !== String(githubUserId)) {
-    throw fail("The Codespace GitHub identity does not match the Evechain account that requested deployment.", 403);
-  }
+  return { profile, codespace };
 }
 
 export async function POST(request) {
@@ -59,11 +55,12 @@ export async function POST(request) {
     if (Number.isFinite(length) && length > 4096) throw fail("Agent request is too large.", 413);
     const body = await request.json().catch(() => ({}));
     const name = validName(body.codespaceName);
+    const githubUser = String(body.githubUser || "").trim();
+    if (!/^[A-Za-z0-9-]{1,39}$/.test(githubUser)) throw fail("GitHub Codespaces user identity is missing.", 401);
     const action = String(body.action || "");
     if (action !== "poll" && action !== "stage") throw fail("Unsupported Codespaces agent action.");
 
     if (action === "poll") {
-      const identity = await readIdentity(request, env, name);
       const row = await env.DB.prepare(
         "SELECT job_id,account_id,codespace_name,github_user_id,status,stage,message,created_at,updated_at " +
         "FROM evechain_codespaces_node_jobs WHERE codespace_name=? AND status='queued' AND expires_at>? " +
@@ -71,13 +68,17 @@ export async function POST(request) {
       ).bind(name, Date.now()).first();
       if (!row) return json({ agentVerified: true, job: null });
 
-      await verifyLinkedAccount(env, row.account_id, identity.profile.id);
+      const identity = await verifyLinkedCodespace(env, row.account_id, githubUser, name);
+      if (String(row.github_user_id) !== String(identity.profile.id)) {
+        throw fail("The deployment request belongs to a different GitHub user.", 403);
+      }
       const now = Date.now();
-      const message = "The Codespaces agent is verified. Preparing the Evechain node build.";
-      await env.DB.prepare(
+      const message = "The selected Codespace and GitHub owner are verified. Preparing the Evechain node build.";
+      const claimed = await env.DB.prepare(
         "UPDATE evechain_codespaces_node_jobs SET status='running',stage='preparing_runtime',message=?,updated_at=? " +
         "WHERE job_id=? AND status='queued'"
       ).bind(message, now, row.job_id).run();
+      if (Number(claimed.meta?.changes || 0) !== 1) return json({ agentVerified: true, job: null });
       return json({
         agentVerified: true,
         job: {
@@ -97,9 +98,8 @@ export async function POST(request) {
     ).bind(jobId, name).first();
     if (!row) throw fail("Deployment job was not found for this Codespace.", 404);
 
-    const identity = await readIdentity(request, env, name);
+    const identity = await verifyLinkedCodespace(env, row.account_id, githubUser, name);
     if (String(row.github_user_id) !== String(identity.profile.id)) throw fail("GitHub identity does not match this deployment request.", 403);
-    await verifyLinkedAccount(env, row.account_id, identity.profile.id);
 
     const status = String(body.status || "running");
     const allowedStatuses = new Set(["running", "ready", "blocked", "failed"]);
