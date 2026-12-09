@@ -147,7 +147,7 @@ export default function FreeVpsDirectory() {
       </div> : null}
 
       <p className="mt-7 border-t border-slate-200 pt-5 text-xs leading-6 text-slate-500 dark:border-slate-700">
-        Free-tier tags identify provider-published allowances, not a guarantee that every compute workload is free. Google Cloud and Oracle Cloud free compute requires payment verification; trial credits can expire. Some connected adapters show existing server inventory rather than public plan availability. Credentials are sent only when you request account inspection or a notebook-session action, and are not stored. Evechain VM creation and node bootstrap remain disabled; connecting does not create a server or charge your provider account. Kaggle notebook sessions run under Kaggle quotas and are not persistent VPS instances.
+        Free-tier tags identify provider-published allowances, not a guarantee that every compute workload is free. Google Cloud and Oracle Cloud free compute requires payment verification; trial credits can expire. Some connected adapters show existing server inventory rather than public plan availability. Verified provider credentials are encrypted in your Evechain account vault. Daytona sandboxes are created only after a separate billing acknowledgement; its Starter credit is one-time and sessions are limited to one hour. Evechain does not yet automatically install or bootstrap a full node in these compute services.
       </p>
     </section>
   );
