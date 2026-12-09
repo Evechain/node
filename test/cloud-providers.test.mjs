@@ -327,6 +327,57 @@ test("Daytona v2 project keys authenticate against the v2 API and create Linux s
   }
 });
 
+test("Daytona v2 falls back to the sandbox API when current-key introspection rejects the request", async () => {
+  const originalFetch = globalThis.fetch;
+  const token = "dtn_test_key_introspection_unauthorized_but_sandbox_ok";
+  const calls = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const parsed = new URL(String(url));
+    const method = options.method || "GET";
+    calls.push({ path: parsed.pathname, method });
+    assert.equal(parsed.origin, "https://api.daytona.com");
+    assert.equal((options.headers.Authorization || options.headers.authorization), "Bearer " + token);
+    if (parsed.pathname === "/api-keys/current") {
+      return Response.json({ code: "UNAUTHORIZED", message: "unauthorized" }, { status: 401 });
+    }
+    if (parsed.pathname === "/sandboxes/search") return Response.json({ items: [] });
+    if (parsed.pathname === "/regions") {
+      return Response.json({ items: [{ id: "us-east", name: "US East" }] });
+    }
+    if (parsed.pathname === "/images" && parsed.searchParams.get("platform") === "true") {
+      return Response.json({ items: [{
+        id: "img_ubuntu_2404",
+        name: "ubuntu:24.04",
+        status: "ready",
+        class: "linux",
+        region_ids: ["us-east"],
+        platform: true,
+        default: true
+      }] });
+    }
+    if (parsed.pathname === "/images" && parsed.searchParams.get("platform") === "false") {
+      return Response.json({ items: [] });
+    }
+    return Response.json({ message: "unexpected route " + method + " " + parsed.pathname }, { status: 404 });
+  };
+
+  try {
+    const result = await inspectProvider("daytona", token);
+    assert.equal(result.apiVersion, "v2");
+    assert.equal(result.account.apiVersion, "v2");
+    assert.equal(result.account.project, "Daytona project");
+    assert.equal(result.introspectionUnavailable, true);
+    assert.match(result.introspectionWarning, /accepted this key for sandbox access/);
+    assert.equal(result.sandboxAccess, true);
+    assert.equal(result.snapshots.length, 1);
+    assert.equal(result.snapshots[0].snapshot, "ubuntu:24.04");
+    assert.ok(calls.filter(call => call.path === "/api-keys/current").length >= 2);
+    assert.ok(calls.some(call => call.path === "/sandboxes/search"));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Daytona v2 connection remains verifiable without read:images and reports the exact missing scope", async () => {
   const originalFetch = globalThis.fetch;
   const token = "dtn_test_project_api_key_without_image_read";
@@ -361,20 +412,25 @@ test("Daytona v2 connection remains verifiable without read:images and reports t
   }
 });
 
-test("Daytona v2 reports a rejected project key as an authentication failure, not a v0 permission error", async () => {
+test("Daytona v2 reports credentials rejected by both introspection and sandbox access", async () => {
   const originalFetch = globalThis.fetch;
   const token = "dtn_revoked_or_wrong_project_key_123456";
   globalThis.fetch = async (url, options = {}) => {
-    assert.equal(String(url), "https://api.daytona.com/api-keys/current");
+    const parsed = new URL(String(url));
+    assert.equal(parsed.origin, "https://api.daytona.com");
     assert.equal((options.headers.Authorization || options.headers.authorization), "Bearer " + token);
-    return Response.json({ message: "invalid or expired API key" }, { status: 401 });
+    if (parsed.pathname === "/api-keys/current" || parsed.pathname === "/sandboxes/search") {
+      return Response.json({ code: "UNAUTHORIZED", message: "unauthorized" }, { status: 401 });
+    }
+    return Response.json({ message: "unexpected route" }, { status: 404 });
   };
   try {
     await assert.rejects(
       inspectProvider("daytona", token),
       error => {
         assert.equal(error.status, 401);
-        assert.match(error.message, /Daytona v2 rejected the credential on \/api-keys\/current \(401 Unauthorized\)/);
+        assert.match(error.message, /rejected this project key on both \/api-keys\/current and \/sandboxes\/search/);
+        assert.match(error.message, /not a permission-scope failure/);
         return true;
       }
     );
