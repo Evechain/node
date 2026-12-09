@@ -68,6 +68,14 @@ Cloudflare Worker is the control plane, not the node host. Workers can execute A
 - The user must confirm the plan and estimated price before any billable VM creation.
 - Provide an explicit delete/cancel path with a clear warning that deleting the VM may permanently delete its local ledger and identity unless a backup exists.
 
+## Daytona persistent sandbox compute
+
+Daytona is integrated as a persistent Linux sandbox provider, not a generic always-on VPS. The account connection uses a project-scoped API key stored in Evechain's encrypted provider vault. The key requires `read:sandboxes`, `write:sandboxes`, `delete:sandboxes` and `read:images` permissions so Evechain can verify the project, choose the published default Linux image and manage only that project's sandboxes.
+
+Evechain checks the project for a ready platform Linux image before creating compute. The sandbox create request uses Daytona's v2 API, explicitly sets `persistent: true`, and applies a fixed CPU, memory and disk resource shape. Persistent Linux sandboxes retain disk across stop/start; Daytona's project lifecycle may pause a persistent sandbox after five minutes unless a project or per-create lifecycle policy overrides it. A Starter session is limited to one hour. The published Starter credit is a one-time $200 credit, not a recurring monthly allowance; compute is billed while running, stopped sandboxes do not consume compute, disk storage is free, and attached volumes can be billed separately. Users must acknowledge these terms before creating a sandbox.
+
+Daytona sandbox creation is separate from the generic Evechain node deployment lifecycle. The sandbox manager can create, inspect, start, stop and delete a Daytona sandbox. It does not claim that Evechain Core, the Node Agent, the canonical Beta genesis, RPC or peer synchronization have been installed. The full node pipeline can only be marked live after those real checks complete.
+
 ## Provider adapter contract
 
 Each supported adapter must implement the same operations:
