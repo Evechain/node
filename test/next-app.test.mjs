@@ -312,7 +312,7 @@ test("Daytona v0 and v2 expose persistent Linux compute with explicit usage ackn
   assert.match(provider, /autoPauseInterval: 60/);
   assert.match(provider, /async pauseSandbox/);
   assert.match(provider, /async deleteSandbox/);
-  assert.match(provider, /write:sandboxes keys can mount organization secrets/);
+  assert.match(provider, /write:sandboxes also allows sandbox secret mounts/);
   assert.match(route, /getProviderConnectionCredential/);
   assert.match(route, /requireSameOrigin\(request\)/);
   assert.match(route, /acknowledgeUsageBilling !== true/);
