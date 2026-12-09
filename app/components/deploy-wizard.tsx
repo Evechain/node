@@ -291,7 +291,13 @@ export default function DeployWizard() {
                     maxLength={16384}
                     required
                     value={credentials}
-                    onChange={event => setCredentials(event.target.value)}
+                    onChange={event => {
+                      const value = event.target.value;
+                      setCredentials(value);
+                      if (selected.id === "daytona") {
+                        setDaytonaApiVersion(value.startsWith("dtn_") ? "v2" : "v0");
+                      }
+                    }}
                     className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-base text-slate-950 outline-none placeholder:text-slate-400 hover:outline-none focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
                     placeholder="Paste your provider API token"
                   />}
