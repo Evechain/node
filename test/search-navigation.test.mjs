@@ -16,7 +16,7 @@ test("EVE Intelligence is clearly presented as Search without a mobile topbar se
   assert.match(header, /EVE Intelligence · Search/);
   assert.match(header, /href: "\/search"/);
 
-  assert.match(searchPage, />Search<\/p>/);
+  assert.match(searchPage, /EVE INTELLIGENCE/);
   assert.match(searchPage, /EVE Intelligence/);
   assert.match(searchPage, /Search Evechain, providers and documentation\./);
 
