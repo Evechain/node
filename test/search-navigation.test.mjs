@@ -13,14 +13,23 @@ test("EVE Intelligence presents the hybrid workspace and uses the existing works
 
   assert.match(header, /label: "Search", subtitle: "EVE Intelligence", icon: Search/);
   assert.ok(header.includes('href: "/search"'));
-  assert.match(page, /EVE INTELLIGENCE/);
+  assert.match(page, /EVE Intelligence/);
   assert.match(page, /shouldAskEve/);
   assert.match(page, /api\/intelligence\/chat/);
-  assert.match(page, /New chat/);
-  assert.match(page, /Recent Eve conversations/);
+  assert.doesNotMatch(page, /New chat|Eve Intelligence connected|Recent Eve conversations|RECENT/);
+  assert.match(page, /sessionLocked/);
+  assert.match(page, /Close search session/);
+  assert.match(page, /conversationId: sessionId/);
+  assert.match(page, /api\\/intelligence\\/sessions/);
+  assert.match(header, /Session history/);
+  assert.match(header, /eve-intelligence-open-session/);
   assert.match(page, /publicResearch/);
   assert.match(css, /\.eve-intelligence-composer/);
   assert.match(css, /\.eve-intelligence-results/);
+  assert.match(page, /eve-intelligence-result-featured/);
+  assert.match(page, /eve-intelligence-more-results/);
+  assert.match(css, /\.eve-intelligence-more-results/);
+  assert.match(css, /\.eve-intelligence-answer::before/);
 });
 
 test("workspace search is the single Eve intelligence route", async () => {
