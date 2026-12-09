@@ -304,8 +304,6 @@ export default function DeployWizard() {
                 </p>
                 {result.introspectionWarning ? <p className="mt-2 text-[11px] leading-5 text-amber-800">{result.introspectionWarning}</p> : null}
                 {result.keyExpiresAt ? <p className="mt-1 text-[10px] text-slate-500">Expires {new Date(result.keyExpiresAt).toLocaleString()}</p> : <p className="mt-1 text-[10px] text-slate-500">No expiry reported</p>}
-                {result.sandboxCatalogError ? <p className="mt-2 text-[11px] leading-5 text-amber-800">Sandbox inventory: {result.sandboxCatalogError}</p> : null}
-                {result.imageCatalogError ? <p className="mt-2 text-[11px] leading-5 text-amber-800">Image catalogue: {result.imageCatalogError}</p> : null}
               </div>
             ) : null}
             {result.catalogMode === "inventory" ? <p className="mt-3 text-xs leading-5 text-slate-600">This provider adapter returns existing VPS inventory for your account rather than public plans to purchase.</p> : null}
