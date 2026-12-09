@@ -20,7 +20,7 @@ test("EVE Intelligence presents the hybrid workspace and uses the existing works
   assert.match(page, /sessionLocked/);
   assert.match(page, /Close search session/);
   assert.match(page, /conversationId: sessionId/);
-  assert.match(page, /api\\/intelligence\\/sessions/);
+  assert.match(page, /api\/intelligence\/sessions/);
   assert.match(header, /Session history/);
   assert.match(header, /eve-intelligence-open-session/);
   assert.match(page, /publicResearch/);
