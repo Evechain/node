@@ -178,7 +178,7 @@ export default function SiteHeader({ account }) {
       if (event.key !== "Tab") return;
       const focusable = Array.from(
         sidebarRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])') || []
-      ).filter(element => element.offsetParent !== null);
+      ).filter(element => element.getClientRects().length > 0);
       if (!focusable.length) {
         event.preventDefault();
         return;
