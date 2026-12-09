@@ -349,25 +349,10 @@ export default function DeploymentCenter() {
   }, []);
 
   useEffect(() => {
-    let active = true;
     void loadData();
-    const source = new EventSource("/api/live");
-    source.addEventListener("readiness", event => {
-      try {
-        if (!active) return;
-        setReadiness(JSON.parse((event as MessageEvent).data));
-        setUpdatedAt(new Date().toISOString());
-        setError("");
-      } catch {}
-    });
-    source.onerror = () => {
-      if (active) setError(current => current || "The live readiness stream is reconnecting. Manual refresh remains available.");
-    };
     const onConnectionsChanged = () => { void loadData(true); };
     window.addEventListener("evechain-provider-connections-changed", onConnectionsChanged);
     return () => {
-      active = false;
-      source.close();
       window.removeEventListener("evechain-provider-connections-changed", onConnectionsChanged);
     };
   }, [loadData]);
@@ -1114,7 +1099,7 @@ export default function DeploymentCenter() {
         <footer className="mt-8 flex flex-col gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[9px] text-slate-400">
             <span className="inline-flex items-center gap-1.5"><Database size={11}/> Account-scoped records</span>
-            <span className="inline-flex items-center gap-1.5"><Wifi size={11}/> Live readiness stream</span>
+            <span className="inline-flex items-center gap-1.5"><Wifi size={11}/> Periodic readiness checks</span>
             <span className="inline-flex items-center gap-1.5"><HardDrive size={11}/> Provider-backed infrastructure</span>
             <span className="inline-flex items-center gap-1.5"><ShieldCheck size={11}/> Fail-closed provisioning</span>
           </div>
