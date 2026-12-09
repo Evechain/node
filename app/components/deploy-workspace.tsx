@@ -401,7 +401,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
             {!connectedProviders.some(provider => provider.serverProvisioning === true) ? (
               <div className="mx-3 mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/25 sm:mx-4">
                 <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">Connect a VPS provider to deploy a node</p>
-                <p className="mt-1 text-[10px] leading-5 text-amber-800 dark:text-amber-300">Daytona sandboxes and Kaggle notebooks are not public VPS hosts. DigitalOcean and Hetzner Cloud are the first providers with real Evechain VM creation.</p>
+                <p className="mt-1 text-[10px] leading-5 text-amber-800 dark:text-amber-300">Daytona sandboxes, GitHub Codespaces and Kaggle notebooks are temporary compute, not persistent public VPS hosts. DigitalOcean and Hetzner Cloud currently have real Evechain VM creation.</p>
                 <Link href="/providers" className="mt-2 inline-flex min-h-8 items-center gap-1 text-[10px] font-semibold text-blue-700 underline underline-offset-2 dark:text-blue-300">Connect a VPS provider <ArrowRight size={12}/></Link>
               </div>
             ) : null}
