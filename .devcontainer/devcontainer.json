@@ -1,0 +1,13 @@
+{
+  "name": "Evechain Node Workspace",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "forwardPorts": [8787, 8080, 9000],
+  "portsAttributes": {
+    "8787": { "label": "Evechain Node Agent", "onAutoForward": "notify" },
+    "8080": { "label": "Evechain Node RPC API", "onAutoForward": "silent" },
+    "9000": { "label": "Evechain P2P", "onAutoForward": "silent" }
+  },
+  "postCreateCommand": "bash scripts/bootstrap-codespaces-node.sh install",
+  "postStartCommand": "bash scripts/bootstrap-codespaces-node.sh start",
+  "remoteUser": "vscode"
+}
