@@ -63,7 +63,7 @@ export async function POST(request) {
     const { env, credentials } = await getDaytonaAccount(request);
     const body = await readLimitedJson(request);
     const action = String(body.action || "");
-    const supported = ["createSandbox", "sandboxStatus", "startSandbox", "resumeSandbox", "stopSandbox", "deleteSandbox"];
+    const supported = ["createSandbox", "sandboxStatus", "startSandbox", "resumeSandbox", "pauseSandbox", "stopSandbox", "deleteSandbox"];
     if (!supported.includes(action)) return json({ error: "Choose a supported Daytona sandbox action." }, 400);
 
     if (action === "createSandbox" && body.acknowledgeUsageBilling !== true) {
