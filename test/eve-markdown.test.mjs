@@ -39,6 +39,10 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   const cacheTest = await fs.readFile(path.join(root, "test/eve-guidance-cache.test.mjs"), "utf8");
   assert.match(insight, /\/api\/intelligence\/assist/);
   assert.match(insight, /EveMarkdown/);
+  assert.match(insight, /<h2>Connection guidance<\/h2>/);
+  assert.match(insight, /eve-intelligence-insight-connection-guide/);
+  assert.match(component, /<h3>\{title\}<\/h3>/);
+  assert.doesNotMatch(wizard, /provider-assistant-panel/);
   assert.match(insight, /variant=\{kind === "provider_setup" \? "connection-guide"/);
   assert.match(assist, /runEveAI/);
   assert.match(assist, /getProviderConnection/);
@@ -83,6 +87,10 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.match(css, /\.eve-intelligence-transcript/);
   assert.match(css, /\.eve-intelligence-insight/);
   assert.match(css, /\.eve-intelligence-insight-guide-title/);
+  assert.match(css, /\.eve-intelligence-insight\.eve-intelligence-insight-connection-guide/);
+  assert.match(css, /\.eve-markdown-connection-guide h2\s*\{/);
+  assert.match(css, /\.eve-markdown-connection-guide h3\s*\{/);
+  assert.match(css, /border-top: 1px solid #e9edf1/);
   assert.match(css, /\.eve-markdown-guide-steps/);
   assert.match(css, /\.eve-intelligence-more-results/);
   assert.match(css, /\.eve-markdown-table-wrap/);

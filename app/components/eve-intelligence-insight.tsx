@@ -75,24 +75,33 @@ export default function EveIntelligenceInsight({
   }, [requestKey, attempt]);
 
   return (
-    <section className={"eve-intelligence-insight" + (compact ? " eve-intelligence-insight-compact" : "")}
-      aria-label="Eve Intelligence guidance" aria-live="polite">
-      <div className={"eve-intelligence-insight-heading" + (kind === "provider_setup" ? " is-connection-guide" : "")}>
-        <span className="eve-intelligence-insight-mark"><Bot size={15} strokeWidth={1.8}/></span>
-        {kind === "provider_setup" ? (
+    <section
+      className={
+        "eve-intelligence-insight" +
+        (compact ? " eve-intelligence-insight-compact" : "") +
+        (kind === "provider_setup" ? " eve-intelligence-insight-connection-guide" : "")
+      }
+      aria-label="Eve Intelligence guidance"
+      aria-live="polite"
+    >
+      {kind === "provider_setup" ? (
+        <header className="eve-intelligence-insight-heading is-connection-guide">
           <div className="min-w-0 eve-intelligence-insight-guide-title">
-            <h3>Connection guidance</h3>
+            <h2>Connection guidance</h2>
             <span>EVE INTELLIGENCE</span>
           </div>
-        ) : (
+        </header>
+      ) : (
+        <div className="eve-intelligence-insight-heading">
+          <span className="eve-intelligence-insight-mark"><Bot size={15} strokeWidth={1.8}/></span>
           <div className="min-w-0">
             <p>EVE INTELLIGENCE</p>
             <span>{kind === "provider_check" ? "Connection diagnosis" : kind === "error" ? "What happened and what to do" : "What this confirms"}</span>
           </div>
-        )}
-        <span className="ml-auto inline-flex items-center gap-1.5 text-[9px] font-semibold text-slate-400">{cached ? "SAVED GUIDE" : saved ? "SAVED FOR NEXT TIME" : "LIVE"}</span>
-        <Sparkles size={14} className="shrink-0 text-slate-400" aria-hidden="true"/>
-      </div>
+          <span className="ml-auto inline-flex items-center gap-1.5 text-[9px] font-semibold text-slate-400">{cached ? "SAVED GUIDE" : saved ? "SAVED FOR NEXT TIME" : "LIVE"}</span>
+          <Sparkles size={14} className="shrink-0 text-slate-400" aria-hidden="true"/>
+        </div>
+      )}
       {loading ? (
         <p className="eve-intelligence-insight-loading"><LoaderCircle size={13} className="animate-spin"/> Checking this against your Evechain workspace…</p>
       ) : answer ? (

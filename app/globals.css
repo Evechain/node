@@ -2564,8 +2564,6 @@ html.dark .eve-error-text { color: #d1d8e0 !important; }
 .provider-table-primary { display: block; color: #34495e; font-size: .69rem; font-weight: 650; }
 .provider-table-recommended { display: inline-flex; margin-top: .2rem; padding: .1rem .35rem; border-radius: 999px; background: #edf4f0; color: #557565; font-size: .53rem; font-weight: 750; }
 .provider-table-empty { margin-top: .7rem; padding: .85rem; border: 1px dashed #dce3e9; border-radius: .75rem; color: #83909d; font-size: .68rem; }
-.provider-assistant-panel { overflow: hidden; border: 1px solid #e1e7ed; border-radius: 1rem; background: #fff; }
-.provider-assistant-panel .eve-intelligence-insight { margin: 0; padding: .95rem; border: 0; border-radius: 0; background: transparent; }
 .provider-summary-card { padding: 1rem; border: 1px solid #e1e7ed; border-radius: 1rem; background: #fff; }
 .provider-summary-card > header { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
 .provider-summary-card > header h3 { margin: 0; color: #25394e; font-size: .8rem; font-weight: 700; }
@@ -2609,7 +2607,7 @@ html.dark .eve-error-text { color: #d1d8e0 !important; }
 .dark .provider-setup-step.is-complete .provider-setup-step-number { border-color: #3c584c; background: #203a30; color: #a3c6b2; }
 .dark .provider-setup-step.is-complete .provider-setup-step-copy strong { color: #a3c6b2; }
 .dark .provider-setup-step-line { background: #39495a; }
-.dark .provider-authorization-note,.dark .provider-summary-card,.dark .provider-assistant-panel,.dark .provider-data-table-wrap,.dark .provider-catalog-card { border-color: #334355; background: #152231; }
+.dark .provider-authorization-note,.dark .provider-summary-card,.dark .provider-data-table-wrap,.dark .provider-catalog-card { border-color: #334355; background: #152231; }
 .dark .provider-authorization-note p { color: #c0ccd8; }
 .dark .provider-credential-scope,.dark .provider-verification-facts > div,.dark .provider-table-note,.dark .provider-data-table thead,.dark .provider-catalog-specs { background: #1b2b3c; }
 .dark .provider-credential-scope p,.dark .provider-data-table td,.dark .provider-table-note,.dark .provider-catalog-summary,.dark .provider-catalog-specs strong,.dark .provider-summary-note { color: #aab9c8; }
@@ -2634,85 +2632,120 @@ html.dark .eve-error-text { color: #d1d8e0 !important; }
 }
 
 
-/* Connection guidance — readable, numbered steps instead of tabular instructions. */
-.eve-intelligence-insight-heading.is-connection-guide { align-items: flex-start; }
-.eve-intelligence-insight-guide-title { display: grid; gap: .13rem; }
-.eve-intelligence-insight-guide-title h3 {
+/* Connection guidance — plain page layout with a clear heading hierarchy. */
+.eve-intelligence-insight.eve-intelligence-insight-connection-guide {
   margin: 0;
-  color: #26394d;
-  font-size: .92rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.dark .eve-intelligence-insight.eve-intelligence-insight-connection-guide {
+  border: 0;
+  background: transparent;
+}
+.eve-intelligence-insight-heading.is-connection-guide {
+  align-items: flex-start;
+  margin-bottom: 1.05rem;
+}
+.eve-intelligence-insight-guide-title { display: grid; gap: .2rem; }
+.eve-intelligence-insight-guide-title h2 {
+  margin: 0;
+  color: #1f2937;
+  font-size: 1.22rem;
   font-weight: 700;
-  letter-spacing: -.018em;
+  letter-spacing: -.035em;
   line-height: 1.25;
 }
 .eve-intelligence-insight-guide-title > span {
   color: #8793a0;
-  font-size: .52rem;
-  font-weight: 800;
-  letter-spacing: .15em;
+  font-size: .55rem;
+  font-weight: 750;
+  letter-spacing: .16em;
 }
-.eve-markdown-connection-guide h2,
-.eve-markdown-connection-guide h3 {
-  margin: .95rem 0 .25rem;
+.eve-markdown-connection-guide h2 {
+  margin: 1.2rem 0 .55rem;
+  padding-bottom: .4rem;
+  border-bottom: 1px solid #e8edf2;
   color: #26394d;
-  font-size: .82rem;
+  font-size: 1.02rem;
   font-weight: 700;
+  letter-spacing: -.02em;
   line-height: 1.4;
 }
-.eve-markdown-connection-guide > :first-child h2,
-.eve-markdown-connection-guide > :first-child h3 { margin-top: 0; }
+.eve-markdown-connection-guide h3 {
+  margin: .95rem 0 .35rem;
+  padding-top: .8rem;
+  border-top: 1px solid #e9edf1;
+  color: #2a3e52;
+  font-size: .87rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.eve-markdown-connection-guide h2 + h3 {
+  margin-top: .4rem;
+  padding-top: 0;
+  border-top: 0;
+}
+.eve-markdown-connection-guide > h2:first-child,
+.eve-markdown-connection-guide > h3:first-child { margin-top: 0; }
 .eve-markdown-connection-guide ol {
   display: grid;
-  gap: .8rem;
-  margin: .75rem 0;
+  gap: 0;
+  margin: .7rem 0;
   padding-left: 1.2rem;
 }
-.eve-markdown-connection-guide ol > li { padding-left: .15rem; }
+.eve-markdown-connection-guide ol > li {
+  padding: .65rem 0 .75rem .15rem;
+  border-bottom: 1px solid #e9edf1;
+}
+.eve-markdown-connection-guide ol > li:last-child { border-bottom: 0; }
 .eve-markdown-guide-steps {
   display: grid;
-  gap: .8rem;
-  margin: .75rem 0;
+  gap: 0;
+  margin: .7rem 0;
   padding: 0;
   list-style: none;
 }
 .eve-markdown-guide-steps > li {
   display: grid;
-  grid-template-columns: 1.55rem minmax(0, 1fr);
+  grid-template-columns: 1.5rem minmax(0, 1fr);
   align-items: start;
   gap: .65rem;
-  padding: .1rem 0 .75rem;
+  padding: .65rem 0 .8rem;
   border-bottom: 1px solid #e9edf1;
 }
-.eve-markdown-guide-steps > li:last-child { padding-bottom: 0; border-bottom: 0; }
+.eve-markdown-guide-steps > li:last-child { padding-bottom: .2rem; border-bottom: 0; }
 .eve-markdown-guide-step-number {
-  display: grid;
-  width: 1.5rem;
-  height: 1.5rem;
-  place-items: center;
-  border: 1px solid #dfe5eb;
-  border-radius: 50%;
-  background: #f6f8fa;
-  color: #50657a;
-  font-size: .58rem;
+  display: block;
+  padding-top: .12rem;
+  color: #8a97a4;
+  font-size: .65rem;
   font-weight: 750;
-  line-height: 1;
+  line-height: 1.45;
 }
 .eve-markdown-guide-step-copy { min-width: 0; }
 .eve-markdown-guide-step-copy h3 {
-  margin: .05rem 0 .25rem;
+  margin: .05rem 0 .3rem;
+  padding: 0;
+  border: 0;
   color: #2a3e52;
-  font-size: .77rem;
+  font-size: .87rem;
   font-weight: 700;
   line-height: 1.45;
 }
-.eve-markdown-guide-step-detail { color: #617184; font-size: .72rem; line-height: 1.65; }
-.eve-markdown-guide-step-detail p { margin: .25rem 0; }
+.eve-markdown-guide-step-detail { color: #617184; font-size: .75rem; line-height: 1.7; }
+.eve-markdown-guide-step-detail p { margin: .3rem 0; }
 .eve-markdown-guide-table-fallback { display: block; overflow-wrap: anywhere; }
-.dark .eve-intelligence-insight-guide-title h3,
+.dark .eve-intelligence-insight-guide-title h2 { color: #e1e8f0; }
+.dark .eve-intelligence-insight-guide-title > span { color: #91a2b4; }
 .dark .eve-markdown-connection-guide h2,
 .dark .eve-markdown-connection-guide h3,
 .dark .eve-markdown-guide-step-copy h3 { color: #dce6f0; }
-.dark .eve-intelligence-insight-guide-title > span { color: #91a2b4; }
-.dark .eve-markdown-guide-steps > li { border-bottom-color: #2c3b4b; }
-.dark .eve-markdown-guide-step-number { border-color: #39495a; background: #1d2a38; color: #b3c1ce; }
+.dark .eve-markdown-connection-guide h2,
+.dark .eve-markdown-connection-guide h3,
+.dark .eve-markdown-connection-guide ol > li,
+.dark .eve-markdown-guide-steps > li { border-color: #2c3b4b; }
+.dark .eve-markdown-guide-step-number { color: #91a2b4; }
 .dark .eve-markdown-guide-step-detail { color: #aab9c8; }

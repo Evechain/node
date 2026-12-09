@@ -632,21 +632,19 @@ export default function DeployWizard() {
 
         <aside className="min-w-0 space-y-4">
           {selected ? (
-            <div className="provider-assistant-panel">
-              <EveIntelligenceInsight
-                kind={providerCheckIssue ? "provider_check" : "provider_setup"}
-                title={providerCheckIssue
-                  ? selected.name + " connection needs attention"
-                  : "Connect " + selected.name + " to Evechain"}
-                message={providerCheckIssue || selected.credentialHint || "Follow the steps to authorize and verify this provider."}
-                page="/deploy"
-                context={{
-                  providerId: selected.id,
-                  stage: providerCheckIssue ? "failed" : "setup"
-                }}
-                compact
-              />
-            </div>
+            <EveIntelligenceInsight
+              kind={providerCheckIssue ? "provider_check" : "provider_setup"}
+              title={providerCheckIssue
+                ? selected.name + " connection needs attention"
+                : "Connect " + selected.name + " to Evechain"}
+              message={providerCheckIssue || selected.credentialHint || "Follow the steps to authorize and verify this provider."}
+              page="/deploy"
+              context={{
+                providerId: selected.id,
+                stage: providerCheckIssue ? "failed" : "setup"
+              }}
+              compact
+            />
           ) : null}
 
           {selected ? (
