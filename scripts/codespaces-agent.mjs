@@ -1,10 +1,7 @@
-import { execFile } from "node:child_process";
 import { spawn } from "node:child_process";
-import { promisify } from "node:util";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const exec = promisify(execFile);
 const API = String(process.env.EVECHAIN_CODESPACES_APP_URL || "https://node.evechain.org").replace(/\/$/, "");
 const codespaceName = String(process.env.CODESPACE_NAME || "").trim();
 const sourceRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -15,23 +12,16 @@ function log(message) {
   process.stdout.write("[Evechain Codespaces agent] " + message + "\n");
 }
 
-async function githubToken() {
-  const envToken = String(process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "").trim();
-  if (envToken) return envToken;
-  const { stdout } = await exec("gh", ["auth", "token"], { timeout: 10000, maxBuffer: 32768 });
-  return stdout.trim();
-}
+const githubUser = String(process.env.GITHUB_USER || "").trim();
 
 async function request(action, payload = {}) {
-  const token = await githubToken();
   const response = await fetch(API + "/api/providers/github-codespaces/agent", {
     method: "POST",
     headers: {
-      authorization: "Bearer " + token,
       "content-type": "application/json",
       accept: "application/json"
     },
-    body: JSON.stringify({ action, codespaceName, ...payload }),
+    body: JSON.stringify({ action, codespaceName, githubUser, ...payload }),
     signal: AbortSignal.timeout(15000)
   });
   const data = await response.json().catch(() => ({}));
@@ -71,6 +61,9 @@ async function main() {
 
   if (!codespaceName || !/^[a-z0-9-]{6,80}$/i.test(codespaceName)) {
     throw new Error("CODESPACE_NAME is missing. This process must run inside a GitHub Codespace.");
+  }
+  if (!githubUser || !/^[A-Za-z0-9-]{1,39}$/.test(githubUser)) {
+    throw new Error("GITHUB_USER is missing. GitHub's Codespaces environment must provide the user identity.");
   }
   if (process.argv[2] !== "poll") {
     log("Waiting for Deploy node requests from Evechain. Nothing is built until the user starts a deployment.");
