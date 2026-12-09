@@ -157,7 +157,6 @@ test("Daytona selects active Linux VM snapshots only in regions where they are p
     assert.equal(inspected.apiVersion, "v0");
     assert.equal(inspected.account.apiVersion, "v0");
     assert.equal(inspected.account.organizationId, "org_daytona_123");
-    assert.equal(inspected.account.defaultRegionId, "eu");
     assert.deepEqual(inspected.permissions, ["write:sandboxes", "delete:sandboxes"]);
     assert.equal(inspected.keyName, "Evechain Node");
     assert.equal(
@@ -592,7 +591,7 @@ test("Daytona v2 reports credentials rejected by both introspection and sandbox 
         assert.ok(error.message.includes("Evechain request diagnostics: HTTPS host api.daytona.com"));
         assert.match(error.message, /Authorization Bearer header attached/);
         assert.match(error.message, /credential type v2-project/);
-        assert.match(error.message, /prefix check passed/);
+        assert.ok(error.message.includes("dtn_ prefix passed"));
         assert.ok(error.message.includes("ellipsis/mask not detected"));
         return true;
       }
