@@ -24,8 +24,15 @@ function stateLabel(value: string) {
   return String(value || "unknown").replaceAll("_", " ").replace(/^./, part => part.toUpperCase());
 }
 
-export default function GitHubCodespacesManager({ initialCodespaces = [] }: { initialCodespaces?: Codespace[] }) {
+export default function GitHubCodespacesManager({
+  initialCodespaces = [],
+  initialWarning = null
+}: {
+  initialCodespaces?: Codespace[];
+  initialWarning?: string | null;
+}) {
   const [codespaces, setCodespaces] = useState<Codespace[]>(initialCodespaces);
+  const [catalogWarning, setCatalogWarning] = useState(initialWarning || "");
   const [repository, setRepository] = useState("Evechain/node");
   const [ref, setRef] = useState("main");
   const [idleTimeout, setIdleTimeout] = useState("30");
@@ -34,7 +41,10 @@ export default function GitHubCodespacesManager({ initialCodespaces = [] }: { in
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  useEffect(() => setCodespaces(initialCodespaces), [initialCodespaces]);
+  useEffect(() => {
+    setCodespaces(initialCodespaces);
+    setCatalogWarning(initialWarning || "");
+  }, [initialCodespaces, initialWarning]);
 
   async function refresh() {
     setBusy("refresh");
@@ -48,6 +58,7 @@ export default function GitHubCodespacesManager({ initialCodespaces = [] }: { in
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "GitHub Codespaces could not be refreshed.");
       setCodespaces(Array.isArray(data.sandboxes) ? data.sandboxes : []);
+      setCatalogWarning("");
       setNotice("GitHub Codespaces inventory refreshed.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "GitHub Codespaces could not be refreshed.");
@@ -172,6 +183,14 @@ export default function GitHubCodespacesManager({ initialCodespaces = [] }: { in
           {busy === "create" ? <LoaderCircle size={13} className="animate-spin"/> : <Plus size={13}/>}
           Create Codespace
         </button>
+
+        {catalogWarning ? (
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5" role="status">
+            <p className="text-xs font-semibold text-slate-900">GitHub is connected; Codespaces inventory is temporarily unavailable</p>
+            <p className="mt-1 break-words text-[11px] leading-5 text-slate-700">{catalogWarning}</p>
+            <p className="mt-1 text-[11px] leading-5 text-slate-600">Your authorization has been saved. Use Refresh to retry the inventory request; you do not need to reconnect GitHub.</p>
+          </div>
+        ) : null}
 
         <div className="mt-6 border-t border-slate-100 pt-4">
           <div className="flex items-center justify-between gap-3">
