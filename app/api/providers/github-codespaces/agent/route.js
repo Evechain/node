@@ -119,6 +119,9 @@ export async function POST(request) {
       "WHERE job_id=? AND codespace_name=? LIMIT 1"
     ).bind(jobId, name).first();
     if (!row) throw fail("Deployment job was not found for this Codespace.", 404);
+    if (row.status !== "running") {
+      throw fail("This deployment job is already finished or has not been claimed by its Codespace agent.", 409);
+    }
 
     const identity = await verifyLinkedCodespace(env, row.account_id, githubUser, name);
     if (String(row.github_user_id) !== String(identity.profile.id)) throw fail("GitHub identity does not match this deployment request.", 403);
@@ -133,7 +136,7 @@ export async function POST(request) {
     const now = Date.now();
     await env.DB.prepare(
       "UPDATE evechain_codespaces_node_jobs SET status=?,stage=?,message=?,updated_at=? " +
-      "WHERE job_id=?"
+      "WHERE job_id=? AND status='running'"
     ).bind(status, stage, message, now, jobId).run();
     return json({ accepted: true, status, stage, updatedAt: now });
   } catch (error) {
