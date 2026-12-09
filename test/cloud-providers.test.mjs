@@ -429,6 +429,8 @@ test("Daytona v2 project keys authenticate against the v2 API and create Linux s
     const inspected = await inspectProvider("daytona", token);
     assert.equal(inspected.account.apiVersion, "v2");
     assert.equal(inspected.catalogMode, "sandboxes");
+    assert.equal(inspected.canCreateSandbox, true);
+    assert.equal(inspected.canDeleteSandbox, true);
     assert.equal(inspected.snapshots.length, 1);
     assert.equal(inspected.snapshots[0].snapshot, "ubuntu:22.04");
     assert.deepEqual(inspected.snapshots[0].regions.map(region => region.id), ["us-east"]);
