@@ -165,7 +165,8 @@ test("provider connections are visible in the workspace, restorable and manually
   assert.match(panel, /Disconnect/);
   assert.match(wizard, /Update credentials/);
   assert.match(wizard, /Run a node on \{selected\.name\}/);
-  assert.match(wizard, /selected\.id !== "kaggle"/);
+  assert.match(wizard, /\{selected\.connected \? <div/);
+  assert.doesNotMatch(wizard, /selected\.connected && selected\.id !== "kaggle"/);
   assert.match(wizard, /Kaggle provides temporary notebook sessions/);
   assert.match(header, /connectedProviders/);
   assert.match(header, /Provider connections/);
@@ -236,7 +237,7 @@ test("every connected provider gets a best-effort Run a node action, including t
   assert.match(wizard, /Best-effort compute/);
   assert.doesNotMatch(wizard, /Start your notebook session|Start session|Check status/);
   assert.match(deployments, /Run a node on /);
-  assert.match(deployments, /at your own risk/);
+  assert.match(deployments, /Machine suitability is your decision/);
   assert.match(deployments, /runtimeWarning/);
   assert.doesNotMatch(route, /PERSISTENT_VM_NOT_SUPPORTED/);
   assert.match(route, /hardwareSuitabilityEnforced: false/);
