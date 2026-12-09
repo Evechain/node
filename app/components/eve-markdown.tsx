@@ -286,25 +286,27 @@ export default function EveMarkdown({
 
   return (
     <div className={"eve-markdown" + (variant === "connection-guide" ? " eve-markdown-connection-guide" : "")}>
-      <div className="eve-markdown-guide-toolbar">
-        {stepCount > 0 ? (
-          <div className="eve-markdown-guide-progress" aria-label="Connection checklist progress">
-            <div className="eve-markdown-guide-progress-copy">
-              <span>Connection checklist</span>
-              <strong>{completedCount} of {stepCount} complete</strong>
+      {variant === "connection-guide" ? (
+        <div className="eve-markdown-guide-toolbar">
+          {stepCount > 0 ? (
+            <div className="eve-markdown-guide-progress" aria-label="Connection checklist progress">
+              <div className="eve-markdown-guide-progress-copy">
+                <span>Connection checklist</span>
+                <strong>{completedCount} of {stepCount} complete</strong>
+              </div>
+              <div className="eve-markdown-guide-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={stepCount} aria-valuenow={completedCount} aria-label="Steps completed">
+                <span style={{ width: progress + "%" }}/>
+              </div>
             </div>
-            <div className="eve-markdown-guide-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={stepCount} aria-valuenow={completedCount} aria-label="Steps completed">
-              <span style={{ width: progress + "%" }}/>
-            </div>
+          ) : <span className="eve-markdown-guide-toolbar-label">Reading preferences</span>}
+          <div className="eve-markdown-guide-font-controls" aria-label="Guidance text size">
+            <span>Text size</span>
+            <button type="button" aria-label="Decrease text size" title="Decrease text size" disabled={guideFontSize <= 0.9} onClick={() => setGuideFontSize(size => Math.max(0.9, Number((size - 0.05).toFixed(2))))}>A−</button>
+            <button type="button" aria-label="Increase text size" title="Increase text size" disabled={guideFontSize >= 1.15} onClick={() => setGuideFontSize(size => Math.min(1.15, Number((size + 0.05).toFixed(2))))}>A+</button>
           </div>
-        ) : <span className="eve-markdown-guide-toolbar-label">Reading preferences</span>}
-        <div className="eve-markdown-guide-font-controls" aria-label="Guidance text size">
-          <span>Text size</span>
-          <button type="button" aria-label="Decrease text size" title="Decrease text size" disabled={guideFontSize <= 0.9} onClick={() => setGuideFontSize(size => Math.max(0.9, Number((size - 0.05).toFixed(2))))}>A−</button>
-          <button type="button" aria-label="Increase text size" title="Increase text size" disabled={guideFontSize >= 1.15} onClick={() => setGuideFontSize(size => Math.min(1.15, Number((size + 0.05).toFixed(2))))}>A+</button>
         </div>
-      </div>
-      <div className="eve-markdown-guide-content" style={{ fontSize: (guideFontSize * 1) + "rem" }}>
+      ) : null}
+      <div className="eve-markdown-guide-content" style={variant === "connection-guide" ? { fontSize: guideFontSize + "rem" } : undefined}>
         <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
           {source}
         </ReactMarkdown>
