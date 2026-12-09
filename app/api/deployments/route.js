@@ -164,7 +164,9 @@ function planMetrics(plan, regionId = "") {
 }
 
 function providerCatalog(providerId, providerResult) {
-  const currency = providerId === "hetzner" ? "EUR" : providerId === "digitalocean" ? "USD" : null;
+  const currency = typeof providerResult.currency === "string" && providerResult.currency.trim()
+    ? providerResult.currency.trim()
+    : providerId === "hetzner" ? "EUR" : providerId === "digitalocean" ? "USD" : null;
   const regions = Array.isArray(providerResult.regions) ? providerResult.regions : [];
   const plans = Array.isArray(providerResult.plans) ? providerResult.plans : [];
   const eligiblePlans = plans
