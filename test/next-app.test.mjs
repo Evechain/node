@@ -296,7 +296,7 @@ test("Daytona is a connected persistent Linux VM provider with explicit usage ac
   assert.match(provider, /available-sandbox-classes/);
   assert.match(provider, /vmQuotaRegions\.has\(regionId\)/);
   assert.match(provider, /no Linux VM sandbox-class quota in that region/);
-  assert.match(provider, /Daytona does not publish /);
+  assert.match(provider, /organization has no Linux VM sandbox-class quota in that region/);
   assert.doesNotMatch(provider, /const DAYTONA_VM_SNAPSHOTS/);
   assert.match(provider, /autoPauseInterval: 60/);
   assert.match(provider, /async pauseSandbox/);
