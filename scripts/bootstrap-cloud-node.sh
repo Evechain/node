@@ -31,7 +31,7 @@ PORTAL_ORIGIN="$(read_config portalOrigin)"
 [[ "$CORE_COMMIT" =~ ^[a-f0-9]{40}$ ]] || { echo "Invalid Core commit pin." >&2; exit 2; }
 [[ "$NODE_AGENT_COMMIT" =~ ^[a-f0-9]{40}$ ]] || { echo "Invalid Node Agent commit pin." >&2; exit 2; }
 
-exec > >(tee -a /var/log/evechain-bootstrap.log | logger -t evechain-bootstrap -s -n 127.0.0.1 -P 514) 2>&1
+exec > >(tee -a /var/log/evechain-bootstrap.log) 2>&1
 
 PUBLIC_IPV4=""
 post_status() {
@@ -61,7 +61,7 @@ apt-get update -y
 apt-get install -y --no-install-recommends \
   ca-certificates curl git build-essential pkg-config libssl-dev libclang-dev \
   cmake protobuf-compiler python3 python3-venv jq ufw gnupg debian-keyring \
-  debian-archive-keyring apt-transport-https
+  debian-archive-keyring apt-transport-https sudo
 post_status installing_dependencies "Installing the pinned Rust and Node.js build toolchains."
 
 curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
@@ -127,7 +127,6 @@ EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE=/etc/evechain/beta/bootstrap-peers.json
 EOF
   chmod 0600 /etc/evechain/node-console.env
 else
-  post_status waiting_for_beta_trust "Core and Node Agent are installed. The public Beta genesis, commitment and approved seed peers are not configured yet."
   chmod 0600 /etc/evechain/node-console.env
 fi
 
@@ -226,8 +225,11 @@ if [[ -n "$BETA_NETWORK_ID" && -f /etc/evechain/beta/genesis.json ]]; then
     /usr/bin/node /opt/evechain/node/scripts/bootstrap-beta-node.mjs
   post_status waiting_for_sync "The non-signing Beta node has started. Waiting for its live network health and synchronization."
   sleep 8
-  curl --silent --show-error --fail --max-time 20 "https://$PUBLIC_IPV4/api/healthz" >/dev/null || \
-    fail_bootstrap NODE_AGENT_HEALTH_FAILED "The Node Agent health endpoint did not become reachable over HTTPS."
+  for attempt in $(seq 1 30); do
+    if curl --silent --show-error --fail --max-time 15 "https://$PUBLIC_IPV4/api/healthz" >/dev/null; then break; fi
+    if [[ "$attempt" -eq 30 ]]; then fail_bootstrap NODE_AGENT_HEALTH_FAILED "The Node Agent health endpoint did not become reachable over HTTPS."; fi
+    sleep 10
+  done
   post_status waiting_for_sync "Node Agent and Beta node are running. The node is awaiting network synchronization and manifest approval."
 else
   curl --silent --show-error --fail --max-time 20 "https://$PUBLIC_IPV4/api/healthz" >/dev/null || \
