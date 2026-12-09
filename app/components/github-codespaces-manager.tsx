@@ -62,7 +62,7 @@ export default function GitHubCodespacesManager({
   const [notice, setNotice] = useState("");
 
   const automaticBootstrapAvailable = repository.trim().toLowerCase() === "evechain/node" &&
-    ref.trim().toLowerCase() === "main";
+    ref.trim() === "main";
 
   async function copyCommand(value: string, label: string) {
     try {
