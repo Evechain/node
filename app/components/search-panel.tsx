@@ -242,6 +242,7 @@ export default function SearchPanel() {
   const [webResearchBusy, setWebResearchBusy] = useState(false);
   const [conversationId, setConversationId] = useState("");
   const [sessionLocked, setSessionLocked] = useState(false);
+  const sessionLockedRef = useRef(false);
   const [chatMessages, setChatMessages] = useState<EveChatMessage[]>([]);
   const [eveBusy, setEveBusy] = useState(false);
   const [eveError, setEveError] = useState("");
@@ -284,6 +285,12 @@ export default function SearchPanel() {
   };
 
   const loadConversation = async (id: string) => {
+    activeQueryRef.current = "";
+    researchControllerRef.current?.abort();
+    researchControllerRef.current = null;
+    sessionLockedRef.current = true;
+    setSessionLocked(true);
+    setWebResearchBusy(false);
     const response = await fetch("/api/intelligence/chat?conversation=" + encodeURIComponent(id), { cache: "no-store" });
     const payload = await response.json();
     if (!response.ok) throw new Error(payload?.error || "Eve could not open that session.");
@@ -291,6 +298,7 @@ export default function SearchPanel() {
     const lastUser = [...history].reverse().find(message => message.role === "user");
     const hasAnswer = history.some(message => message.role === "assistant");
     setConversationId(id);
+    sessionLockedRef.current = true;
     setSessionLocked(true);
     setChatMessages(hasAnswer ? history : []);
     setEveBusy(false);
@@ -308,6 +316,7 @@ export default function SearchPanel() {
 
   const closeActiveSession = () => {
     activeQueryRef.current = "";
+    sessionLockedRef.current = false;
     researchControllerRef.current?.abort();
     researchControllerRef.current = null;
     setConversationId("");
@@ -325,7 +334,7 @@ export default function SearchPanel() {
     inputRef.current?.focus();
   };
 
-  const askEve = async (question: string, matches: Array<{ item: SearchItem; score: number }>, research: ResearchResult | null) => {
+  const askEve = async (question: string, matches: Array<{ item: SearchItem; score: number }>, research: ResearchResult | null, sessionId: string | null) => {
     if (activeQueryRef.current !== question) return;
     setEveBusy(true);
     setEveError("");
@@ -335,7 +344,7 @@ export default function SearchPanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: question,
-          conversationId: null,
+          conversationId: sessionId,
           workspaceContext: {
             localMatches: matches.slice(0, 8).map(({ item }) => ({
               title: item.title, category: item.category, description: item.description, href: item.href
@@ -361,7 +370,7 @@ export default function SearchPanel() {
     }
   };
 
-  const saveSearchSession = async (question: string) => {
+  const saveSearchSession = async (question: string): Promise<string | null> => {
     try {
       const response = await fetch("/api/intelligence/sessions", {
         method: "POST",
@@ -372,10 +381,12 @@ export default function SearchPanel() {
       if (!response.ok) throw new Error(payload?.error || "Eve could not save this search.");
       notifyHistoryChanged();
       if (activeQueryRef.current === question) setConversationId(payload.conversationId || "");
+      return String(payload.conversationId || "") || null;
     } catch (error) {
       if (activeQueryRef.current === question) {
         setEveError(error instanceof Error ? error.message : "Eve could not save this search.");
       }
+      return null;
     }
   };
 
@@ -471,7 +482,7 @@ export default function SearchPanel() {
   const knowledgeAnswer = getKnowledgeAnswer(submittedQuery);
   const eveSummary = knowledgeAnswer || (definitionQuestion ? null : intelligenceSummary);
   const handleSubmit = () => {
-    if (sessionLocked) return;
+    if (sessionLocked || sessionLockedRef.current) return;
     const question = query.trim();
     if (!question) {
       inputRef.current?.focus();
@@ -479,6 +490,7 @@ export default function SearchPanel() {
     }
 
     activeQueryRef.current = question;
+    sessionLockedRef.current = true;
     setSessionLocked(true);
     const analysis = draftAnalysis?.question === question ? draftAnalysis : null;
     const matches = analysis?.matchingResults ?? INDEX
@@ -498,14 +510,17 @@ export default function SearchPanel() {
 
     const needsResearch = !knowledge && (analysis?.shouldResearch ?? shouldResearchPublicWeb(question, matches));
     const needsEve = analysis?.shouldAskEve ?? shouldAskEve(question, matches);
+    const sessionPromise = saveSearchSession(question);
     if (needsEve) {
       void (async () => {
+        const sessionId = await sessionPromise;
+        if (activeQueryRef.current !== question) return;
         const research = needsResearch ? await runWebResearch(question) : null;
         if (activeQueryRef.current !== question) return;
-        await askEve(question, matches, research);
+        await askEve(question, matches, research, sessionId);
       })();
     } else {
-      void saveSearchSession(question);
+      void sessionPromise;
       if (needsResearch) void runWebResearch(question);
     }
   };
