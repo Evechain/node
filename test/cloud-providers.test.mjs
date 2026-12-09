@@ -526,6 +526,19 @@ test("Hetzner connection reads account servers, locations and current server typ
       prices: [{ price_monthly: { gross: "4.99" } }]
     }] });
     if (String(url).includes("/images")) return Response.json({ images: [{ id: 1, name: "ubuntu-24.04" }] });
+    if (String(url).endsWith("/pricing")) return Response.json({
+      pricing: {
+        currency: "EUR",
+        server_types: [{
+          name: "cx22",
+          prices: [{
+            location: "fsn1",
+            price_monthly: { gross: "4.99" },
+            price_hourly: { gross: "0.008" }
+          }]
+        }]
+      }
+    });
     return Response.json({}, { status: 404 });
   };
   try {
