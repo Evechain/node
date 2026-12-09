@@ -16,7 +16,7 @@ export async function GET(request) {
     const byProvider=new Map(connections.map(connection=>[connection.provider,connection]));
     const providers=listProviders().map(provider=>{
       const connection=byProvider.get(provider.id)||null;
-      return {...provider,accountInspection:true,serverProvisioning:false,connected:Boolean(connection),connection};
+      return {...provider,accountInspection:true,connected:Boolean(connection),connection};
     });
     return Response.json({providers,connections},{headers:{"Cache-Control":"no-store"}});
   } catch(error) {
