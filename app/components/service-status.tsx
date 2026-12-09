@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CircleAlert, Cloud, Database, Server, ShieldCheck } from "lucide-react";
 import LiveIndicator from "./live-indicator";
 import { Badge } from "./ui/badge";
+import OperationOverlay from "./operation-overlay";
 
 function ReadinessRow({ label, description, value, ready, pending = false, icon: Icon }) {
   const tone = ready ? "success" : pending ? "neutral" : "warning";
@@ -15,6 +16,7 @@ function ReadinessRow({ label, description, value, ready, pending = false, icon:
       </div>
       <Badge tone={tone} className="gap-2 sm:ml-4"><span className="size-1.5 rounded-full bg-current" />{value}</Badge>
     </div>
+    </>
   );
 }
 
@@ -60,6 +62,13 @@ export default function ServiceStatus() {
   ], [data]);
 
   return (
+    <>
+    <OperationOverlay
+      status={error ? "error" : !data ? "running" : null}
+      title={error ? "Deployment status unavailable" : "Loading deployment readiness"}
+      message={error || "Evechain is connecting to the live deployment controller and loading the current Beta and provider readiness state."}
+      onDismiss={() => setError("")}
+    />
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
       <section className="min-w-0">
         <div className="flex flex-col gap-3 border-y border-slate-200 px-2 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
@@ -68,7 +77,7 @@ export default function ServiceStatus() {
         </div>
         <div className="divide-y divide-slate-200 px-2">{rows.map(row => <ReadinessRow key={row.label} {...row} />)}</div>
         <div className="border-b border-slate-200 px-2 py-4">
-          {error ? <p className="text-sm text-rose-700" role="alert">{error}</p> : <p className="text-xs leading-6 text-slate-500" role="status" aria-live="polite">{data?.reason || "Connecting to the live deployment controller…"}</p>}
+          <p className="text-xs leading-6 text-slate-500" role="status" aria-live="polite">{data?.reason || "Live readiness is displayed as the controller reports it."}</p>
         </div>
       </section>
 
