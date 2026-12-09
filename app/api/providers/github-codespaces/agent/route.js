@@ -61,17 +61,38 @@ export async function POST(request) {
     if (action !== "poll" && action !== "stage") throw fail("Unsupported Codespaces agent action.");
 
     if (action === "poll") {
-      const row = await env.DB.prepare(
+      let row = await env.DB.prepare(
         "SELECT job_id,account_id,codespace_name,github_user_id,status,stage,message,created_at,updated_at " +
         "FROM evechain_codespaces_node_jobs WHERE codespace_name=? AND status='queued' AND expires_at>? " +
         "ORDER BY created_at ASC LIMIT 1"
       ).bind(name, Date.now()).first();
+      const isMonitor = !row;
+      if (!row) {
+        row = await env.DB.prepare(
+          "SELECT job_id,account_id,codespace_name,github_user_id,status,stage,message,created_at,updated_at " +
+          "FROM evechain_codespaces_node_jobs WHERE codespace_name=? AND status='running' " +
+          "ORDER BY created_at DESC LIMIT 1"
+        ).bind(name).first();
+      }
       if (!row) return json({ agentVerified: true, job: null });
 
       const identity = await verifyLinkedCodespace(env, row.account_id, githubUser, name);
       if (String(row.github_user_id) !== String(identity.profile.id)) {
         throw fail("The deployment request belongs to a different GitHub user.", 403);
       }
+      if (isMonitor) {
+        return json({
+          agentVerified: true,
+          job: {
+            id: row.job_id,
+            codespaceName: row.codespace_name,
+            stage: row.stage,
+            message: row.message,
+            monitor: true
+          }
+        });
+      }
+
       const now = Date.now();
       const message = "The selected Codespace and GitHub owner are verified. Preparing the Evechain node build.";
       const claimed = await env.DB.prepare(
@@ -85,7 +106,8 @@ export async function POST(request) {
           id: row.job_id,
           codespaceName: row.codespace_name,
           stage: "preparing_runtime",
-          message
+          message,
+          monitor: false
         }
       });
     }
