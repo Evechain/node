@@ -218,13 +218,13 @@ test("Daytona OAuth approval chooses the default project, mints a restricted key
     }
     if (parsed.pathname === "/me") return json({ id: "user-1", email: "owner@example.test" });
     if (parsed.pathname === "/orgs") return json({ organizations: [
-      { id: "org-1", name: "Personal Daytona", personal: true }
+      { id: "org-1", name: "Personal Daytona", personal: true, membership: { default_project_id: "project-secondary" } }
     ], next_cursor: null });
     if (parsed.pathname === "/orgs/org-1/projects") return json({ projects: [
       { id: "project-secondary", name: "staging", default: false },
       { id: "project-1", name: "default", default: true }
     ], next_cursor: null });
-    if (parsed.pathname === "/projects/project-1/api-keys" && method === "POST") {
+    if (parsed.pathname === "/projects/project-secondary/api-keys" && method === "POST") {
       assert.equal(options.headers.Authorization, "Bearer eyJ.daytona-oidc-access-token.signature");
       const body = JSON.parse(options.body);
       assert.match(body.name, /^Evechain Node /);
@@ -233,7 +233,7 @@ test("Daytona OAuth approval chooses the default project, mints a restricted key
       return json({
         id: "key-1",
         name: body.name,
-        project_id: "project-1",
+        project_id: "project-secondary",
         key_prefix: "dtn_aaaaaaaa",
         token: mintedToken,
         project_permissions: body.project_permissions,
@@ -251,7 +251,7 @@ test("Daytona OAuth approval chooses the default project, mints a restricted key
         context: {
           org_id: "org-1",
           org_name: "Personal Daytona",
-          project_name: "default"
+          project_name: "staging"
         }
       });
     }
@@ -286,8 +286,8 @@ test("Daytona OAuth approval chooses the default project, mints a restricted key
     assert.equal(connected.status, "connected");
     assert.equal(connected.result.apiVersion, "v2");
     assert.equal(connected.result.account.organizationId, "org-1");
-    assert.equal(connected.result.account.projectId, "project-1");
-    assert.equal(connected.result.account.project, "default");
+    assert.equal(connected.result.account.projectId, "project-secondary");
+    assert.equal(connected.result.account.project, "staging");
     assert.equal(connected.result.identity.email, "owner@example.test");
     assert.ok(connected.result.canCreateSandbox);
     assert.equal(db.flows.has(flowId), false);
@@ -299,7 +299,7 @@ test("Daytona OAuth approval chooses the default project, mints a restricted key
     assert.equal(saved.account_label, "Personal Daytona");
     assert.equal(JSON.stringify(connected).includes(mintedToken), false);
     assert.ok(apiCalls.some(call => call.url === "https://api.daytona.com/orgs/org-1/projects?limit=200"));
-    assert.ok(apiCalls.some(call => call.url === "https://api.daytona.com/projects/project-1/api-keys"));
+    assert.ok(apiCalls.some(call => call.url === "https://api.daytona.com/projects/project-secondary/api-keys"));
   } finally {
     globalThis.fetch = originalFetch;
   }
