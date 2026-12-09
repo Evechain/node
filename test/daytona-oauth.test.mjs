@@ -244,7 +244,7 @@ test("Daytona OAuth approval chooses the default project, mints a restricted key
       return json({
         id: "key-1",
         name: "Evechain Node",
-        project_id: "project-1",
+        project_id: "project-secondary",
         project_permissions: ["write:sandboxes", "delete:sandboxes", "read:images"],
         expires_at: null,
         revoked_at: null,
