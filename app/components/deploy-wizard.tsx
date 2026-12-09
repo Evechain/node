@@ -340,7 +340,9 @@ export default function DeployWizard() {
                   <p className="mt-1 text-xs leading-5 text-slate-500">{canRunNode
                     ? "This provider has a real VM lifecycle adapter. Review the machine and billing details before creating a server."
                     : selected.catalogMode === "sandboxes"
-                      ? "Connected for sandbox management only. This runtime is not a public VPS host and does not provide the inbound P2P networking required by an Evechain node."
+                      ? selected.id === "github-codespaces"
+                        ? "Connected for temporary GitHub Codespaces. GitHub enforces a 12-hour maximum lifetime, so this is not an always-on VPS or guaranteed public P2P host."
+                        : "Connected for Daytona sandbox management. This runtime is not a public VPS host and does not provide the inbound P2P networking required by an always-on Evechain node."
                       : selected.catalogMode === "notebooks"
                         ? "Connected for notebook sessions only. Temporary notebook runtimes are not persistent public VPS hosts for Evechain nodes."
                         : "Your account is connected, but this provider does not yet have the real VM lifecycle support required to host an Evechain node."}</p>
