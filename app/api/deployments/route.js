@@ -100,6 +100,7 @@ function presentConnectedProviders(connections, providers, capabilities) {
       serverProvisioning: Boolean(provider?.serverProvisioning && capabilities.provisioningEnabled),
       canRunNode: Boolean(provider?.serverProvisioning && capabilities.provisioningEnabled),
       isNotebookRuntime: connection.catalogMode === "notebooks" || provider?.catalogMode === "notebooks",
+      isSandboxRuntime: connection.catalogMode === "sandboxes" || provider?.catalogMode === "sandboxes",
       manageUrl: "/deploy?provider=" + encodeURIComponent(connection.provider) + "#provider-connection"
     };
   });
@@ -208,10 +209,14 @@ export async function POST(request) {
     }
 
     const capabilities = await deploymentCapabilities(env);
-    const isTemporaryCompute = provider.catalogMode === "notebooks" || connection.catalogMode === "notebooks";
-    const runtimeWarning = isTemporaryCompute
-      ? provider.name + " is a temporary compute runtime. It may stop sessions, restrict inbound networking or discard local storage; continuing is at your own risk and persistent uptime is not guaranteed."
-      : "Evechain does not reject a provider because its machine appears undersized. A low-resource server may fail during compilation, fall behind synchronization or stop under load. You are responsible for selecting the machine and for provider billing, availability and operating limits.";
+    const isNotebookRuntime = provider.catalogMode === "notebooks" || connection.catalogMode === "notebooks";
+    const isDaytonaSandbox = provider.catalogMode === "sandboxes" || connection.catalogMode === "sandboxes";
+    const isTemporaryCompute = isNotebookRuntime || isDaytonaSandbox;
+    const runtimeWarning = isDaytonaSandbox
+      ? "Daytona provides persistent Linux sandboxes, not guaranteed 24/7 VPS hosting. Starter credits are one-time, Starter sessions are limited to one hour, and usage after credits may be billed. Filesystem state survives stop/start; you are responsible for starting or stopping compute and for any Daytona usage."
+      : isNotebookRuntime
+        ? provider.name + " is a temporary compute runtime. It may stop sessions, restrict inbound networking or discard local storage; continuing is at your own risk and persistent uptime is not guaranteed."
+        : "Evechain does not reject a provider because its machine appears undersized. A low-resource server may fail during compilation, fall behind synchronization or stop under load. You are responsible for selecting the machine and for provider billing, availability and operating limits.";
     const checks = [
       { id: "provider_account", label: "Provider account authorization", ready: true, message: "The saved credential was accepted by " + provider.name + "." },
       { id: "provider_vm_lifecycle", label: "Provider create, inspect and delete adapter", ready: provider.serverProvisioning === true, message: provider.serverProvisioning ? "The provider lifecycle adapter is enabled." : "Evechain does not yet have a tested create, inspect and delete adapter for this provider." },
@@ -231,7 +236,7 @@ export async function POST(request) {
         providerVerified: true,
         bestEffort: true,
         runtimeWarning,
-        runtimeType: isTemporaryCompute ? "temporary-compute" : "cloud-provider",
+        runtimeType: isDaytonaSandbox ? "persistent-sandbox" : isNotebookRuntime ? "temporary-compute" : "cloud-provider",
         hardwareSuitabilityEnforced: false,
         regionsAvailable: Array.isArray(providerResult.regions) ? providerResult.regions.length : null,
         machinePlansAvailable: Array.isArray(providerResult.plans) ? providerResult.plans.length : null,
