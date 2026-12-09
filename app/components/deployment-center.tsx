@@ -47,7 +47,7 @@ type Deployment = {
 type ConnectedProvider = {
   id: string;
   name: string;
-  catalogMode: "plans" | "inventory" | "notebooks";
+  catalogMode: "plans" | "inventory" | "notebooks" | "sandboxes";
   accountLabel?: string | null;
   connectedAt?: number;
   updatedAt?: number;
