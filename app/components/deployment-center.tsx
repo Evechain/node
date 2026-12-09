@@ -9,7 +9,6 @@ import {
   ListFilter, LoaderCircle, Radio, RefreshCw, Search, Server, ShieldCheck,
   Signal, SlidersHorizontal, TerminalSquare, Wifi, XCircle, Zap
 } from "lucide-react";
-import LiveIndicator from "./live-indicator";
 import EvechainLoader from "./evechain-loader";
 import ProviderLogo from "./provider-logo";
 
@@ -644,7 +643,7 @@ export default function DeploymentCenter() {
             <Link href={provider.manageUrl || "/providers"} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">Manage account <ArrowUpRight size={12}/></Link>
           </div>
 
-          <p className="mt-4 rounded-xl bg-slate-50 px-3 py-3 text-[10px] leading-5 text-slate-600">Choose hardware at your discretion. Undersized machines may fail to build or sync. Provider limits and charges remain your responsibility.</p>
+          <p className="mt-4 rounded-xl bg-slate-50 px-3 py-3 text-[10px] leading-5 text-slate-600">Machine suitability is your decision. Small machines may fail to build or sync. Provider limits and charges remain your responsibility.</p>
           {provider.isNotebookRuntime ? (
             <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-3 text-[10px] leading-5 text-amber-900">Temporary runtimes may stop unexpectedly, restrict networking or remove local storage. Persistent uptime is not guaranteed.</p>
           ) : null}
