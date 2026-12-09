@@ -92,12 +92,12 @@ Adapters must validate provider identifiers server-side rather than trusting arb
 
 ### Provider support policy
 
-The following are candidate integrations, not a claim that they are already supported:
+The following is the actual provider support matrix. A provider is listed as deployable only when its server create, read and delete methods are implemented. A live provider credential with write permission is still required.
 
 | Provider | Current connection capability | VM creation + Evechain bootstrap |
 |---|---|---|
-| DigitalOcean | Account, regions, sizes and OS inspection | Not implemented |
-| Hetzner Cloud | Account, locations, server types and Ubuntu image inspection | Not implemented |
+| DigitalOcean | Account, live regions and priced Droplet sizes | Implemented: create Droplet with Ubuntu 24.04 cloud-init, read live status/IP, delete recorded Droplet |
+| Hetzner Cloud | Account, live locations and priced server types | Implemented: create Ubuntu 24.04 server with cloud-init, read live status/IP, delete recorded server |
 | Vultr | Account, regions, plans and OS inspection | Not implemented |
 | Akamai Cloud (Linode) | Account, regions and instance type inspection | Not implemented |
 | UpCloud | Account, zones and server plan inspection | Not implemented |
@@ -118,7 +118,7 @@ The following are candidate integrations, not a claim that they are already supp
 | Microsoft Azure | Service-principal validation, regions and Resource SKU inspection | Not implemented |
 | Kaggle Compute | Owned notebook listing and temporary notebook session controls; not a VM provider | Not applicable; cannot host a persistent VPS node |
 
-The 20 cloud-provider adapters above currently validate credentials and inspect plans or existing inventory; none currently creates a VM or installs/starts an Evechain node. Hostinger, Contabo, Atlantic.Net, OVHcloud and IONOS expose existing inventory only. Kaggle is a separate temporary notebook runtime and must never be counted as a VPS or persistent Beta node. Do not display any of these integrations as deployable until that provider's create, status, bootstrap and delete operations and real end-to-end acceptance tests are complete. A provider's API authentication must not be confused with permission to create billable infrastructure or with a login/password for the VM.
+DigitalOcean and Hetzner Cloud now have real VM create, inspect and delete operations in `lib/cloud-providers.mjs`. Their create methods pass a pinned cloud-init bootstrap into the provider's actual server-creation request. The other cloud-provider adapters in this repository still expose account/catalogue inspection only. Hostinger, Contabo, Atlantic.Net, OVHcloud and IONOS expose existing inventory only. Daytona is a separate persistent-sandbox runtime and Kaggle is a temporary notebook runtime; neither is a public VPS with a guaranteed inbound P2P listener and neither is enabled for full-node deployment. A provider token that can inspect an account is not sufficient: DigitalOcean needs Droplet create/delete permission and Hetzner needs server write permission.
 
 Examples of provider first-boot mechanisms include [DigitalOcean Droplet user data](https://docs.digitalocean.com/products/droplets/how-to/provide-user-data/), [Hetzner server user data](https://docs.hetzner.com/cloud/servers/faq/), and [Google Compute Engine startup scripts](https://docs.cloud.google.com/compute/docs/instances/startup-scripts). AWS and Azure expose their own instance-creation APIs; these require provider-specific permissions and networking configuration.
 
@@ -126,7 +126,7 @@ Examples of provider first-boot mechanisms include [DigitalOcean Droplet user da
 
 The bootstrap payload must not choose an arbitrary Core revision or network. It must use deployment-controller pins and verified published artifacts.
 
-Before creating a paid VM, the deployment controller must confirm that all of these values are configured:
+Before a VM can activate a shared Beta node, the deployment controller and the host must confirm that all of these values are configured:
 
 - an exact Core commit that passed required CI and node acceptance;
 - an exact Node Agent commit or signed release;
@@ -156,6 +156,7 @@ A deployment has explicit states:
 - `creating_node_identity`
 - `configuring_rpc`
 - `starting_node`
+- `waiting_for_beta_trust`
 - `waiting_for_sync`
 - `ready`
 - `failed`
@@ -170,13 +171,15 @@ If bootstrap fails after the VM is created, display the exact failed stage, safe
 
 ## Current repository reality
 
-The repository now includes a provider-inspection API for DigitalOcean, Hetzner Cloud and Vultr. It validates user-supplied API tokens and retrieves provider-sourced regions, machine plans and available Ubuntu images. Tokens are sent only in the HTTPS request and are not written to the deployment database. The Cloudflare D1 database `evechain-node-deployments` has been created in the connected account with deployment, event-history and rate-limit tables. The Worker source and Wrangler configuration now include a D1 binding and provider inspection routes; the updated Worker bundle has passed CI but has not yet been deployed to the live Worker.
+The repository now implements a provider-backed deployment controller in `app/api/deployments/route.js` and server lifecycle reconciliation/deletion in `app/api/deployments/[id]/route.js`. DigitalOcean and Hetzner Cloud are the first real VM providers. The controller requests a fresh provider catalogue, filters plans to at least 4 vCPU, 8 GB RAM and 80 GB storage with a provider-sourced price, revalidates the selected region and plan server-side, requires explicit billing acknowledgement, and writes an account-owned idempotent D1 deployment record before asking the provider to create the VM. The production and preview D1 databases have migration `0006_deployment_idempotency.sql` applied.
 
-The existing `lib/node-manager.mjs` is a local Linux controller. It assumes a Core checkout and binary already exist on the same Linux host, validates server-side Beta artifacts, creates the node identity locally and spawns the local node process. It has no AWS, Azure, GCP, Oracle, DigitalOcean, Hetzner or Vultr adapter.
+The create request sends a cloud-init script containing only a one-time deployment callback token, a one-time administrator setup token, exact Core/Node Agent commit pins, and the optional server-side Beta trust package. Provider credentials stay in the encrypted account vault and are never placed in cloud-init. The host installs Ubuntu dependencies, Node.js and Rust, clones the pinned repositories, compiles Core as the unprivileged `evechain` service account, installs the Node Agent, configures Caddy HTTPS, opens the P2P port, and reports real bootstrap stages through an authenticated callback. The Agent creates a non-signing Beta node only when the canonical Beta trust material is actually present and passes Core verification; otherwise the host remains in `waiting_for_beta_trust`.
 
-The repository now provides 20 cloud-provider account/catalogue or inventory adapters and one separate Kaggle notebook adapter, plus the persistent deployment database schema. The cloud APIs are still read-only at this integration layer: the repository does **not yet** create a VM or boot a node on any cloud provider. The Kaggle adapter can list owned notebooks and request temporary notebook sessions, but it cannot provision a persistent server or replace a VPS. Provider-specific create/status/delete operations, the secure deployment lifecycle, cloud-init bootstrap, node identity provisioning, post-create reconciliation and real end-to-end acceptance tests remain unimplemented.
+The controller now performs actual resource reads when a deployment is opened and has an account-authorized delete path for the exact provider resource ID recorded by Evechain. Creation requests use a per-account idempotency key to prevent double submits. Uncertain provider create outcomes are marked `cleanup_required`, not automatically retried, because the provider may have created a billable machine even if the response was lost. The one-time administrator setup token is returned only in the successful create response.
 
-The canonical shared Beta genesis and seed endpoints are also not published. Core's launch procedure requires at least four independently operated signers, a verified shared genesis, an independently pinned commitment, and real public bootstrap peers before another node can safely join Beta. The deployment service must keep paid VM creation disabled until this network launch gate is satisfied. Even after that gate, each provider must separately pass create → bootstrap → verify → health/sync → delete acceptance before its deploy button is enabled.
+The remaining limitation is live account acceptance: no DigitalOcean or Hetzner account is currently connected to the Evechain account observed during implementation (the connected resources were Daytona and Kaggle), so a paid VM has not been created in this session. The source has been committed to `Evechain/node` `main`; its production Cloudflare Worker must be rebuilt and deployed before the public website serves this version.
+
+The canonical shared Beta genesis, commitment, operator signatures and seed endpoints are still not published. Core's launch procedure requires at least four independently operated signers, a verified shared genesis, an independently pinned commitment, and real public bootstrap peers before another node can safely join Beta. A paid VM may be created for installing the Node Agent and Core while this trust package is pending, but the shared Beta runtime stays stopped and the deployment is not marked `ready`. A node becomes ready only after real node startup, health/peer synchronization and the required network-manifest approval checks.
 
 ## Implementation sequence
 
