@@ -44,7 +44,7 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
   assert.match(search, /event\.key === "Enter"[\s\S]{0,240}handleSubmit\(\)/);
   assert.ok(search.includes('const [submittedQuery, setSubmittedQuery] = useState("");'));
   assert.match(search, /const draftAnalysis = useMemo/);
-  assert.match(search, /onChange=\{event => \{\s*setQuery\(event\.target\.value\);\s*\}\}/s);
+  assert.match(search, /onChange=\{event => \{\s*if \(!sessionLocked\) setQuery\(event\.target\.value\);\s*\}\}/s);
   assert.match(search, /event\.key === "Enter"[\s\S]{0,240}handleSubmit\(\)/);
   assert.match(search, /className="eve-intelligence-search-icon"/);
   assert.match(search, /setSubmittedQuery\(question\)/);
@@ -91,7 +91,7 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
   assert.match(search, /EVE Intelligence/);
   assert.doesNotMatch(search, /Provider directory|Workspace tools|Helpful matching|START WITH A TASK|Search in natural language/);
   assert.doesNotMatch(search, /ASK EVE INTELLIGENCE|Context-aware local search|Command size=|CornerDownLeft/);
-  assert.match(search, /placeholder="Ask a question or search Evechain…"/);
+  assert.match(search, /placeholder=\{sessionLocked \? "Session complete — close to start another" : "Ask Evechain…"/\});
   assert.match(search, /eve-intelligence-search-icon/);
   assert.match(search, /eve-intelligence-clear/);
   assert.match(css, /Standalone glass search composer/);
