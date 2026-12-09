@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Bot, LoaderCircle, Sparkles } from "lucide-react";
 import EveMarkdown from "./eve-markdown";
 
@@ -27,10 +27,10 @@ export default function EveIntelligenceInsight({
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const requestKey = useMemo(
-    () => JSON.stringify({ kind, title, message, context, page }),
-    [kind, title, message, context, page]
-  );
+  const requestKey = JSON.stringify({
+    kind, title, message, page,
+    context: JSON.stringify(context || {})
+  });
 
   useEffect(() => {
     const controller = new AbortController();

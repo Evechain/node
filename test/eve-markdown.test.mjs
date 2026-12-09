@@ -29,6 +29,17 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.doesNotMatch(component, /dangerouslySetInnerHTML/);
   assert.match(search, /<EveMarkdown content=\{message\.content\}/);
   assert.match(chat, /<EveMarkdown content=\{message\.content\}/);
+  const insight = await fs.readFile(path.join(root, "app/components/eve-intelligence-insight.tsx"), "utf8");
+  const assist = await fs.readFile(path.join(root, "app/api/intelligence/assist/route.js"), "utf8");
+  const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
+  assert.match(insight, /\/api\/intelligence\/assist/);
+  assert.match(insight, /EveMarkdown/);
+  assert.match(assist, /runEveAI/);
+  assert.match(assist, /getProviderConnection/);
+  assert.match(assist, /compactProviderResult/);
+  assert.doesNotMatch(assist, /getProviderConnectionCredential|request\.body\.credentials/);
+  assert.match(wizard, /EveIntelligenceInsight/);
+  assert.match(wizard, /providerId: selected\.id/);
   assert.match(search, /EVE Intelligence/);
   assert.match(search, /eve-intelligence-result-featured/);
   assert.match(search, /eve-intelligence-more-results/);
@@ -47,6 +58,7 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.match(css, /\.eve-intelligence-answer \{/);
   assert.match(css, /\.eve-intelligence-related-searches/);
   assert.match(css, /\.eve-intelligence-transcript/);
+  assert.match(css, /\.eve-intelligence-insight/);
   assert.match(css, /\.eve-intelligence-more-results/);
   assert.match(css, /\.eve-markdown-table-wrap/);
   assert.match(css, /\.eve-markdown-code-copy/);

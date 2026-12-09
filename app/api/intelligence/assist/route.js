@@ -96,7 +96,7 @@ export async function POST(request) {
       credentialHint: clean(provider.credentialHint, 700),
       documentationUrl: provider.documentationUrl,
       catalogMode: provider.catalogMode,
-      accountInspection: provider.accountInspection === true || true,
+      accountInspection: true,
       serverProvisioning: provider.serverProvisioning === true,
       sandboxProvisioning: provider.sandboxProvisioning === true,
       connectionSavedForThisAccount: Boolean(savedConnection),

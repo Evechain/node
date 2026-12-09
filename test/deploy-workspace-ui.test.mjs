@@ -52,6 +52,9 @@ test("EVE operation feedback uses a draggable intelligence sheet and embedded di
   assert.match(overlay, /aria-label="EVE is working"/);
   assert.doesNotMatch(overlay, /LoaderCircle|animate-spin/);
   assert.match(overlay, /eve-error-field/);
+  assert.match(overlay, /EveIntelligenceInsight/);
+  assert.match(overlay, /kind="error"/);
+  assert.match(overlay, /kind="success"/);
   assert.match(overlay, /aria-label="Copy complete error details"/);
   assert.match(overlay, /variant = "standard"/);
   assert.match(overlay, /intelligenceMode \? "EVE INTELLIGENCE" : "EVE OPERATIONS"/);
@@ -76,6 +79,9 @@ test("EVE operation feedback uses a draggable intelligence sheet and embedded di
   assert.doesNotMatch(deployments, /activePreflight \|\| loading \|\| refreshing/);
   assert.doesNotMatch(wizard, /status=\{catalogLoading \|\| loading/);
   assert.doesNotMatch(providerConnections, /status=\{busy \|\| loading/);
+  assert.match(wizard, /EveIntelligenceInsight/);
+  assert.match(wizard, /providerCheckIssue/);
+  assert.match(wizard, /inspection: result \?/);
 
   assert.match(styles, /@keyframes eve-sheet-arrive/);
   assert.match(styles, /@keyframes eve-spinner-orbit/);
