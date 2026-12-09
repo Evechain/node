@@ -60,7 +60,7 @@ test("connected free VPS allowances carry payment requirements and only known ta
   assert.ok(daytona.tags.includes("Free"));
   assert.ok(daytona.tags.includes("Trial"));
   assert.ok(daytona.tags.includes("No card"));
-  assert.match(daytona.kind, /Persistent Linux sandbox/);
+  assert.match(daytona.kind, /Persistent Linux VM/);
   assert.match(daytona.terms, /one-time \$200 compute credit/);
   assert.match(daytona.caveat, /60-minute inactivity auto-pause/i);
   const kaggle = connected.find(item => item.providerId === "kaggle");
