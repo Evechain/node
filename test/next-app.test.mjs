@@ -272,7 +272,10 @@ test("Daytona is a connected persistent sandbox provider with explicit usage ack
   assert.match(manager, /one-time \$200 compute credit/);
   assert.match(manager, /one-hour Starter limit/);
   assert.match(manager, /stopSandbox/);
+  assert.match(manager, /resumeSandbox/);
   assert.match(manager, /deleteSandbox/);
+  assert.match(provider, /timeout_seconds: 3600/);
+  assert.match(provider, /on_timeout: "pause"/);
   assert.match(catalogue, /providerId: "daytona"/);
 });
 
