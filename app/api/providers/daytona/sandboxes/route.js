@@ -56,7 +56,10 @@ export async function GET(request) {
       ].filter(Boolean).join(" ") || null,
       imageCatalogError: result.imageCatalogError || null,
       canCreateSandbox: result.canCreateSandbox ?? result.createAllowed ?? null,
-      canDeleteSandbox: result.canDeleteSandbox ?? null,
+      canDeleteSandbox: result.canDeleteSandbox ??
+        (result.apiVersion === "v2" && Array.isArray(result.projectPermissions)
+          ? result.projectPermissions.includes("delete:sandboxes")
+          : null),
       permissions: result.permissions || result.projectPermissions || [],
       account: result.account,
       refreshedAt: Date.now()
