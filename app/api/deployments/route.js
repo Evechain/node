@@ -182,18 +182,6 @@ export async function POST(request) {
       chargesIncurred: false
     }, 409);
 
-    if (provider.catalogMode === "notebooks" || connection.catalogMode === "notebooks") {
-      return json({
-        accepted: false,
-        code: "PERSISTENT_VM_NOT_SUPPORTED",
-        provider: providerId,
-        providerName: provider.name,
-        error: "This provider supplies temporary notebook compute, not a persistent VPS. Connect a VPS provider to run a continuously available Evechain RPC node.",
-        noServerCreated: true,
-        chargesIncurred: false
-      }, 409);
-    }
-
     const credentials = await getProviderConnectionCredential(env.DB, env, account.id, providerId);
     if (!credentials) return json({
       accepted: false, code: "PROVIDER_CREDENTIAL_MISSING",
@@ -220,9 +208,13 @@ export async function POST(request) {
     }
 
     const capabilities = await deploymentCapabilities(env);
+    const isTemporaryCompute = provider.catalogMode === "notebooks" || connection.catalogMode === "notebooks";
+    const runtimeWarning = isTemporaryCompute
+      ? provider.name + " is a temporary compute runtime. It may stop sessions, restrict inbound networking or discard local storage; continuing is at your own risk and persistent uptime is not guaranteed."
+      : null;
     const checks = [
       { id: "provider_account", label: "Provider account authorization", ready: true, message: "The saved credential was accepted by " + provider.name + "." },
-      { id: "provider_vm_lifecycle", label: "VM create, inspect and delete adapter", ready: provider.serverProvisioning === true, message: provider.serverProvisioning ? "The provider lifecycle adapter is enabled." : "Evechain does not yet have an accepted VM creation, status and deletion adapter for this provider." },
+      { id: "provider_vm_lifecycle", label: "Provider create, inspect and delete adapter", ready: provider.serverProvisioning === true, message: provider.serverProvisioning ? "The provider lifecycle adapter is enabled." : "Evechain does not yet have a tested create, inspect and delete adapter for this provider." },
       { id: "beta_bootstrap", label: "Canonical Evechain Beta bootstrap", ready: capabilities.betaBootstrapReady === true, message: capabilities.betaBootstrapReady ? "The pinned Beta network package is configured." : "The canonical Beta genesis, commitment, Core and Node Agent revisions, and approved bootstrap peers are not configured in the production Worker." },
       { id: "deployment_service", label: "Deployment service", ready: capabilities.databaseReady === true, message: capabilities.databaseReady ? "The deployment database is available." : "The deployment database is not ready." },
       { id: "deployment_controller", label: "Node provisioning controller", ready: capabilities.provisioningEnabled === true, message: capabilities.provisioningEnabled ? "The verified deployment controller is enabled." : "The production deployment controller is still fail-closed until the provider create pipeline passes end-to-end acceptance." }
@@ -237,11 +229,15 @@ export async function POST(request) {
         providerName: provider.name,
         accountLabel: connection.accountLabel,
         providerVerified: true,
+        bestEffort: true,
+        runtimeWarning,
+        runtimeType: isTemporaryCompute ? "temporary-compute" : "cloud-provider",
+        hardwareSuitabilityEnforced: false,
         regionsAvailable: Array.isArray(providerResult.regions) ? providerResult.regions.length : null,
         machinePlansAvailable: Array.isArray(providerResult.plans) ? providerResult.plans.length : null,
         checks,
         blockers: checks.filter(check => !check.ready).map(check => check.message),
-        error: "Evechain successfully contacted " + provider.name + ", but node installation cannot start until the blocked infrastructure requirements are complete.",
+        error: "Evechain successfully contacted " + provider.name + ". Hardware suitability is not used to reject your request; the launch is waiting on the provider automation and trusted Beta network requirements listed below.",
         noServerCreated: true,
         chargesIncurred: false
       }, 409);
