@@ -73,23 +73,24 @@ function DataRows({ items, kind }: { items: any[]; kind: "regions" | "plans" }) 
   );
 }
 
-function ProviderSetupSteps({ currentStep }: { currentStep: 1 | 2 | 3 }) {
+function ProviderSetupSteps({ currentStep }: { currentStep: 1 | 2 | 3 | 4 }) {
   const steps = [
     { number: 1, title: "Provider", detail: "Choose a service" },
     { number: 2, title: "Authorize", detail: "Approve access" },
     { number: 3, title: "Verify", detail: "Check your account" }
   ];
+  const completed = currentStep === 4;
   return (
     <nav className="provider-setup-steps" aria-label="Provider connection steps">
       {steps.map((step, index) => {
-        const complete = step.number < currentStep;
-        const active = step.number === currentStep;
+        const complete = completed || step.number < currentStep;
+        const active = !completed && step.number === currentStep;
         return (
           <div key={step.number} className={"provider-setup-step" + (active ? " is-active" : "") + (complete ? " is-complete" : "")} aria-current={active ? "step" : undefined}>
             <span className="provider-setup-step-number">{complete ? <CheckCircle2 size={15}/> : step.number}</span>
             <span className="provider-setup-step-copy">
-              <strong>{step.title}</strong>
-              <small>{step.detail}</small>
+              <strong>{completed && step.number === 3 ? "Connected" : step.title}</strong>
+              <small>{completed && step.number === 3 ? "Account verified" : step.detail}</small>
             </span>
             {index < steps.length - 1 ? <span className={"provider-setup-step-line" + (complete ? " is-complete" : "")} aria-hidden="true"/> : null}
           </div>
@@ -115,7 +116,7 @@ export default function DeployWizard() {
   const [canProvision, setCanProvision] = useState(false);
   const [editingCredential, setEditingCredential] = useState(false);
   const canRunNode = Boolean(canProvision && selected?.serverProvisioning);
-  const setupStep: 1 | 2 | 3 = selected?.connected && result && !editingCredential ? 3 : selected ? 2 : 1;
+  const setupStep: 1 | 2 | 3 | 4 = selected?.connected && !editingCredential ? 4 : selected ? 2 : 1;
   const computeType = selected?.catalogMode === "sandboxes"
     ? "Temporary sandbox"
     : selected?.catalogMode === "notebooks"
@@ -162,15 +163,16 @@ export default function DeployWizard() {
         const savedCodespaces = available.find(provider =>
           provider.id === "github-codespaces" && provider.connected === true
         );
-        setSelected(requestedProvider || savedCodespaces || null);
+        const selectedProvider = requestedProvider || savedCodespaces || null;
+        setSelected(selectedProvider);
         setProviderCheckIssue(connectionError || "");
-        if (requestedProvider?.connected) {
-          const savedResponse = await fetch("/api/providers/" + encodeURIComponent(requestedProvider.id) + "/connection", { cache: "no-store" });
+        if (selectedProvider?.connected) {
+          const savedResponse = await fetch("/api/providers/" + encodeURIComponent(selectedProvider.id) + "/connection", { cache: "no-store" });
           const savedData = await savedResponse.json().catch(() => ({}));
           if (!savedResponse.ok) throw new Error(savedData.error || "The saved provider connection could not be restored.");
           if (active) {
             setResult(savedData);
-            if (requestedProvider.id === "daytona") {
+            if (selectedProvider.id === "daytona") {
               setDaytonaApiVersion(savedData.apiVersion === "v2" ? "v2" : savedData.apiVersion === "v0" ? "v0" : "auto");
             }
           }
@@ -391,8 +393,8 @@ export default function DeployWizard() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-[.16em] text-blue-700">Provider account</p>
-                  <h2 className="mt-2 text-xl font-semibold tracking-tight text-slate-950">Connect {selected.name} to Evechain</h2>
-                  <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Verify account access and retrieve the resources this provider exposes to your credentials.</p>
+                  <h2 className="mt-2 text-xl font-semibold tracking-tight text-slate-950">{selected.connected ? selected.name + " is connected" : "Connect " + selected.name + " to Evechain"}</h2>
+                  <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{selected.connected ? "Your provider authorization is saved and verified. Continue with the deployment workspace below; you do not need to verify this account again." : "Verify account access and retrieve the resources this provider exposes to your credentials."}</p>
                 </div>
                 <Button type="button" variant="ghost" size="sm" onClick={resetConnection}>Choose another</Button>
               </div>
@@ -643,12 +645,16 @@ export default function DeployWizard() {
               kind={providerCheckIssue ? "provider_check" : "provider_setup"}
               title={providerCheckIssue
                 ? selected.name + " connection needs attention"
-                : "Connect " + selected.name + " to Evechain"}
-              message={providerCheckIssue || selected.credentialHint || "Follow the steps to authorize and verify this provider."}
+                : selected.connected
+                  ? selected.name + " is connected"
+                  : "Connect " + selected.name + " to Evechain"}
+              message={providerCheckIssue || (selected.connected
+                ? "Your provider authorization is already verified. Continue with the active Codespace deployment below; you do not need to verify this account again."
+                : selected.credentialHint || "Follow the steps to authorize and verify this provider.")}
               page="/deploy"
               context={{
                 providerId: selected.id,
-                stage: providerCheckIssue ? "failed" : "setup"
+                stage: providerCheckIssue ? "failed" : selected.connected ? "connected" : "setup"
               }}
               compact
             />
