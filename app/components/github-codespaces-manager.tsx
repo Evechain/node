@@ -31,7 +31,7 @@ function agentAddress(codespace: Codespace) {
 function installCommand(codespace: Codespace) {
   const isEvechainMain = (codespace.repository || "").toLowerCase() === "evechain/node" &&
     (codespace.branch || "").toLowerCase() === "main";
-  if (isEvechainMain) return "bash scripts/bootstrap-codespaces-node.sh install";
+  if (isEvechainMain) return "git pull --ff-only origin main && bash scripts/bootstrap-codespaces-node.sh install";
   return 'mkdir -p "$HOME/.local/share/evechain-node" && if [ ! -d "$HOME/.local/share/evechain-node/source/.git" ]; then git clone --depth 1 https://github.com/Evechain/node.git "$HOME/.local/share/evechain-node/source"; fi && bash "$HOME/.local/share/evechain-node/source/scripts/bootstrap-codespaces-node.sh" install';
 }
 
@@ -269,7 +269,7 @@ export default function GitHubCodespacesManager({
                       <button type="button" onClick={() => void copyCommand(publicNetworkCommand(item), "Port exposure command")} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-[10px] font-semibold text-slate-700"><Copy size={11}/> Copy public-network command</button>
                       <button type="button" onClick={() => void copyCommand("cat ~/.config/evechain-node/setup-token", "Setup-token command")} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-[10px] font-semibold text-slate-700"><Copy size={11}/> Copy setup-token command</button>
                     </div>
-                    <p className="mt-2 text-[10px] leading-5 text-slate-500">Run the install command in this Codespace terminal when automatic setup was not selected or this is an existing workspace. Then run the public-network command to expose the Agent, RPC and P2P ports; GitHub may enforce visibility policies. The setup token is shown only inside the Codespace terminal. The Console link works after port 8787 is public.</p>
+                    <p className="mt-2 text-[10px] leading-5 text-slate-500">For an older Evechain/node Codespace, run the install command first to pull the bootstrap, then use the Codespaces command palette to rebuild the container once so future starts run the recovery hook. For other repositories, the one-time installer prepares the runtime but does not install a resume hook into that repository. Run the public-network command only when you intend to expose the Agent, RPC and P2P ports; GitHub may enforce visibility policies. The setup token is shown only inside the Codespace terminal. The Console link works after port 8787 is public.</p>
                     {copyMessage ? <p className="mt-1 text-[10px] text-slate-600" role="status">{copyMessage}</p> : null}
                   </div>
                 </article>
