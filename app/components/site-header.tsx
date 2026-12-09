@@ -17,7 +17,6 @@ import {
   Search,
   Server,
   Settings2,
-  Sparkles,
   TerminalSquare,
   X
 } from "lucide-react";
@@ -44,7 +43,7 @@ const groups = [
     label: "Resources",
     links: [
       { href: "/guide", label: "Documentation", icon: BookOpen },
-      { href: "/search", label: "EVE Intelligence", icon: Sparkles }
+      { href: "/search", label: "Search", subtitle: "EVE Intelligence", icon: Search }
     ]
   }
 ];
@@ -57,7 +56,7 @@ const pageNames: Record<string, string> = {
   "/status": "Network status",
   "/console": "Operator console",
   "/guide": "Documentation",
-  "/search": "EVE Intelligence",
+  "/search": "Search",
   "/settings": "Settings"
 };
 
@@ -274,11 +273,14 @@ export default function SiteHeader({ account }) {
                       href={item.href}
                       onClick={() => setMenuOpen(false)}
                       aria-current={active ? "page" : undefined}
-                      aria-label={item.href === "/providers" ? "Provider connections" : item.label}
-                      className={"app-nav-link eve-nav-link " + (active ? "is-active" : "")}
+                      aria-label={item.href === "/search" ? "Search with EVE Intelligence" : item.href === "/providers" ? "Provider connections" : item.label}
+                      className={"app-nav-link eve-nav-link " + (active ? "is-active" : "") + ("subtitle" in item && item.subtitle ? " has-subtitle" : "")}
                     >
                       <span className="eve-nav-icon"><Icon size={17} strokeWidth={1.8}/></span>
-                      <span className="eve-nav-text">{item.label}</span>
+                      <span className="eve-nav-text">
+                        <span>{item.label}</span>
+                        {"subtitle" in item && item.subtitle ? <small className="eve-nav-subtext">{item.subtitle}</small> : null}
+                      </span>
                       {item.count ? <span className="eve-nav-count" aria-label={connectedProviders.length + " connected providers"}>{connectedProviders.length}</span> : null}
                     </Link>
                   );
@@ -319,9 +321,9 @@ export default function SiteHeader({ account }) {
           </nav>
         </div>
 
-        <Link href="/search" className="app-global-search eve-global-search" aria-label="Search Evechain (Command or Control K)">
+        <Link href="/search" className="app-global-search eve-global-search" aria-label="Search with EVE Intelligence (Command or Control K)">
           <Search size={16}/>
-          <span>Search Evechain</span>
+          <span>EVE Intelligence · Search</span>
           <kbd><Command size={10}/> K</kbd>
         </Link>
 
