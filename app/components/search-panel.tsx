@@ -389,7 +389,11 @@ export default function SearchPanel() {
             <span className="eve-intelligence-brand-mark" aria-label="Evechain">
               <img src="/evechain-mark.svg" width="30" height="30" alt="Evechain" />
             </span>
-            <h1 className="font-display text-3xl font-semibold tracking-[-.045em] text-slate-950 dark:text-slate-50 sm:text-4xl">EVE Intelligence</h1>
+            <div className="min-w-0">
+              <p className="mb-1 text-[9px] font-bold uppercase tracking-[.18em] text-blue-700 dark:text-blue-300">Search</p>
+              <h1 className="font-display text-3xl font-semibold tracking-[-.045em] text-slate-950 dark:text-slate-50 sm:text-4xl">EVE Intelligence</h1>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Search Evechain, providers and documentation.</p>
+            </div>
           </header>
 
           {!hasSubmittedQuery && !query.trim() ? (
