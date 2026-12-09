@@ -211,7 +211,7 @@ export async function POST(request) {
     const isTemporaryCompute = provider.catalogMode === "notebooks" || connection.catalogMode === "notebooks";
     const runtimeWarning = isTemporaryCompute
       ? provider.name + " is a temporary compute runtime. It may stop sessions, restrict inbound networking or discard local storage; continuing is at your own risk and persistent uptime is not guaranteed."
-      : null;
+      : "Evechain does not reject a provider because its machine appears undersized. A low-resource server may fail during compilation, fall behind synchronization or stop under load. You are responsible for selecting the machine and for provider billing, availability and operating limits.";
     const checks = [
       { id: "provider_account", label: "Provider account authorization", ready: true, message: "The saved credential was accepted by " + provider.name + "." },
       { id: "provider_vm_lifecycle", label: "Provider create, inspect and delete adapter", ready: provider.serverProvisioning === true, message: provider.serverProvisioning ? "The provider lifecycle adapter is enabled." : "Evechain does not yet have a tested create, inspect and delete adapter for this provider." },
