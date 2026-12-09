@@ -6,6 +6,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, ExternalLink, Info, LoaderCircle
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import OperationOverlay from "./operation-overlay";
+import EveIntelligenceInsight from "./eve-intelligence-insight";
 import DaytonaSandboxManager from "./daytona-sandbox-manager";
 import GitHubCodespacesManager from "./github-codespaces-manager";
 import { recommendVpsPlan } from "../../lib/vps-recommendations.mjs";
@@ -69,6 +70,7 @@ export default function DeployWizard() {
   const daytonaOAuthGeneration = useRef(0);
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState("");
+  const [providerCheckIssue, setProviderCheckIssue] = useState("");
   const [loading, setLoading] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [canProvision, setCanProvision] = useState(false);
@@ -93,6 +95,7 @@ export default function DeployWizard() {
           provider.id === requestedId && provider.accountInspection === true
         );
         setSelected(requestedProvider || null);
+        setProviderCheckIssue("");
         if (requestedProvider?.connected) {
           const savedResponse = await fetch("/api/providers/" + encodeURIComponent(requestedProvider.id) + "/connection", { cache: "no-store" });
           const savedData = await savedResponse.json().catch(() => ({}));
@@ -140,6 +143,7 @@ export default function DeployWizard() {
     setCredentials("");
     setDaytonaApiVersion("auto");
     setResult(null);
+    setProviderCheckIssue("");
     setError("");
   }
 
@@ -148,6 +152,7 @@ export default function DeployWizard() {
     const generation = ++daytonaOAuthGeneration.current;
     setDaytonaOAuthConnecting(true);
     setDaytonaOAuthFlow(null);
+    setProviderCheckIssue("");
     setError("");
     try {
       const startResponse = await fetch("/api/providers/daytona/oauth/start", {
@@ -181,6 +186,7 @@ export default function DeployWizard() {
           throw new Error("Daytona returned an incomplete authorization result. Start again.");
         }
         setResult(poll.result);
+        setProviderCheckIssue("");
         setDaytonaApiVersion("v2");
         setEditingCredential(false);
         setCredentials("");
@@ -198,7 +204,9 @@ export default function DeployWizard() {
       }
     } catch (cause) {
       if (daytonaOAuthGeneration.current === generation) {
-        setError(cause instanceof Error ? cause.message : "Daytona sign-in failed.");
+        const detail = cause instanceof Error ? cause.message : "Daytona sign-in failed.";
+        setProviderCheckIssue(detail);
+        setError(detail);
         setDaytonaOAuthFlow(null);
       }
     } finally {
@@ -217,6 +225,7 @@ export default function DeployWizard() {
   async function connectGitHubCodespaces() {
     if (!selected || selected.id !== "github-codespaces" || githubCodespacesConnecting) return;
     setGitHubCodespacesConnecting(true);
+    setProviderCheckIssue("");
     setError("");
     try {
       const response = await fetch("/api/providers/github-codespaces/oauth/start", {
@@ -230,7 +239,9 @@ export default function DeployWizard() {
       }
       window.location.assign(data.authorizationUrl);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "GitHub Codespaces sign-in failed.");
+      const detail = cause instanceof Error ? cause.message : "GitHub Codespaces sign-in failed.";
+      setProviderCheckIssue(detail);
+      setError(detail);
       setGitHubCodespacesConnecting(false);
     }
   }
@@ -240,6 +251,7 @@ export default function DeployWizard() {
     if (!selected || !credentials.trim()) return;
     setLoading(true);
     setError("");
+    setProviderCheckIssue("");
     setResult(null);
     try {
       const response = await fetch("/api/providers/" + encodeURIComponent(selected.id) + "/inspect", {
@@ -254,12 +266,15 @@ export default function DeployWizard() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Provider account verification failed.");
       setResult(data);
+      setProviderCheckIssue("");
       if (selected.id === "daytona") setDaytonaApiVersion(data.apiVersion === "v2" ? "v2" : "v0");
       setEditingCredential(false);
       setSelected(previous => previous ? { ...previous, connected: true, connection: data.connection || null } : previous);
       window.dispatchEvent(new Event("evechain-provider-connections-changed"));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Provider verification failed.");
+      const detail = cause instanceof Error ? cause.message : "Provider verification failed.";
+      setProviderCheckIssue(detail);
+      setError(detail);
     } finally {
       setCredentials("");
       setLoading(false);
@@ -281,9 +296,12 @@ export default function DeployWizard() {
       if (!response.ok) throw new Error(data.error || "Provider disconnect failed.");
       setSelected(previous => previous ? { ...previous, connected: false, connection: null } : previous);
       setResult(null);
+      setProviderCheckIssue("");
       window.dispatchEvent(new Event("evechain-provider-connections-changed"));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Provider disconnect failed.");
+      const detail = cause instanceof Error ? cause.message : "Provider disconnect failed.";
+      setProviderCheckIssue(detail);
+      setError(detail);
     } finally {
       setLoading(false);
     }
@@ -550,6 +568,35 @@ export default function DeployWizard() {
         </section>
 
         <aside className="min-w-0 space-y-6">
+          {selected ? (
+            <EveIntelligenceInsight
+              kind={providerCheckIssue || result ? "provider_check" : "provider_setup"}
+              title={providerCheckIssue
+                ? selected.name + " connection needs attention"
+                : result
+                  ? selected.name + " connection checks"
+                  : "Connect " + selected.name + " to Evechain"}
+              message={providerCheckIssue || (result
+                ? "The provider account inspection completed. Review the returned account and compute catalogue checks."
+                : selected.credentialHint || "Eve will guide the provider connection and verify the account when you submit its credential.")}
+              page="/deploy"
+              context={{
+                providerId: selected.id,
+                stage: providerCheckIssue ? "failed" : result ? "inspected" : "setup",
+                inspection: result ? {
+                  catalogMode: result.catalogMode,
+                  apiVersion: result.apiVersion,
+                  currency: result.currency,
+                  regions: result.regions,
+                  plans: result.plans,
+                  permissions: result.permissions,
+                  projectPermissions: result.projectPermissions,
+                  introspectionUnavailable: result.introspectionUnavailable,
+                  introspectionWarning: result.introspectionWarning
+                } : null
+              }}
+            />
+          ) : null}
           <section className="border-t border-slate-200 pt-5">
             <p className="text-[10px] font-bold uppercase tracking-[.16em] text-slate-500">Billing and ownership</p>
             <h3 className="mt-2 text-lg font-semibold tracking-tight text-slate-950">{selected?.id === "github-codespaces" ? "Your GitHub account stays yours." : selected?.id === "kaggle" ? "Your Kaggle account stays yours." : selected?.id === "daytona" ? result?.apiVersion === "v2" ? "Your Daytona project stays yours." : "Your Daytona organization stays yours." : "Your cloud account stays yours."}</h3>
