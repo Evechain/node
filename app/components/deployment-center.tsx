@@ -293,24 +293,20 @@ export default function DeploymentCenter() {
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
                             <Link href={provider.manageUrl} className="inline-flex min-h-9 items-center px-2 text-xs font-semibold text-slate-600 hover:text-slate-950">Manage account</Link>
-                            {provider.isNotebookRuntime ? (
-                              <span className="inline-flex min-h-9 items-center rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-600">Cannot host a persistent node</span>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={Boolean(feedback?.loading)}
-                                onClick={() => runNodePreflight(provider)}
-                                className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60"
-                              >
-                                {feedback?.loading ? <LoaderCircle size={13} className="animate-spin"/> : <Server size={13}/>}
-                                {feedback?.loading ? "Checking provider…" : "Run a node on " + provider.name}
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              disabled={Boolean(feedback?.loading)}
+                              onClick={() => runNodePreflight(provider)}
+                              className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60"
+                            >
+                              {feedback?.loading ? <LoaderCircle size={13} className="animate-spin"/> : <Server size={13}/>}
+                              {feedback?.loading ? "Contacting provider…" : "Run a node on " + provider.name}
+                            </button>
                           </div>
                         </div>
 
                         {provider.isNotebookRuntime ? (
-                          <p className="mt-3 rounded-lg bg-slate-50 px-3 py-3 text-xs leading-5 text-slate-600">This account is connected, but its notebook sessions are temporary and cannot provide a persistent Evechain RPC node. Connect a VPS provider to deploy a node.</p>
+                          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-3 text-xs leading-5 text-amber-900">Best-effort compute: this provider may suspend sessions, restrict networking or remove temporary storage. You choose to run on it at your own risk and remain responsible for provider terms and charges. Evechain will attempt the available launch path but cannot promise persistent uptime.</p>
                         ) : null}
 
                         {feedback ? (
