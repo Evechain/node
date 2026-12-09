@@ -61,6 +61,15 @@ export async function POST(request) {
     if (action !== "poll" && action !== "stage") throw fail("Unsupported Codespaces agent action.");
 
     if (action === "poll") {
+      const pollNow = Date.now();
+      await env.DB.prepare(
+        "UPDATE evechain_codespaces_node_jobs SET status='failed',stage='queue_expired',message=?,updated_at=? " +
+        "WHERE codespace_name=? AND status='queued' AND expires_at<=?"
+      ).bind(
+        "This request expired before the Codespaces agent could claim it. Submit another deployment request from Evechain.",
+        pollNow, name, pollNow
+      ).run();
+
       let row = await env.DB.prepare(
         "SELECT job_id,account_id,codespace_name,github_user_id,status,stage,message,created_at,updated_at " +
         "FROM evechain_codespaces_node_jobs WHERE codespace_name=? AND status='queued' AND expires_at>? " +
@@ -80,6 +89,9 @@ export async function POST(request) {
       if (String(row.github_user_id) !== String(identity.profile.id)) {
         throw fail("The deployment request belongs to a different GitHub user.", 403);
       }
+      await env.DB.prepare(
+        "UPDATE evechain_codespaces_node_jobs SET agent_last_seen_at=? WHERE job_id=? AND status IN ('queued','running')"
+      ).bind(Date.now(), row.job_id).run();
       if (isMonitor) {
         return json({
           agentVerified: true,
