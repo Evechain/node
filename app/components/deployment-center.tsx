@@ -41,6 +41,10 @@ type Deployment = {
   completedAt?: string | null;
   deletedAt?: string | null;
   events: DeploymentEvent[];
+  deploymentType?: "codespaces";
+  codespaceName?: string;
+  stage?: string;
+  message?: string;
 };
 
 type ConnectedProvider = {
@@ -106,16 +110,23 @@ function isFailed(status: string) {
   return status === "failed" || status === "cleanup_required";
 }
 
+function isBlocked(status: string) {
+  return status === "blocked";
+}
+
 function isDeleted(status: string) {
   return status === "deleted";
 }
 
 function isActive(status: string) {
-  return status !== "ready" && !isFailed(status) && !isDeleted(status);
+  return status !== "ready" && !isFailed(status) && !isBlocked(status) && !isDeleted(status);
 }
 
 function displayStatus(status: string) {
   if (status === "ready") return "Node is live";
+  if (status === "queued") return "Waiting for agent";
+  if (status === "running") return "Deployment running";
+  if (status === "blocked") return "Deployment blocked";
   if (status === "failed") return "Deployment failed";
   if (status === "cleanup_required") return "Cleanup required";
   if (status === "deleted") return "Server deleted";
@@ -153,6 +164,7 @@ function timeAgo(value?: string | null) {
 function statusClasses(status: string) {
   if (status === "ready") return "border-emerald-200 bg-emerald-50 text-emerald-800";
   if (isFailed(status)) return "border-rose-200 bg-rose-50 text-rose-800";
+  if (isBlocked(status)) return "border-amber-200 bg-amber-50 text-amber-900";
   if (isDeleted(status)) return "border-slate-200 bg-slate-100 text-slate-600";
   return "border-blue-200 bg-blue-50 text-blue-800";
 }
@@ -160,8 +172,41 @@ function statusClasses(status: string) {
 function statusIcon(status: string) {
   if (status === "ready") return CheckCircle2;
   if (isFailed(status)) return XCircle;
+  if (isBlocked(status)) return AlertTriangle;
   if (isDeleted(status)) return Circle;
   return LoaderCircle;
+}
+
+function codespacesStatusLabel(status: string) {
+  if (status === "queued") return "Waiting for Codespace agent";
+  if (status === "running") return "Building and starting node";
+  if (status === "ready") return "Node process ready";
+  if (status === "blocked") return "Blocked by network configuration";
+  if (status === "failed") return "Deployment failed";
+  return displayStatus(status);
+}
+
+function codespacesStageLabel(stage: string) {
+  const labels: Record<string, string> = {
+    waiting_for_agent: "Waiting for Codespace agent",
+    preparing_runtime: "Preparing the node runtime",
+    building_core: "Building Evechain Core",
+    exposing_network_ports: "Requesting forwarded ports",
+    verifying_beta_network: "Verifying the Beta network",
+    starting_node: "Starting the node process",
+    node_starting: "Checking Core readiness",
+    waiting_for_peers: "Waiting for peer connections",
+    node_process_started: "Node process started",
+    node_online_syncing: "Node online · ledger sync continues",
+    node_restarting: "Restoring the node process",
+    node_health_degraded: "Core health check needs attention",
+    beta_trust_not_configured: "Beta network configuration required",
+    beta_node_creation_failed: "Node creation failed",
+    node_state_missing: "Node state was not created",
+    node_not_running: "Node did not remain running",
+    deployment_failed: "Deployment failed"
+  };
+  return labels[stage] || String(stage || "working").replaceAll("_", " ");
 }
 
 function csvCell(value: unknown) {
@@ -415,7 +460,7 @@ export default function DeploymentCenter() {
     const needle = search.trim().toLowerCase();
     const rows = deployments.filter(row => {
       const matchesText = !needle || [
-        row.id, row.provider, row.status, row.region, row.plan,
+        row.id, row.provider, row.status, row.region, row.plan, row.codespaceName, row.stage,
         row.providerResourceId, row.publicIpv4, row.publicIpv6
       ].some(value => String(value || "").toLowerCase().includes(needle));
       const matchesProvider = providerFilter === "all" || row.provider === providerFilter;
@@ -423,7 +468,7 @@ export default function DeploymentCenter() {
         statusFilter === "all" ||
         (statusFilter === "active" && isActive(row.status)) ||
         (statusFilter === "ready" && row.status === "ready") ||
-        (statusFilter === "failed" && isFailed(row.status)) ||
+        (statusFilter === "failed" && (isFailed(row.status) || isBlocked(row.status))) ||
         (statusFilter === "deleted" && isDeleted(row.status));
       return matchesText && matchesProvider && matchesStatus;
     });
@@ -503,7 +548,91 @@ export default function DeploymentCenter() {
     setActiveTab("deployments");
   }
 
+  function renderCodespacesDeploymentCard(deployment: Deployment) {
+    const expanded = expandedDeployment === deployment.id;
+    const StatusIcon = statusIcon(deployment.status);
+    const active = isActive(deployment.status);
+    const blocked = isBlocked(deployment.status);
+    const failed = isFailed(deployment.status);
+    const agentUrl = deployment.codespaceName
+      ? "https://" + deployment.codespaceName + "-8787.app.github.dev"
+      : "";
+    return (
+      <article key={deployment.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl border border-slate-100 bg-slate-50">
+                <ProviderLogo id="github-codespaces" name="GitHub Codespaces" size={24}/>
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-[.12em] text-slate-500">GitHub Codespaces</span>
+                  <span className={"inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-bold " + statusClasses(deployment.status)}>
+                    <StatusIcon size={11} className={active ? "animate-spin" : ""}/>
+                    {codespacesStatusLabel(deployment.status)}
+                  </span>
+                </div>
+                <h3 className="mt-1 break-all text-sm font-semibold text-slate-950">{deployment.codespaceName || "Selected Codespace"}</h3>
+                <p className="mt-1 break-all text-[10px] text-slate-500">Job {deployment.id} <span className="px-1">·</span> {timeAgo(deployment.updatedAt)}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setExpandedDeployment(expanded ? null : deployment.id)}
+              aria-expanded={expanded}
+              className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              {expanded ? "Hide details" : "Details"} <ChevronDown size={13} className={expanded ? "rotate-180" : ""}/>
+            </button>
+          </div>
+
+          <div className="mt-5">
+            <div className="flex items-center justify-between gap-3 text-[10px]">
+              <span className="font-semibold text-slate-600">{codespacesStageLabel(deployment.stage || "")}</span>
+              <span className="font-bold tabular-nums text-slate-700">{deployment.progress}%</span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+              <div className={"h-full rounded-full transition-[width] duration-500 " + (deployment.status === "ready" ? "bg-emerald-500" : failed ? "bg-rose-500" : blocked ? "bg-amber-500" : "bg-blue-600")} style={{ width: Math.max(0, Math.min(100, deployment.progress)) + "%" }}/>
+            </div>
+            <div className="mt-2 flex flex-wrap justify-between gap-2 text-[9px] tabular-nums text-slate-400">
+              <span>Requested {formatDate(deployment.createdAt)}</span>
+              <span>Updated {formatDate(deployment.updatedAt)}</span>
+            </div>
+          </div>
+
+          <p className="mt-4 text-[11px] leading-5 text-slate-700">{deployment.message || "Evechain is tracking this Codespaces node deployment."}</p>
+          {deployment.status === "queued" ? <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[10px] leading-5 text-slate-600">Keep this Codespace running. Its outbound agent will claim the request and start the Core build.</p> : null}
+          {deployment.status === "running" ? <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[10px] leading-5 text-slate-600">The build and node startup are running inside this Codespace. GitHub controls its active lifetime and may stop it.</p> : null}
+          {blocked ? <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2.5 text-[10px] leading-5 text-amber-900">The agent completed its checks but did not activate a shared Beta node. Review the required canonical network configuration before retrying.</p> : null}
+          {failed ? <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2.5 text-[10px] leading-5 text-rose-900">The Codespaces deployment did not complete. Open the deployment workspace and Codespace terminal to inspect the reported error.</p> : null}
+          {deployment.status === "ready" ? <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-[10px] leading-5 text-emerald-900">The Codespace agent reports that the node process reached its ready state. Codespaces remains a temporary runtime, not permanent hosting.</p> : null}
+
+          <div className="mt-4 flex flex-wrap gap-3 border-t border-slate-100 pt-3">
+            <Link href="/deploy?provider=github-codespaces#github-codespaces-title" className="inline-flex min-h-8 items-center gap-1.5 text-[10px] font-semibold text-slate-700 underline underline-offset-2">Open deployment workspace <ArrowUpRight size={11}/></Link>
+            {agentUrl ? <Link href={"/console?agent=" + encodeURIComponent(agentUrl)} className="inline-flex min-h-8 items-center gap-1.5 text-[10px] font-semibold text-slate-700 underline underline-offset-2">Open Node Console <ExternalLink size={11}/></Link> : null}
+          </div>
+        </div>
+        {expanded ? (
+          <div className="border-t border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Codespace</p><p className="mt-1 break-all text-[11px] font-medium text-slate-700">{deployment.codespaceName || "—"}</p></div>
+              <div><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Current stage</p><p className="mt-1 text-[11px] font-medium text-slate-700">{deployment.stage || "—"}</p></div>
+              <div><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Job ID</p><p className="mt-1 break-all text-[11px] font-medium text-slate-700">{deployment.id}</p></div>
+              <div><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Last update</p><p className="mt-1 text-[11px] font-medium text-slate-700">{formatDate(deployment.updatedAt)}</p></div>
+            </div>
+            <div className="mt-4 border-t border-slate-200 pt-3">
+              <div className="flex items-center gap-2"><Activity size={14} className="text-slate-500"/><h4 className="text-xs font-semibold text-slate-900">Latest agent update</h4></div>
+              <p className="mt-2 text-[11px] leading-5 text-slate-700">{deployment.message || "No agent update yet."}</p>
+            </div>
+          </div>
+        ) : null}
+      </article>
+    );
+  }
+
   function renderDeploymentCard(deployment: Deployment) {
+    if (deployment.deploymentType === "codespaces") return renderCodespacesDeploymentCard(deployment);
     const currentIndex = stageIndex(deployment.status);
     const failed = isFailed(deployment.status);
     const deleted = isDeleted(deployment.status);
@@ -810,14 +939,14 @@ export default function DeploymentCenter() {
             <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(300px,.75fr)]">
               <article className="min-w-0">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                  <div><h2 className="text-sm font-semibold text-slate-950">Recent deployments</h2><p className="mt-1 text-[10px] text-slate-500">The latest node resources known to Evechain</p></div>
+                  <div><h2 className="text-sm font-semibold text-slate-950">Recent deployments</h2><p className="mt-1 text-[10px] text-slate-500">VPS deployments and Codespaces node jobs</p></div>
                   <button type="button" onClick={() => setActiveTab("deployments")} className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700">Open deployment workbench <ArrowRight size={12}/></button>
                 </div>
                 {deployments.length ? <div className="space-y-3">{deployments.slice(0, 4).map(renderDeploymentCard)}</div> : (
                   <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-8 text-center">
                     <span className="mx-auto grid size-11 place-items-center rounded-xl bg-slate-100 text-slate-500"><Server size={19}/></span>
-                    <h3 className="mt-3 text-sm font-semibold text-slate-900">No node deployments yet</h3>
-                    <p className="mx-auto mt-1 max-w-lg text-[11px] leading-5 text-slate-500">Connect a provider, then run its launch preflight. A node appears here only after a real deployment has been recorded and its pipeline reports progress.</p>
+                    <h3 className="mt-3 text-sm font-semibold text-slate-900">No deployment jobs yet</h3>
+                    <p className="mx-auto mt-1 max-w-lg text-[11px] leading-5 text-slate-500">Your VPS deployments and Codespaces node requests will appear here as soon as Evechain records them.</p>
                     <Link href="/providers" className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-lg bg-slate-950 px-3 text-[10px] font-semibold text-white">Explore providers <ArrowRight size={12}/></Link>
                   </div>
                 )}
@@ -861,7 +990,7 @@ export default function DeploymentCenter() {
         {activeTab === "deployments" ? (
           <section>
             <div className="mb-5 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-              <div><h2 className="text-lg font-semibold tracking-tight text-slate-950">Deployment workbench</h2><p className="mt-1 text-[11px] text-slate-500">Search, filter, inspect and export account-owned node deployments.</p></div>
+              <div><h2 className="text-lg font-semibold tracking-tight text-slate-950">Deployment workbench</h2><p className="mt-1 text-[11px] text-slate-500">Search, filter and inspect VPS deployments and Codespaces node jobs.</p></div>
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" disabled={!deployments.length} onClick={() => exportDeployments(filteredDeployments)} className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"><Download size={12}/> Export CSV</button>
                 <button type="button" onClick={() => void loadData(true)} disabled={refreshing} className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><RefreshCw size={12} className={refreshing ? "animate-spin" : ""}/> Refresh records</button>
@@ -872,7 +1001,7 @@ export default function DeploymentCenter() {
               <label className="relative block">
                 <span className="sr-only">Search deployments</span>
                 <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
-                <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search ID, provider, region, IP…" className="min-h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-[11px] text-slate-800 placeholder:text-slate-400"/>
+                <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search ID, provider, Codespace, region, IP…" className="min-h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-[11px] text-slate-800 placeholder:text-slate-400"/>
               </label>
               <label className="relative block">
                 <span className="sr-only">Filter by status</span>
