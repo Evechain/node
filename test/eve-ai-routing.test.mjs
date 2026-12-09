@@ -108,7 +108,7 @@ test("all unavailable providers return a clean no-model result rather than a fab
 test("Eve persona stays constant while account memory is injected as contextual data", () => {
   const baseline = buildEveSystemPrompt();
   const personalised = buildEveSystemPrompt({ memories: ["Prefer concise technical explanations.", "Use TypeScript examples."] });
-  assert.equal(EVE_PERSONA_VERSION, "1.1.0");
+  assert.equal(EVE_PERSONA_VERSION, "1.3.0");
   assert.match(baseline, /You are Eve \(EVE\), the persistent AI intelligence of Evechain/);
   assert.match(personalised, /You are Eve \(EVE\), the persistent AI intelligence of Evechain/);
   assert.match(personalised, /Prefer concise technical explanations/);
