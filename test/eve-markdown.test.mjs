@@ -23,7 +23,7 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.match(component, /aria-pressed=\{done\}/);
   assert.match(component, /eve-markdown-guide-step-toggle/);
   assert.ok(component.includes('className={variant === "connection-guide" ? "eve-markdown-guide-content" : undefined}'));
-  assert.ok(component.includes('style={variant === "connection-guide" ? { fontSize: guideFontSize + "rem" } : undefined}'));
+  assert.doesNotMatch(component, /guideFontSize|eve-markdown-guide-font-controls|Decrease text size|Increase text size/);
   assert.match(component, /remarkGfm/);
   assert.match(component, /function CodeBlock/);
   assert.match(component, /navigator\.clipboard\.writeText/);
@@ -48,9 +48,7 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.match(insight, /EveMarkdown/);
   assert.match(insight, /copyGuidance/);
   assert.match(insight, /Copy complete guidance/);
-  assert.match(insight, /Read guidance aloud/);
-  assert.match(insight, /speechSynthesis/);
-  assert.match(insight, /SpeechSynthesisUtterance/);
+  assert.doesNotMatch(insight, /Read aloud|speechSynthesis|SpeechSynthesisUtterance|toggleReadAloud|Volume2|VolumeX/);
   assert.doesNotMatch(insight, /Saved connection guide|Guide saved|SAVED GUIDE|SAVED FOR NEXT TIME/);
   assert.match(insight, /<h2>Connection guidance<\/h2>/);
   assert.match(insight, /eve-intelligence-insight-connection-guide/);
@@ -73,9 +71,6 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.match(assist, /providerSetupCacheKey/);
   assert.match(assist, /EVE_GUIDANCE_CACHE_VERSION/);
   assert.match(assist, /kind !== "provider_setup"/);
-  assert.match(insight, /SAVED GUIDE/);
-  assert.match(insight, /SAVED FOR NEXT TIME/);
-  assert.match(insight, /data\.saved === true/);
   assert.match(assist, /saved,\s*savedAt:/);
   assert.doesNotMatch(assist, /getProviderConnectionCredential|request\.body\.credentials/);
   assert.match(wizard, /EveIntelligenceInsight/);
@@ -109,9 +104,7 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.match(css, /\.eve-markdown-guide-progress-track/);
   assert.match(css, /\.eve-markdown-guide-step-toggle/);
   assert.match(css, /font-family: "DM Sans Variable", "Inter Variable", ui-sans-serif, sans-serif;/);
-  assert.match(css, /\.eve-markdown-guide-font-controls/);
-  assert.match(css, /Decrease text size/);
-  assert.match(css, /Increase text size/);
+  assert.doesNotMatch(css, /eve-markdown-guide-font-controls|eve-intelligence-insight-speech-note/);
   assert.match(css, /\.eve-intelligence-more-results/);
   assert.match(css, /\.eve-markdown-table-wrap/);
   assert.match(css, /\.eve-markdown-code-copy/);
