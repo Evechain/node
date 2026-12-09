@@ -240,9 +240,9 @@ export default function DeployWizard() {
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-900">Run a node on {selected.name}</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">{canProvision ? "Your provider connection is ready. The deployment flow will request your machine choice and billing confirmation before creating a server." : "Your account is connected, but Evechain has not enabled real VM creation and automatic Beta node bootstrap for this provider yet."}</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">{canProvision && selected.serverProvisioning ? "Your provider is enabled for deployment. You will review the machine choice and billing confirmation before a server is created." : "Your account is connected, but Evechain has not enabled real VM creation and automatic Beta node bootstrap for this provider yet."}</p>
                 </div>
-                <Button type="button" disabled={!canProvision || loading} title={!canProvision ? "Waiting for verified provider provisioning and the shared Beta launch package" : "Start the node deployment flow"}>Run a node on {selected.name}</Button>
+                <Button type="button" disabled={!canProvision || selected.serverProvisioning !== true || loading} title={!canProvision || selected.serverProvisioning !== true ? "Waiting for verified provider provisioning and the shared Beta launch package" : "Start the node deployment flow"}>Run a node on {selected.name}</Button>
               </div>
               {!canProvision ? <p className="mt-3 border-t border-slate-100 pt-3 text-[11px] leading-5 text-amber-800">No server will be created and no charges will be made until provider creation, startup installation, Core verification and Beta network bootstrap have passed acceptance tests.</p> : null}
             </div> : null}
