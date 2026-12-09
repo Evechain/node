@@ -21,6 +21,22 @@ try {
   // Browser storage may be unavailable; keep the current-origin default.
 }
 
+// Codespaces cards can deep-link directly to their forwarded Node Agent.
+// Only accept the normalized HTTPS origin; never place credentials in this URL.
+try {
+  const requestedAgent = new URLSearchParams(window.location.search).get("agent");
+  if (requestedAgent) {
+    apiBaseUrl = normalizeAgentUrl(requestedAgent);
+    agentConnectAttempted = true;
+    try { localStorage.setItem(API_STORAGE_KEY, apiBaseUrl); } catch {
+      // The deep link still works for this page session.
+    }
+    window.history.replaceState({}, "", window.location.pathname);
+  }
+} catch {
+  // A malformed deep link falls back to the normal manual connection flow.
+}
+
 function normalizeAgentUrl(value) {
   let parsed;
   try { parsed = new URL(String(value || '').trim()); } catch {
