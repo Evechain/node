@@ -10,6 +10,7 @@ const deploymentAgent = await read("scripts/codespaces-agent.mjs");
 const deployRoute = await read("app/api/providers/github-codespaces/deploy/route.js");
 const agentRoute = await read("app/api/providers/github-codespaces/agent/route.js");
 const migration = await read("migrations/0011_codespaces_node_jobs.sql");
+const recoveryMigration = await read("migrations/0012_codespaces_agent_recovery.sql");
 
 test("Codespaces installs only the Evechain runtime controller before the user deploys", () => {
   assert.match(devcontainer.image, /javascript-node:1-22/);
@@ -57,6 +58,15 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(agentRoute, /verifyLinkedCodespace/);
   assert.match(agentRoute, /monitor: true/);
   assert.match(agentRoute, /githubUser/);
+  assert.match(agentRoute, /agent_last_seen_at/);
+  assert.match(agentRoute, /queue_expired/);
+  assert.match(deployRoute, /actOnGitHubCodespace/);
+  assert.match(deployRoute, /startCodespaceIfStopped/);
+  assert.match(deployRoute, /recoverQueuedAgent/);
+  assert.match(deployRoute, /AGENT_WAKE_LIMIT/);
+  assert.match(recoveryMigration, /agent_last_seen_at/);
+  assert.match(recoveryMigration, /wake_attempts/);
+  assert.match(recoveryMigration, /last_wake_at/);
 });
 
 test("only one active Codespaces deployment is allowed per account", () => {
