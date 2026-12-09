@@ -30,6 +30,7 @@ const officialDomains: Record<string, string> = {
   "koyeb": "koyeb.com",
   "northflank": "northflank.com",
   "github": "github.com",
+  "github-codespaces": "github.com",
   "alibaba": "alibabacloud.com",
   "tencent": "tencentcloud.com",
   "ibm": "ibm.com",
