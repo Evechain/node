@@ -54,6 +54,7 @@ test("Daytona verifies project keys, lists Linux sandboxes and creates persisten
       assert.deepEqual(body.resources, {
         cpu: 1, cpu_max: 1, memory: 4, memory_max: 4, disk: 10, disk_max: 10
       });
+      assert.deepEqual(body.lifecycle_policy, { timeout_seconds: 3600, on_timeout: "pause" });
       assert.equal(body.wait_seconds, 60);
       state = "running";
       return Response.json({
