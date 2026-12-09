@@ -399,18 +399,37 @@ export default function OperatorConsoleMarkup(){
 
   </div>
   {portalReady ? createPortal(
-    <div id="toast" className="toast" role="status" aria-live="polite" aria-atomic="true">
-      <span id="toast-icon" className="toast-icon" aria-hidden="true"></span>
-      <div className="toast-body">
-        <strong id="toast-label" className="toast-label">NOTICE</strong>
-        <p id="toast-message" className="toast-message"></p>
-      </div>
-      <button id="toast-copy" className="toast-action hidden" type="button" aria-label="Copy error details" title="Copy error details">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="6" width="9" height="11" rx="1.5"/><path d="M13 6V4.8A1.8 1.8 0 0 0 11.2 3H5.8A1.8 1.8 0 0 0 4 4.8v8.4A1.8 1.8 0 0 0 5.8 15H7"/></svg>
-      </button>
-      <button id="toast-close" className="toast-action" type="button" aria-label="Dismiss notification" title="Dismiss">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
-      </button>
+    <div id="toast" className="toast" aria-hidden="true">
+      <section className="toast-panel" role="dialog" aria-modal="true" aria-labelledby="toast-heading" aria-describedby="toast-message">
+        <header className="toast-header">
+          <span className="toast-brand" aria-label="Eve bot">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M11 9.5h10a5 5 0 0 1 5 5v7a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4v-7a5 5 0 0 1 5-5Z"/>
+              <path d="M16 4.5v5M13 4.5h6M6 16H3.5M28.5 16H26M12 17h.1M20 17h.1M12 21h8"/>
+              <circle cx="12" cy="17" r="1.5"/><circle cx="20" cy="17" r="1.5"/>
+            </svg>
+          </span>
+          <div className="toast-heading-copy">
+            <strong id="toast-label" className="toast-label">EVE INTELLIGENCE</strong>
+            <h2 id="toast-heading" className="toast-heading">I'm working on this for you.</h2>
+            <p id="toast-state" className="toast-state">PROCESS RUNNING</p>
+          </div>
+          <div className="toast-actions">
+            <button id="toast-copy" className="toast-action toast-copy hidden" type="button" aria-label="Copy error details" title="Copy error details">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="6" width="9" height="11" rx="1.5"/><path d="M13 6V4.8A1.8 1.8 0 0 0 11.2 3H5.8A1.8 1.8 0 0 0 4 4.8v8.4A1.8 1.8 0 0 0 5.8 15H7"/></svg>
+            </button>
+            <button id="toast-close" className="toast-action toast-close" type="button" aria-label="Close Eve message" title="Close">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+            </button>
+          </div>
+        </header>
+        <main className="toast-content">
+          <span id="toast-icon" className="toast-icon" aria-hidden="true"></span>
+          <p id="toast-message" className="toast-message"></p>
+          <div className="toast-progress-track"><span className="toast-progress-fill"></span></div>
+        </main>
+        <footer className="toast-footer"><span className="toast-footer-mark">E</span><span>EVE INTELLIGENCE</span><span className="toast-footer-note">Eve is here to help.</span></footer>
+      </section>
     </div>,
     document.body
   ) : null}
