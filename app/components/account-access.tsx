@@ -163,13 +163,13 @@ export default function AccountAccess({ serviceAvailable = false }) {
         : !serviceAvailable ? "Account service unavailable" : error ? "Account access failed" : "Verification started"}
       message={busy
         ? phase === "verify"
-          ? "Evechain is validating your verification code."
+          ? "I'm validating your verification code."
           : method === "phone"
-            ? "Evechain is creating a secure phone-verification challenge."
+            ? "I'm creating a secure phone-verification challenge."
             : mode === "signup"
-              ? "Evechain is securely creating your account."
-              : "Evechain is verifying your account credentials."
-        : !serviceAvailable ? "Account access is temporarily unavailable because the account database is not ready." : error || notice}
+              ? "I'm securely creating your account."
+              : "I'm verifying your account credentials."
+        : !serviceAvailable ? "I can't access account services right now because the account database isn't ready." : error || notice}
       onDismiss={() => {
         setError("");
         setNotice("");
