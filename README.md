@@ -4,7 +4,7 @@ The primary product experience is **one-click cloud deployment of an Evechain Be
 
 Evechain should not require the visitor to already own a Linux server or install the Node Agent manually. The intended serverless deployment controller is the Cloudflare Worker; the actual Node Agent, Evechain Core binary, node identity, persistent ledger and P2P runtime run on the customer's VM.
 
-**Implementation status:** the one-click cloud provisioning controller and provider adapters are not implemented yet. The Worker currently reports cloud deployment as unavailable and will not request provider credentials or create billable resources. Do not advertise AWS, Azure, Google Cloud, Oracle Cloud, DigitalOcean, Hetzner or Vultr as currently deployable until their adapters and end-to-end tests pass.
+**Implementation status:** the repository now implements real VM create, inspect and delete adapters for DigitalOcean and Hetzner Cloud, a provider-backed deployment controller, idempotent D1 records, authenticated bootstrap callbacks, and an Ubuntu cloud-init installer that builds the pinned Core binary and installs the Node Agent. The production Worker still needs a release of this source before the live website uses the controller. Only DigitalOcean and Hetzner are public-VM providers; Daytona is a sandbox runtime and Kaggle is a temporary notebook runtime, not a public P2P VPS. A machine can be provisioned while the Beta trust package is pending, but the shared Beta node will not start until the canonical genesis, commitment and seed peers are configured.
 
 See [docs/CLOUD_PROVISIONING.md](docs/CLOUD_PROVISIONING.md) for the product architecture, provider adapter contract, trust boundaries and implementation sequence.
 
@@ -83,7 +83,7 @@ Use a dedicated Linux VPS or physical server with persistent storage. The same h
 - Rust stable toolchain and Cargo as required by the selected Core revision.
 - Git, Python 3, OpenSSL, and systemd.
 - Evechain Core source checkout and a compiled compatible \`evechain-node\` binary.
-- A public IPv4 address and a DNS name for the P2P listener.
+- A public IPv4 address. The cloud installer configures short-lived HTTPS certificates for the assigned IP; operators may later attach a DNS hostname.
 - Caddy or another maintained HTTPS reverse proxy.
 - A persistent filesystem for the operator state, encrypted key, passphrase file and ledger.
 - The canonical Beta genesis, independently published commitment and real approved bootstrap peers from the Beta launch operators.
