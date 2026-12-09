@@ -289,12 +289,13 @@ test("Daytona is a connected persistent Linux VM provider with explicit usage ac
   assert.match(provider, /autoPauseInterval: 60/);
   assert.match(provider, /async pauseSandbox/);
   assert.match(provider, /async deleteSandbox/);
+  assert.match(provider, /write:sandboxes keys can mount organization secrets/);
   assert.match(route, /getProviderConnectionCredential/);
   assert.match(route, /requireSameOrigin\(request\)/);
   assert.match(route, /acknowledgeUsageBilling !== true/);
   assert.match(route, /confirmDelete !== true/);
   assert.match(manager, /Create persistent Linux VM/);
-  assert.match(manager, /one-time \$200 compute credit/);
+  assert.match(manager, /Daytona advertises \$200 in free compute for new accounts/);
   assert.match(manager, /60-minute inactivity auto-pause/);
   assert.match(manager, /Paused\/stopped VMs are not billed for vCPU or RAM, but reserved disk remains billable/);
   assert.match(manager, /pauseSandbox/);
