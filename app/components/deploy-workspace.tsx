@@ -130,15 +130,24 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
         fetch("/api/deployment/capabilities", { cache: "no-store", headers: { accept: "application/json" } })
       ]);
       const [providerData, deploymentData, capabilityData] = await Promise.all([
-        readJson(providerResponse),
-        readJson(deploymentResponse),
-        readJson(capabilityResponse)
+        providerResponse.json().catch(() => ({})),
+        deploymentResponse.json().catch(() => ({})),
+        capabilityResponse.json().catch(() => ({}))
       ]);
+      if (!providerResponse.ok) {
+        throw new Error(providerData?.error || "Connected provider information is unavailable.");
+      }
       setProviders(Array.isArray(providerData.providers) ? providerData.providers : []);
-      setDeployments(Array.isArray(deploymentData.deployments) ? deploymentData.deployments : []);
-      setCapabilities(deploymentData.capabilities || capabilityData);
+      setDeployments(deploymentResponse.ok && Array.isArray(deploymentData.deployments) ? deploymentData.deployments : []);
+      setCapabilities(deploymentData.capabilities || capabilityData || null);
       setUpdatedAt(new Date().toISOString());
-      setError("");
+      setError(
+        !deploymentResponse.ok
+          ? deploymentData?.error || "Recent deployment history is temporarily unavailable. Connected providers are still current."
+          : !capabilityResponse.ok
+            ? capabilityData?.reason || capabilityData?.error || "Launch readiness could not be refreshed."
+            : ""
+      );
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The deployment workspace is unavailable.");
     } finally {
@@ -258,7 +267,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
 
       {error ? <div className="mb-5 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200" role="alert">
         <AlertCircle size={16} className="mt-0.5 shrink-0"/>
-        <div className="min-w-0 flex-1"><p className="font-semibold">Live workspace data is unavailable</p><p className="mt-1 leading-5">{error}</p></div>
+        <div className="min-w-0 flex-1"><p className="font-semibold">Some live data needs attention</p><p className="mt-1 leading-5">{error}</p></div>
         <button type="button" onClick={() => void loadWorkspace(true)} className="shrink-0 font-semibold underline underline-offset-2">Retry</button>
       </div> : null}
 
