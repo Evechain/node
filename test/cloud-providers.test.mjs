@@ -14,6 +14,8 @@ test("provider directory exposes twenty-two credential-backed cloud and sandbox 
   assert.equal(providers.length, 22);
   assert.equal(providers.find(provider => provider.id === "daytona").catalogMode, "sandboxes");
   assert.equal(providers.find(provider => provider.id === "daytona").credentialFormat, "token");
+  assert.equal(providers.find(provider => provider.id === "daytona").sandboxProvisioning, true);
+  assert.equal(providers.find(provider => provider.id === "daytona").serverProvisioning, false);
   assert.equal(providers.find(provider => provider.id === "kaggle").catalogMode, "notebooks");
   assert.equal(providers.find(provider => provider.id === "kaggle").credentialFormat, "json");
   assert.ok(providers.every(provider => ["token", "json"].includes(provider.credentialFormat)));
