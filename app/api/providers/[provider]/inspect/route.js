@@ -43,8 +43,13 @@ export async function POST(request,{params}) {
     const credentials=body.credentials??body.token;
     if(typeof credentials!=="string"||credentials.length<8||credentials.length>16384)
       return Response.json({error:"Enter the provider credentials shown in the connection instructions."},{status:400});
-    const result=await inspectProvider(provider,credentials);
-    const connection=await saveProviderConnection(env.DB,env,account.id,provider,credentials,result.account,result.catalogMode);
+    const apiVersion = provider === "daytona" && (body.apiVersion === "v0" || body.apiVersion === "v2")
+      ? body.apiVersion
+      : undefined;
+    const result=await inspectProvider(provider,credentials,{apiVersion});
+    const connection=await saveProviderConnection(
+      env.DB,env,account.id,provider,credentials,result.account,result.catalogMode,result.apiVersion
+    );
     return Response.json({...result,connection},{headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
   } catch(error) {
     const message=error.message||"Could not verify the cloud account.";
