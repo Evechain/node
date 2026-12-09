@@ -145,7 +145,6 @@ export default function EveIntelligenceInsight({
             <p>EVE INTELLIGENCE</p>
             <span>{kind === "provider_check" ? "Connection diagnosis" : kind === "error" ? "What happened and what to do" : "What this confirms"}</span>
           </div>
-          <span className="ml-auto inline-flex items-center gap-1.5 text-[9px] font-semibold text-slate-400">{cached ? "SAVED GUIDE" : saved ? "SAVED FOR NEXT TIME" : "LIVE"}</span>
           <Sparkles size={14} className="shrink-0 text-slate-400" aria-hidden="true"/>
         </div>
       )}
