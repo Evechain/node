@@ -500,7 +500,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
           </div>
           {launchResult.error ? <p className="mt-3 break-words rounded-lg bg-slate-50 px-3 py-2.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">{launchResult.error}</p> : null}
           {launchResult.runtimeWarning ? <p className="mt-3 break-words rounded-lg bg-amber-50 px-3 py-2.5 text-[10px] leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">{launchResult.runtimeWarning}</p> : null}
-          {Array.isArray(launchResult.checks) ? (          {Array.isArray(launchResult.plans) && launchResult.createAllowed === true ? (
+          {Array.isArray(launchResult.plans) && launchResult.createAllowed === true ? (
             <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 dark:border-slate-800">
               <div>
                 <h3 className="text-sm font-semibold text-slate-950 dark:text-white">Choose your server</h3>
@@ -569,7 +569,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
               {launchResult.activationMessage ? <p className="rounded-lg bg-amber-50 p-3 text-[10px] leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">{launchResult.activationMessage}</p> : null}
             </div>
           ) : null}
-
+          {Array.isArray(launchResult.checks) ? (
             <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-2">
               {launchResult.checks.map((check: NonNullable<LaunchResult["checks"]>[number]) => (
                 <div key={check.id} className="flex min-w-0 items-start gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
