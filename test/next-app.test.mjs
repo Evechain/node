@@ -253,12 +253,14 @@ test("connected infrastructure appears in Dashboard and Deployments and runs a r
   assert.match(deployments, /Preflight only: no VM was created/);
 });
 
-test("Daytona API key validation accepts organization keys and reports remote authorization errors", async () => {
+test("Daytona API key validation delegates key validity to the organization API", async () => {
   const provider = await fs.readFile(path.join(root, "lib/cloud-providers-extra.mjs"), "utf8");
   const route = await fs.readFile(path.join(root, "app/api/providers/daytona/sandboxes/route.js"), "utf8");
-  assert.match(provider, /token.length < 12/);
+  assert.match(provider, /https:\/\/app\.daytona\.io\/api/);
+  assert.match(provider, /organization API key/);
+  assert.match(provider, /Paste the complete Daytona API key exactly as copied/);
+  assert.doesNotMatch(provider, /beginning with dtn_/);
   assert.doesNotMatch(provider, /\^dtn_/);
-  assert.match(provider, /write:sandboxes/);
   assert.match(provider, /Daytona rejected this API key or its organization permissions/);
   assert.match(route, /acknowledgeUsageBilling/);
   assert.match(route, /createSandbox/);
