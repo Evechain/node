@@ -140,12 +140,13 @@ function buildCloudInit(config, nodeAgentCommit) {
   ].join("\n");
 }
 
-function planMetrics(plan) {
+function planMetrics(plan, regionId = "") {
   const vcpus = Number(plan.vcpus || 0);
   const memoryGb = Number(plan.memoryGb || (Number(plan.memoryMb || 0) / 1024) || 0);
   const diskGb = Number(plan.diskGb || 0);
-  const monthly = Number(plan.priceMonthly || 0);
-  const hourly = Number(plan.priceHourly || 0);
+  const regionalPrice = regionId && plan.priceByRegion ? plan.priceByRegion[regionId] : null;
+  const monthly = Number(regionalPrice?.monthly ?? plan.priceMonthly ?? 0);
+  const hourly = Number(regionalPrice?.hourly ?? plan.priceHourly ?? 0);
   return { vcpus, memoryGb, diskGb, monthly, hourly };
 }
 
@@ -155,17 +156,41 @@ function providerCatalog(providerId, providerResult) {
   const plans = Array.isArray(providerResult.plans) ? providerResult.plans : [];
   const eligiblePlans = plans
     .map(plan => {
-      const metrics = planMetrics(plan);
-      return {
+      const priceByRegion = providerId === "hetzner"
+        ? Object.fromEntries((plan.prices || []).map(price => [String(price.region), {
+            monthly: Number(price.monthly || 0),
+            hourly: Number(price.hourly || 0)
+          }]))
+        : undefined;
+      const pricedRegions = Object.values(priceByRegion || {});
+      const defaultPrice = pricedRegions.sort((left, right) => {
+        const a = left.monthly > 0 ? left.monthly : left.hourly * 730;
+        const b = right.monthly > 0 ? right.monthly : right.hourly * 730;
+        return a - b;
+      })[0];
+      const normalized = {
         ...plan,
+        ...(priceByRegion ? {
+          priceByRegion,
+          priceMonthly: defaultPrice?.monthly || null,
+          priceHourly: defaultPrice?.hourly || null
+        } : {}),
+        priceCurrency: currency
+      };
+      const metrics = planMetrics(normalized);
+      return {
+        ...normalized,
         ...metrics,
-        priceCurrency: currency,
+        priceByRegion,
         meetsMinimum: metrics.vcpus >= MINIMUM_NODE.vcpus &&
           metrics.memoryGb >= MINIMUM_NODE.memoryGb &&
           metrics.diskGb >= MINIMUM_NODE.diskGb
       };
     })
-    .filter(plan => plan.meetsMinimum && (plan.monthly > 0 || plan.hourly > 0))
+    .filter(plan => plan.meetsMinimum &&
+      (plan.priceByRegion
+        ? Object.values(plan.priceByRegion).some(price => price.monthly > 0 || price.hourly > 0)
+        : plan.monthly > 0 || plan.hourly > 0))
     .slice(0, 100);
   return { regions, plans: eligiblePlans };
 }
@@ -368,7 +393,7 @@ export async function POST(request) {
       }, 409);
     }
 
-    const metrics = planMetrics(selectedPlan);
+    const metrics = planMetrics(selectedPlan, regionId);
     if (metrics.vcpus < MINIMUM_NODE.vcpus || metrics.memoryGb < MINIMUM_NODE.memoryGb || metrics.diskGb < MINIMUM_NODE.diskGb) {
       return json({
         accepted: false,
