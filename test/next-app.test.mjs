@@ -179,6 +179,15 @@ test("provider connections are visible in the workspace, restorable and manually
   assert.match(wizard, /Kaggle provides temporary notebook sessions/);
   assert.match(header, /connectedProviders/);
   assert.match(header, /Provider connections/);
+  assert.match(header, /New deployment/);
+  assert.match(header, /aria-current/);
+  assert.match(header, /aria-label="Breadcrumb"/);
+  assert.match(header, /role={menuOpen \? "dialog" : undefined}/);
+  const navigationCss = await fs.readFile(path.join(root, "app/globals.css"), "utf8");
+  assert.match(navigationCss, /\.eve-nav-link\.is-active/);
+  assert.match(navigationCss, /\.eve-create-link/);
+  assert.match(navigationCss, /@media \(max-width: 1099px\)/);
+  assert.match(navigationCss, /html\.dark \.eve-sidebar/);
   assert.doesNotMatch(wizard, /kaggleCredentialsRef|credentialsForAction/);
 });
 
