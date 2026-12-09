@@ -34,6 +34,6 @@ test("EVE Intelligence consistently uses the Evechain mark without a separate AI
 
   const search = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
   assert.match(search, /EVE Intelligence/);
-  assert.match(search, /evechain-mark\.svg/);
+  assert.match(search, /<Bot size=/);
   assert.doesNotMatch(search, /eve-intelligence-ai\.svg/);
 });
