@@ -464,7 +464,9 @@ test("Kaggle session actions use the saved account credential and remain account
 
 test("Eve Intelligence is a persistent multi-provider chat with account-scoped memory", async () => {
   const chat = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
+  const sidebar = await fs.readFile(path.join(root, "app/components/site-header.tsx"), "utf8");
   const route = await fs.readFile(path.join(root, "app/api/intelligence/chat/route.js"), "utf8");
+  const sessions = await fs.readFile(path.join(root, "app/api/intelligence/sessions/route.js"), "utf8");
   const ai = await fs.readFile(path.join(root, "lib/eve-ai.mjs"), "utf8");
   const persona = await fs.readFile(path.join(root, "lib/eve-persona.mjs"), "utf8");
   const migration = await fs.readFile(path.join(root, "migrations/0009_eve_ai.sql"), "utf8");
@@ -481,7 +483,16 @@ test("Eve Intelligence is a persistent multi-provider chat with account-scoped m
   assert.match(route, /forget/i);
   assert.match(ai, /DEFAULT_ORDER = \["gemini", "cloudflare"\]/);
   assert.doesNotMatch(ai, /grok|cohere/i);
-  assert.match(chat, /Eve Intelligence connected/);
+  assert.doesNotMatch(chat, /New chat|Eve Intelligence connected|Recent Eve conversations|RECENT/);
+  assert.match(chat, /sessionLocked/);
+  assert.match(chat, /conversationId: null/);
+  assert.match(chat, /Close search session/);
+  assert.match(chat, /api\/intelligence\/sessions/);
+  assert.match(sidebar, /Session history/);
+  assert.match(sidebar, /eve-intelligence-open-session/);
+  assert.match(sessions, /INSERT INTO eve_ai_conversations/);
+  assert.match(sessions, /INSERT INTO eve_ai_messages/);
+  assert.match(route, /This Eve session is complete/);
   assert.doesNotMatch(chat, /Grok|Cohere/);
   assert.match(persona, /persistent AI intelligence of Evechain/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS eve_ai_conversations/);
