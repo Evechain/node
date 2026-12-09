@@ -22,7 +22,7 @@
   ],
   "ai": {
     "binding": "AI",
-    "remote": false
+    "remote": true
   },
   "previews": {
     "d1_databases": [
