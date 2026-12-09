@@ -94,7 +94,7 @@ test("the twenty-one-provider compute showcase is progressive and appears in one
   assert.ok(deployWorkspace.includes("/api/deployments?limit=10"));
   assert.ok(deployWorkspace.includes("/api/deployment/capabilities"));
   assert.ok(deployWorkspace.includes("setInterval"));
-  assert.ok(deployWorkspace.includes("Check launch readiness"));
+  assert.ok(deployWorkspace.includes("Run a node on "));
   assert.ok(deployWorkspace.includes("noServerCreated"));
   assert.ok(deployWorkspace.includes("chargesIncurred"));
   assert.ok(dashboard.includes("Browse VPS providers"));
