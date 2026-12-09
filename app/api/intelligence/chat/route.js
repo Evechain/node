@@ -212,15 +212,20 @@ export async function POST(request) {
     if (conversationId && !conversation) {
       return Response.json({ error: "That conversation is no longer available. Start a new session." }, { status: 404 });
     }
+    let savedQuestionAlreadyExists = false;
     if (conversation) {
       const existingUserMessage = await env.DB.prepare(
-        "SELECT id FROM eve_ai_messages WHERE account_id=? AND conversation_id=? AND role='user' LIMIT 1"
+        "SELECT id,content FROM eve_ai_messages WHERE account_id=? AND conversation_id=? AND role='user' ORDER BY created_at ASC LIMIT 1"
       ).bind(account.id, conversationId).first();
-      if (existingUserMessage) {
+      const existingAssistantMessage = await env.DB.prepare(
+        "SELECT id FROM eve_ai_messages WHERE account_id=? AND conversation_id=? AND role='assistant' LIMIT 1"
+      ).bind(account.id, conversationId).first();
+      if (existingAssistantMessage || (existingUserMessage && existingUserMessage.content !== message)) {
         return Response.json({
           error: "This Eve session is complete. Close it and start a new search."
         }, { status: 409 });
       }
+      savedQuestionAlreadyExists = Boolean(existingUserMessage);
     }
     if (!conversation) {
       conversationId = crypto.randomUUID();
@@ -231,7 +236,9 @@ export async function POST(request) {
       conversation = { id: conversationId, title };
     }
 
-    await saveMessage(env.DB, { id: crypto.randomUUID(), conversationId, accountId: account.id, role: "user", content: message, now });
+    if (!savedQuestionAlreadyExists) {
+      await saveMessage(env.DB, { id: crypto.randomUUID(), conversationId, accountId: account.id, role: "user", content: message, now });
+    }
 
     const remember = message.match(/^remember\s*:\s*([\s\S]+)$/i);
     const forget = message.match(/^forget\s*:\s*([\s\S]+)$/i);
