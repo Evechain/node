@@ -14,6 +14,7 @@ type DaytonaSandbox = {
   sandboxClass?: string | null;
   region?: string | null;
   cpu?: number | string | null;
+  vcpus?: number | string | null;
   memory?: number | string | null;
   disk?: number | string | null;
   createdAt?: string | null;
@@ -127,7 +128,7 @@ export default function DaytonaSandboxManager({ initialSandboxes = [], defaultIm
 
       <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
         <p className="flex items-center gap-2 text-xs font-semibold text-amber-950"><AlertTriangle size={14}/> Credit and runtime limits</p>
-        <p className="mt-1 text-[11px] leading-5 text-amber-900">Starter advertises a one-time $200 compute credit with no payment card required to start. It is not a monthly allowance. Starter sessions are limited to one hour; usage after available credits may be billed per second. Daytona says stopped sandboxes do not consume compute and disk is free; attached volumes may be billed separately. Stop or delete compute you are not using.</p>
+        <p className="mt-1 text-[11px] leading-5 text-amber-900">Starter advertises a one-time $200 compute credit with no payment card required to start. It is not a monthly allowance. Evechain configures each persistent sandbox to pause after one hour, so you can resume it with its disk preserved. Starter sessions are limited to one hour; usage after available credits may be billed per second. Daytona says stopped sandboxes do not consume compute and disk is free; attached volumes may be billed separately. Stop or delete compute you are not using.</p>
       </div>
 
       <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
@@ -179,7 +180,7 @@ export default function DaytonaSandboxManager({ initialSandboxes = [], defaultIm
                       <span className={running ? "font-semibold text-emerald-700" : "font-semibold text-slate-600"}>{statusLabel(sandbox.status)}</span>
                       {sandbox.snapshot ? <span>· {sandbox.snapshot}</span> : null}
                       {sandbox.region ? <span>· {sandbox.region}</span> : null}
-                      {sandbox.cpu ? <span>· {sandbox.cpu} CPU</span> : null}
+                      {sandbox.vcpus ? <span>· {sandbox.vcpus} vCPU</span> : null}
                       {sandbox.memory ? <span>· {sandbox.memory} RAM</span> : null}
                     </div>
                   </div>
