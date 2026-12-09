@@ -223,9 +223,9 @@ export default function DashboardPanel() {
   return (
     <>
       <OperationOverlay
-        status={error ? "error" : loading || refreshing ? "running" : null}
-        title={error ? "Dashboard data unavailable" : loading ? "Loading dashboard" : "Refreshing dashboard"}
-        message={error || (loading ? "I'm loading your providers, deployments and network readiness." : "I'm updating your workspace overview.")}
+        status={error ? "error" : null}
+        title="Dashboard data unavailable"
+        message={error}
         actionLabel={error ? "Retry" : undefined}
         onAction={() => void load(true)}
         onDismiss={() => setError("")}
@@ -234,7 +234,7 @@ export default function DashboardPanel() {
         <header className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-5">
           <div>
             <h1 className="font-display text-2xl font-semibold tracking-[-.04em] text-slate-950 sm:text-3xl">Dashboard</h1>
-            <p className="mt-1 text-[10px] text-slate-500">{updatedAt ? "Updated " + formatDate(updatedAt) : "Workspace overview"}</p>
+            <p className="mt-1 text-[10px] text-slate-500">{loading ? "Loading workspace data…" : updatedAt ? "Updated " + formatDate(updatedAt) : "Workspace overview"}</p>
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => void load(true)} disabled={refreshing} aria-label="Refresh dashboard" className="grid size-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-50">

@@ -491,11 +491,11 @@ export default function DeploymentCenter() {
     ? [failedPreflight[1].code, failedPreflight[1].error, ...(failedPreflight[1].blockers || [])].filter(Boolean).join("\n")
     : "";
   const overlayHasError = Boolean(selectedError || failedPreflight || error || historyError);
-  const overlayStatus = activePreflight || loading || refreshing ? "running" : overlayHasError ? "error" : null;
+  const overlayStatus = activePreflight ? "running" : overlayHasError ? "error" : null;
   const overlayTitle = selectedError?.title
-    || (activePreflight ? "Checking provider readiness" : loading ? "Loading deployment operations" : failedPreflight ? (failedPreflightProvider?.name || "Provider") + " check needs attention" : error ? "Deployment readiness unavailable" : historyError ? "Deployment history unavailable" : "Refreshing deployments");
+    || (activePreflight ? "Checking provider readiness" : failedPreflight ? (failedPreflightProvider?.name || "Provider") + " check needs attention" : error ? "Deployment readiness unavailable" : historyError ? "Deployment history unavailable" : "Deployment needs attention");
   const overlayMessage = selectedError?.message
-    || (activePreflight ? activePreflight[1].error || "I'm checking this provider's launch requirements." : loading ? "I'm loading your deployment records, network readiness and provider activity." : failedPreflightMessage || error || historyError || "I'm refreshing your deployment history and checking live readiness.");
+    || (activePreflight ? activePreflight[1].error || "I'm checking this provider's launch requirements." : failedPreflightMessage || error || historyError);
 
   function openDeployments(filter: StatusFilter = "all") {
     setStatusFilter(filter);
@@ -725,7 +725,9 @@ export default function DeploymentCenter() {
       <main id="main-content" className="mx-auto w-full max-w-[1580px] px-4 pb-16 pt-7 sm:px-7 lg:px-10 lg:pt-10">
         <header className="mb-6 flex items-center justify-between gap-3 border-b border-slate-200 pb-5">
           <h1 className="font-display text-2xl font-semibold tracking-[-.04em] text-slate-950 sm:text-3xl">Deployments</h1>
-          <span className="text-[10px] font-medium tabular-nums text-slate-400">{deployments.length} records</span>
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-medium tabular-nums text-slate-400">
+            {loading ? <><LoaderCircle size={11} className="animate-spin"/> Loading records</> : deployments.length + " records"}
+          </span>
         </header>
 
         <nav aria-label="Deployment workspace sections" className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200">

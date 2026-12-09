@@ -326,15 +326,13 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
   return (
     <>
       <OperationOverlay
-        status={loading || creatingDeployment || checkingProvider ? "running" : launchError || launchResultError || error ? "error" : null}
-        title={loading ? "Loading cloud providers" : creatingDeployment ? "Creating your node server" : checkingProvider ? "Checking provider readiness" : launchError || launchResultError ? "Provider check needs attention" : "Live data unavailable"}
-        message={loading
-          ? "I'm loading your connected providers, saved accounts and available node deployment options."
-          : creatingDeployment
-            ? "I've sent the server request to your connected provider and I'm waiting for its response."
-            : checkingProvider
-              ? "I'm checking account access, available regions, machine plans and node launch requirements."
-              : launchError || launchResultError || error}
+        status={creatingDeployment || checkingProvider ? "running" : launchError || launchResultError || error ? "error" : null}
+        title={creatingDeployment ? "Creating your node server" : checkingProvider ? "Checking provider readiness" : launchError || launchResultError ? "Provider check needs attention" : "Live data unavailable"}
+        message={creatingDeployment
+          ? "I've sent the server request to your connected provider and I'm waiting for its response."
+          : checkingProvider
+            ? "I'm checking account access, available regions, machine plans and node launch requirements."
+            : launchError || launchResultError || error}
         onDismiss={() => {
           if (launchError) setLaunchError("");
           else if (launchResultError) setLaunchResult(current => current ? { ...current, error: "" } : current);

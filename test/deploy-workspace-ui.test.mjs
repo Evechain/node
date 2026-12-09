@@ -50,9 +50,28 @@ test("EVE operation feedback uses a draggable intelligence sheet and embedded di
   assert.match(overlay, /eve-error-field/);
   assert.match(overlay, /aria-label="Copy complete error details"/);
   assert.match(overlay, /variant = "standard"/);
+  assert.match(overlay, /intelligenceMode \? "EVE INTELLIGENCE" : "EVECHAIN OPERATIONS"/);
+  assert.match(overlay, /intelligenceMode \? \(/);
   assert.doesNotMatch(overlay, /eve-intelligence-orbit|eve-intelligence-visual|toast-progress-fill|Operation in progress/);
   const search = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
   assert.match(search, /<OperationOverlay\s+variant="intelligence"/);
+  assert.match(search, /status=\{webResearchBusy \? "running"/);
+
+  const pageLoader = await fs.readFile(path.join(root, "app/components/evechain-loader.tsx"), "utf8");
+  const routeLoading = await fs.readFile(path.join(root, "app/loading.tsx"), "utf8");
+  const dashboard = await fs.readFile(path.join(root, "app/components/dashboard-panel.tsx"), "utf8");
+  const deploy = await fs.readFile(path.join(root, "app/components/deploy-workspace.tsx"), "utf8");
+  const deployments = await fs.readFile(path.join(root, "app/components/deployment-center.tsx"), "utf8");
+  const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
+  const providerConnections = await fs.readFile(path.join(root, "app/components/provider-connections-panel.tsx"), "utf8");
+  assert.match(pageLoader, /LoaderCircle/);
+  assert.doesNotMatch(pageLoader, /evechain-mark\.svg|evechain-loading-orbit/);
+  assert.match(routeLoading, /Loading page…/);
+  assert.doesNotMatch(dashboard, /status=\{error \? "error" : loading \|\| refreshing \? "running"/);
+  assert.doesNotMatch(deploy, /status=\{loading \|\| creatingDeployment/);
+  assert.doesNotMatch(deployments, /activePreflight \|\| loading \|\| refreshing/);
+  assert.doesNotMatch(wizard, /status=\{catalogLoading \|\| loading/);
+  assert.doesNotMatch(providerConnections, /status=\{busy \|\| loading/);
 
   assert.match(styles, /@keyframes eve-sheet-arrive/);
   assert.match(styles, /@keyframes eve-generation-sweep/);

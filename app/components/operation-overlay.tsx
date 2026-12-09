@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import {
+  Activity,
   Bot,
   LoaderCircle,
   Check,
@@ -84,6 +85,8 @@ export default function OperationOverlay({
   const running = status === "running";
   const failed = status === "error";
   const completed = status === "success";
+  const intelligenceMode = variant === "intelligence";
+  const identityLabel = intelligenceMode ? "EVE INTELLIGENCE" : "EVECHAIN OPERATIONS";
   const tone = {
     border: "border-slate-200 dark:border-slate-800",
     eyebrow: "text-slate-600 dark:text-slate-300",
@@ -192,11 +195,13 @@ export default function OperationOverlay({
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-4 pb-4 pt-2 dark:border-slate-800 sm:gap-4 sm:px-7 sm:pb-5">
           <div className="flex min-w-0 items-start gap-3 sm:gap-4">
             <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-slate-950 text-white shadow-lg shadow-slate-950/10 ring-1 ring-slate-800 dark:bg-white dark:text-slate-950 dark:ring-slate-600 sm:size-14 sm:rounded-[19px]">
-              <Bot size={25} strokeWidth={1.7} aria-hidden="true"/>
+              {intelligenceMode
+                ? <Bot size={25} strokeWidth={1.7} aria-hidden="true"/>
+                : <Activity size={25} strokeWidth={1.7} aria-hidden="true"/>}
             </span>
             <div className="min-w-0 pt-0.5">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[9px] font-extrabold tracking-[.2em] text-slate-900 dark:text-white sm:text-[10px]">EVE INTELLIGENCE</span>
+                <span className="text-[9px] font-extrabold tracking-[.2em] text-slate-900 dark:text-white sm:text-[10px]">{identityLabel}</span>
                 <span className={"rounded-full border px-2 py-1 text-[8px] font-extrabold tracking-[.12em] " + tone.eyebrow + " " + tone.field}>{tone.status}</span>
               </div>
               <h2 id="eve-operation-title" className="mt-1.5 break-words text-lg font-semibold tracking-[-.035em] text-slate-950 dark:text-white sm:mt-2 sm:text-2xl">{title}</h2>
@@ -218,7 +223,7 @@ export default function OperationOverlay({
 
         <div className="eve-operation-content flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-5 sm:px-7 sm:py-6">
           {running ? (
-            variant === "intelligence" ? (
+            intelligenceMode ? (
               <div className="mx-auto flex w-full max-w-[700px] flex-col items-center py-2 text-center sm:py-4">
                 <div className="eve-generation-preview" role="img" aria-label="EVE Intelligence is preparing an answer">
                   <span className="eve-generation-light eve-generation-light-one"/>
@@ -279,7 +284,9 @@ export default function OperationOverlay({
 
         {(actionLabel && onAction) || completed ? (
           <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/90 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/70 sm:px-7 sm:py-4">
-            <span className="inline-flex items-center gap-2 text-[9px] font-extrabold tracking-[.15em] text-slate-500"><Bot size={14}/> EVE INTELLIGENCE</span>
+            <span className="inline-flex items-center gap-2 text-[9px] font-extrabold tracking-[.15em] text-slate-500">
+              {intelligenceMode ? <Bot size={14}/> : <Activity size={14}/>} {identityLabel}
+            </span>
             <div className="flex items-center gap-2">
               {actionLabel && onAction ? (
                 <button

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, CheckCircle2, ExternalLink, Info, LockKeyhole, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, ExternalLink, Info, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import OperationOverlay from "./operation-overlay";
@@ -268,19 +268,16 @@ export default function DeployWizard() {
   return (
     <>
       <OperationOverlay
-        status={catalogLoading || loading ? "running" : error ? "error" : null}
-        title={catalogLoading
-          ? "Loading provider connections"
-          : loading
-            ? selected?.connected && !editingCredential ? "Disconnecting provider" : "Verifying provider connection"
-            : "Provider connection failed"}
-        message={catalogLoading
-          ? "I'm loading your connected provider accounts and checking which provider you can manage."
-          : loading
-            ? "I'm securely checking the provider account and updating your saved connection."
-            : error}
+        status={loading ? "running" : error ? "error" : null}
+        title={loading
+          ? selected?.connected && !editingCredential ? "Disconnecting provider" : "Verifying provider connection"
+          : "Provider connection failed"}
+        message={loading
+          ? "I'm securely checking the provider account and updating your saved connection."
+          : error}
         onDismiss={() => setError("")}
       />
+      {catalogLoading ? <p className="mb-4 inline-flex items-center gap-2 text-[11px] text-slate-500" role="status"><LoaderCircle size={13} className="animate-spin"/> Loading provider accounts and launch checks…</p> : null}
       <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
         <section id="provider-connection" className="min-w-0 scroll-mt-24">
           {!selected ? <div className="border-y border-slate-200 px-4 py-9 sm:px-6">

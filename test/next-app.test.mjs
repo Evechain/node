@@ -80,9 +80,9 @@ test("the twenty-two-provider compute showcase is progressive and appears in one
   const deployWorkspace = await fs.readFile(path.join(root, "app/components/deploy-workspace.tsx"), "utf8");
   const dashboard = await fs.readFile(path.join(root, "app/components/dashboard-panel.tsx"), "utf8");
   const adapters = await fs.readFile(path.join(root, "lib/cloud-providers-extra.mjs"), "utf8");
-  assert.ok(loader.includes("evechain-mark.svg"));
-  assert.ok(css.includes("backdrop-filter: blur"));
-  assert.ok(css.includes("evechain-loader-spin"));
+  assert.match(loader, /LoaderCircle/);
+  assert.doesNotMatch(loader, /evechain-mark\.svg|evechain-loading-orbit/);
+  assert.doesNotMatch(css, /evechain-loading-overlay|evechain-loader-spin/);
   assert.ok(directory.includes('item.group === "providers" && item.integrated === true'));
   assert.ok(directory.includes("Connect to Evechain"));
   assert.ok(directory.includes("View more providers"));

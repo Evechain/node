@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, CircleAlert, Unplug } from "lucide-react";
+import { CheckCircle2, CircleAlert, LoaderCircle, Unplug } from "lucide-react";
 import ProviderLogo from "./provider-logo";
 import { Button } from "./ui/button";
 import OperationOverlay from "./operation-overlay";
@@ -64,13 +64,11 @@ export default function ProviderConnectionsPanel() {
 
   return <>
     <OperationOverlay
-      status={busy || loading ? "running" : error ? "error" : notice ? "success" : null}
-      title={busy ? "Disconnecting provider" : loading ? "Loading provider accounts" : error ? "Provider connection unavailable" : "Provider disconnected"}
+      status={busy ? "running" : error ? "error" : notice ? "success" : null}
+      title={busy ? "Disconnecting provider" : error ? "Provider connection unavailable" : "Provider disconnected"}
       message={busy
         ? "I'm removing this provider connection from your account and refreshing your workspace."
-        : loading
-          ? "I'm loading the provider accounts saved to your Evechain workspace."
-          : error || notice}
+        : error || notice}
       onDismiss={() => {
         setError("");
         setNotice("");
@@ -82,6 +80,7 @@ export default function ProviderConnectionsPanel() {
         <p className="text-[10px] font-bold uppercase tracking-[.16em] text-blue-700">Your workspace</p>
         <h2 id="connected-providers-title" className="mt-2 text-lg font-semibold tracking-tight text-slate-950">Connected provider accounts</h2>
         <p className="mt-1 text-xs leading-5 text-slate-500">These connections belong to your Evechain account and remain available when you sign out and return.</p>
+        {loading ? <p className="mt-2 inline-flex items-center gap-1.5 text-[10px] text-slate-400" role="status"><LoaderCircle size={11} className="animate-spin"/> Loading connected accounts…</p> : null}
       </div>
       <Link href="/providers" className="text-xs font-semibold text-blue-700 hover:text-blue-900">Connect another provider</Link>
     </div>
