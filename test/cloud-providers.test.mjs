@@ -245,7 +245,8 @@ test("Daytona v2 project keys authenticate against the v2 API and create Linux s
       assert.equal(body.wait_seconds, 0);
       assert.match(body.name, /^evechain-[a-f0-9]{20}$/);
       assert.equal(body.idempotency_key, body.name);
-      assert.equal(options.headers["x-daytona-region"], "us-east");
+      assert.equal(body.region_id, "us-east");
+      assert.equal(options.headers["x-daytona-region"], undefined);
       return Response.json({
         id: sandboxId,
         name: body.name,
@@ -266,6 +267,10 @@ test("Daytona v2 project keys authenticate against the v2 API and create Linux s
         region: "us-east",
         resources: { cpu: 2, memory: 8, disk: 80 }
       });
+    }
+    if (parsed.pathname === "/sandboxes/" + sandboxId + "/resume" && method === "POST") {
+      sandboxState = "started";
+      return Response.json({});
     }
     if (parsed.pathname === "/sandboxes/" + sandboxId + "/start" && method === "POST") {
       sandboxState = "started";
