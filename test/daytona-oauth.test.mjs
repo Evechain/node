@@ -43,6 +43,17 @@ class MemoryD1 {
               if (row?.account_id === accountId) row.interval_seconds = intervalSeconds;
               return { meta: { changes: row?.account_id === accountId ? 1 : 0 } };
             }
+            if (sql.startsWith("DELETE FROM evechain_daytona_device_flows WHERE expires_at<=")) {
+              const [now] = values;
+              let changes = 0;
+              for (const [flowId, row] of db.flows.entries()) {
+                if (Number(row.expires_at) <= Number(now)) {
+                  db.flows.delete(flowId);
+                  changes += 1;
+                }
+              }
+              return { meta: { changes } };
+            }
             if (sql.startsWith("DELETE FROM evechain_daytona_device_flows")) {
               const [flowId, accountId] = values;
               const row = db.flows.get(flowId);
