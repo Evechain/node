@@ -386,9 +386,9 @@ export default function SearchPanel() {
     <>
       <OperationOverlay
         status={webResearchBusy ? "running" : webResearchError ? "error" : null}
-        title={webResearchBusy ? "EVE is analysing public sources" : "EVE analysis could not be completed"}
+        title={webResearchBusy ? "I'm analysing this for you" : "I couldn't complete this analysis"}
         message={webResearchBusy
-          ? "EVE is checking relevant public sources, comparing the information and preparing a verified analysis for:\\n\\n" + submittedQuery
+          ? "I'm checking relevant public sources, comparing the information and preparing a verified analysis for:\\n\\n" + submittedQuery
           : webResearchError}
         actionLabel={webResearchError ? "Retry analysis" : undefined}
         onAction={() => void runWebResearch(submittedQuery)}
@@ -403,8 +403,8 @@ export default function SearchPanel() {
       <div className="eve-intelligence-scroll">
         <div className="eve-intelligence-shell">
           <header className="eve-intelligence-heading">
-            <span className="eve-intelligence-brand-mark" aria-label="Evechain">
-              <img src="/evechain-mark.svg" width="30" height="30" alt="Evechain" />
+            <span className="eve-intelligence-brand-mark" aria-label="Eve Intelligence bot">
+              <Bot size={27} strokeWidth={1.75} aria-hidden="true"/>
             </span>
             <div className="min-w-0">
               <p className="mb-1 text-[9px] font-bold uppercase tracking-[.18em] text-blue-700 dark:text-blue-300">Search</p>
@@ -440,7 +440,7 @@ export default function SearchPanel() {
                           : "No exact matches for “" + query.trim() + "”"}
                   </h2>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {knowledgeAnswer ? "Reference documentation for this concept." : definitionQuestion ? "Eve is checking reliable sources for this topic." : matchingResults.length ? "Ranked by title relevance, related terms and query coverage." : "Try a provider name, a shorter phrase or one of the suggested searches below."}
+                    {knowledgeAnswer ? "Reference documentation for this concept." : definitionQuestion ? "I'm checking reliable sources for this topic." : matchingResults.length ? "Ranked by title relevance, related terms and query coverage." : "Try a provider name, a shorter phrase or one of the suggested searches below."}
                   </p>
                 </div>
                 {!definitionQuestion && (
@@ -697,7 +697,7 @@ export default function SearchPanel() {
           {isThinking ? (
             <div className="eve-intelligence-thinking" role="status" aria-live="polite">
               <LoaderCircle size={13} className="animate-spin" aria-hidden="true"/>
-              <span>Eve is thinking through your question…</span>
+              <span>I'm thinking through your question…</span>
               <span className="eve-intelligence-thinking-hint">Press Enter or tap search to get the answer</span>
             </div>
           ) : null}
