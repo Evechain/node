@@ -154,7 +154,7 @@ test("provider credentials are verified then stored only as account-scoped encry
   assert.match(route, /readLimitedJson\(request,24576\)/);
   assert.match(route, /credentials\.length>16384/);
   assert.match(route, /inspectProvider\(provider,credentials,\{apiVersion\}\)/);
-  assert.match(route, /saveProviderConnection\(env\.DB,env,account\.id,provider,credentials/);
+  assert.match(route, /saveProviderConnection\([\s\S]*env\.DB,env,account\.id,provider,credentials[\s\S]*result\.apiVersion/);
   assert.match(vault, /AES-GCM/);
   assert.match(vault, /additionalData:\s*associatedData\(accountId, provider\)/);
   assert.match(vault, /credential_ciphertext/);
