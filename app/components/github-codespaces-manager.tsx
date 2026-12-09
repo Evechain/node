@@ -115,7 +115,7 @@ export default function GitHubCodespacesManager({
       if (!response.ok) throw new Error(data.error || "Saved deployment status could not be restored.");
       if (!active || !data.job) return;
       setJob(data.job as DeploymentJob);
-      setSelectedName(current => current || data.job.codespaceName);
+      setSelectedName(data.job.codespaceName);
     }).catch(cause => {
       if (active) setError(cause instanceof Error ? cause.message : "Saved deployment status could not be restored.");
     });
@@ -164,17 +164,6 @@ export default function GitHubCodespacesManager({
     } finally {
       setRefreshing(false);
     }
-  }
-
-  async function refreshJob(name: string) {
-    const response = await fetch(
-      "/api/providers/github-codespaces/deploy?codespaceName=" + encodeURIComponent(name),
-      { cache: "no-store", headers: { accept: "application/json" } }
-    );
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "Deployment status could not be refreshed.");
-    if (data.job) setJob(data.job as DeploymentJob);
-    else setJob(null);
   }
 
   async function deployNode() {
