@@ -6,21 +6,28 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-test("EVE Intelligence is clearly presented as Search without a mobile topbar search icon", async () => {
+test("EVE Intelligence presents the hybrid workspace and uses the existing workspace search UI", async () => {
   const header = await fs.readFile(path.join(root, "app/components/site-header.tsx"), "utf8");
-  const searchPage = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
+  const page = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
   const css = await fs.readFile(path.join(root, "app/globals.css"), "utf8");
 
   assert.match(header, /label: "Search", subtitle: "EVE Intelligence", icon: Search/);
-  assert.match(header, /Search with EVE Intelligence/);
-  assert.match(header, /EVE Intelligence · Search/);
-  assert.match(header, /href: "\/search"/);
+  assert.ok(header.includes('href: "/search"'));
+  assert.match(page, /EVE INTELLIGENCE/);
+  assert.match(page, /shouldAskEve/);
+  assert.match(page, /api\/intelligence\/chat/);
+  assert.match(page, /New chat/);
+  assert.match(page, /Recent Eve conversations/);
+  assert.match(page, /publicResearch/);
+  assert.match(css, /\.eve-intelligence-composer/);
+  assert.match(css, /\.eve-intelligence-results/);
+});
 
-  assert.match(searchPage, /EVE INTELLIGENCE/);
-  assert.match(searchPage, /EVE Intelligence/);
-  assert.match(searchPage, /Search Evechain, providers and documentation\./);
-
-  assert.match(css, /@media \(max-width: 767px\)\s*\{\s*\.eve-global-search\s*\{\s*display:\s*none\s*!important;\s*\}\s*\}/);
-  assert.match(css, /\.eve-nav-link\.has-subtitle/);
-  assert.match(css, /\.eve-nav-subtext/);
+test("workspace search is the single Eve intelligence route", async () => {
+  const page = await fs.readFile(path.join(root, "app/search/page.tsx"), "utf8");
+  const oldWorkspaceRoute = await fs.readFile(path.join(root, "app/search/workspace/page.tsx"), "utf8");
+  assert.match(page, /import SearchPanel/);
+  assert.match(page, /return <SearchPanel \/>/);
+  assert.match(oldWorkspaceRoute, /redirect/);
+  assert.match(oldWorkspaceRoute, /\/search/);
 });

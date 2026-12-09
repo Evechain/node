@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { shouldResearchPublicWeb } from "../lib/intelligence-routing.mjs";
+import { shouldAskEve, shouldResearchPublicWeb } from "../lib/intelligence-routing.mjs";
 
 test("Eve keeps clear workspace actions and high-confidence local searches on the local index", () => {
   assert.equal(shouldResearchPublicWeb("Connect a VPS provider", [{ score: 54 }]), false);
@@ -25,4 +25,15 @@ test("Eve does not start public research for empty text or ordinary search phras
   assert.equal(shouldResearchPublicWeb("Ethereum", []), true);
   assert.equal(shouldResearchPublicWeb("free VPS no card", [{ score: 45 }]), false);
   assert.equal(shouldResearchPublicWeb("cloud providers", [{ score: 38 }]), false);
+});
+
+
+test("Eve uses the local index for navigation and reasoning for questions or unmatched topics", () => {
+  assert.equal(shouldAskEve("Cloud providers", [{ score: 42 }]), false);
+  assert.equal(shouldAskEve("Open the Node Console", [{ score: 48 }]), false);
+  assert.equal(shouldAskEve("Connect a VPS provider", [{ score: 54 }]), false);
+  assert.equal(shouldAskEve("How do I create an Evechain node?", [{ score: 38 }]), true);
+  assert.equal(shouldAskEve("Compare cloud hosting options", [{ score: 32 }]), true);
+  assert.equal(shouldAskEve("Help me debug this deployment", []), true);
+  assert.equal(shouldAskEve("Ethereum", []), true);
 });

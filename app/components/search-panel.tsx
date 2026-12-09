@@ -5,13 +5,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   Activity, ArrowUpRight, BookOpen, Bot, Boxes, CheckCircle2, Cloud,
-  ExternalLink, FileText, LayoutDashboard, LoaderCircle, LockKeyhole, Network, Search,
+  ExternalLink, FileText, LayoutDashboard, LoaderCircle, LockKeyhole, Network, Plus, Search,
   Server, ShieldCheck, SlidersHorizontal, TerminalSquare, X
 } from "lucide-react";
 import OperationOverlay from "./operation-overlay";
 import { FREE_COMPUTE_CATALOG } from "../../lib/free-compute-catalog.mjs";
 import { buildIntelligenceSummary } from "../../lib/eve-intelligence-summary.mjs";
-import { shouldResearchPublicWeb } from "../../lib/intelligence-routing.mjs";
+import { shouldAskEve, shouldResearchPublicWeb } from "../../lib/intelligence-routing.mjs";
 import { getKnowledgeAnswer, isDefinitionQuestion } from "../../lib/eve-knowledge.mjs";
 
 type Category = "Workspace" | "Infrastructure" | "Operations" | "Knowledge" | "Account";
@@ -22,6 +22,9 @@ type ResearchResult = {
   sources: Array<{ id: string; title: string; publisher: string; domain: string; url: string; publishedAt: string | null; excerpt: string }>;
   coverage: { sourceCount: number; feedsChecked: number; sitemapsChecked: number; pagesRead: number; fetchedAt: string; scope: string };
 };
+type EveConversation = { id: string; title: string; createdAt: number; updatedAt: number };
+type EveChatMessage = { id: string; role: "user" | "assistant"; content: string; provider?: string | null; model?: string | null };
+type EveProviderStatus = { id: string; label: string; model: string; configured: boolean; available: boolean; cooldownUntil: number | null };
 type SearchItem = {
   title: string;
   category: Category;
@@ -238,9 +241,17 @@ export default function SearchPanel() {
   const [webResearch, setWebResearch] = useState<ResearchResult | null>(null);
   const [webResearchError, setWebResearchError] = useState("");
   const [webResearchBusy, setWebResearchBusy] = useState(false);
+  const [conversations, setConversations] = useState<EveConversation[]>([]);
+  const [conversationId, setConversationId] = useState("");
+  const [chatMessages, setChatMessages] = useState<EveChatMessage[]>([]);
+  const [eveBusy, setEveBusy] = useState(false);
+  const [eveError, setEveError] = useState("");
+  const [providerStatuses, setProviderStatuses] = useState<EveProviderStatus[]>([]);
+  const [savedMemoryCount, setSavedMemoryCount] = useState(0);
+  const activeQueryRef = useRef("");
 
-  const runWebResearch = async (question: string) => {
-    if (question.length < 3) return;
+  const runWebResearch = async (question: string): Promise<ResearchResult | null> => {
+    if (question.length < 3) return null;
     researchControllerRef.current?.abort();
     const controller = new AbortController();
     researchControllerRef.current = controller;
@@ -257,10 +268,12 @@ export default function SearchPanel() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload?.error || "EVE could not complete web research.");
       if (researchControllerRef.current === controller) setWebResearch(payload as ResearchResult);
+      return payload as ResearchResult;
     } catch (error) {
       if ((error as Error)?.name !== "AbortError" && researchControllerRef.current === controller) {
         setWebResearchError((error as Error)?.message || "EVE could not complete web research.");
       }
+      return null;
     } finally {
       if (researchControllerRef.current === controller) {
         researchControllerRef.current = null;
@@ -269,7 +282,92 @@ export default function SearchPanel() {
     }
   };
 
+  const refreshEveWorkspace = async () => {
+    try {
+      const response = await fetch("/api/intelligence/chat", { cache: "no-store" });
+      const payload = await response.json();
+      if (!response.ok) return;
+      setConversations((payload.conversations || []) as EveConversation[]);
+      setProviderStatuses((payload.providers || []) as EveProviderStatus[]);
+      setSavedMemoryCount(Array.isArray(payload.memories) ? payload.memories.length : 0);
+    } catch {}
+  };
+
+  const loadConversation = async (id: string) => {
+    const response = await fetch("/api/intelligence/chat?conversation=" + encodeURIComponent(id), { cache: "no-store" });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload?.error || "Eve could not open that conversation.");
+    const history = (payload.messages || []) as EveChatMessage[];
+    const lastUser = [...history].reverse().find(message => message.role === "user");
+    setConversationId(id);
+    setChatMessages(history);
+    setProviderStatuses(payload.providers || []);
+    setSavedMemoryCount(Array.isArray(payload.memories) ? payload.memories.length : 0);
+    if (lastUser?.content) {
+      activeQueryRef.current = lastUser.content;
+      setQuery(lastUser.content);
+      setSubmittedQuery(lastUser.content);
+      setActiveCategory("All");
+      setWebResearch(null);
+      setWebResearchError("");
+    }
+  };
+
+  const startNewChat = () => {
+    activeQueryRef.current = "";
+    researchControllerRef.current?.abort();
+    researchControllerRef.current = null;
+    setConversationId("");
+    setChatMessages([]);
+    setEveError("");
+    setQuery("");
+    setSubmittedQuery("");
+    setActiveCategory("All");
+    setWebResearch(null);
+    setWebResearchError("");
+    setWebResearchBusy(false);
+    inputRef.current?.focus();
+  };
+
+  const askEve = async (question: string, matches: Array<{ item: SearchItem; score: number }>, research: ResearchResult | null) => {
+    if (activeQueryRef.current !== question) return;
+    setEveBusy(true);
+    setEveError("");
+    try {
+      const response = await fetch("/api/intelligence/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: question,
+          conversationId: conversationId || null,
+          workspaceContext: {
+            localMatches: matches.slice(0, 8).map(({ item }) => ({
+              title: item.title, category: item.category, description: item.description, href: item.href
+            })),
+            publicResearch: research
+          }
+        })
+      });
+      const payload = await response.json();
+      if (activeQueryRef.current !== question) return;
+      if (!response.ok) throw new Error(payload?.error || "Eve could not complete this response.");
+      setConversationId(payload.conversationId || "");
+      setProviderStatuses(payload.providers || []);
+      setChatMessages(current => [
+        ...current,
+        { id: "user-" + Date.now(), role: "user", content: question },
+        { id: "assistant-" + Date.now(), role: "assistant", content: payload.answer || "", provider: payload.provider, model: payload.model }
+      ]);
+      void refreshEveWorkspace();
+    } catch (error) {
+      setEveError(error instanceof Error ? error.message : "Eve could not complete this response.");
+    } finally {
+      setEveBusy(false);
+    }
+  };
+
   useEffect(() => {
+    void refreshEveWorkspace();
     const initial = new URLSearchParams(window.location.search).get("q") || "";
     setQuery(initial);
   }, []);
@@ -314,7 +412,8 @@ export default function SearchPanel() {
       question,
       matchingResults: matches,
       knowledgeAnswer: knowledge,
-      shouldResearch: !knowledge && shouldResearchPublicWeb(question, matches)
+      shouldResearch: !knowledge && shouldResearchPublicWeb(question, matches),
+      shouldAskEve: shouldAskEve(question, matches)
     };
   }, [query]);
   const isThinking = !!query.trim() && query.trim() !== submittedQuery.trim();
@@ -356,6 +455,7 @@ export default function SearchPanel() {
       return;
     }
 
+    activeQueryRef.current = question;
     const analysis = draftAnalysis?.question === question ? draftAnalysis : null;
     const matches = analysis?.matchingResults ?? INDEX
       .map(item => ({ item, score: scoreItem(item, question) }))
@@ -370,8 +470,18 @@ export default function SearchPanel() {
     setWebResearch(null);
     setWebResearchError("");
     setWebResearchBusy(false);
+    setEveError("");
 
-    if (!knowledge && (analysis?.shouldResearch ?? shouldResearchPublicWeb(question, matches))) {
+    const needsResearch = !knowledge && (analysis?.shouldResearch ?? shouldResearchPublicWeb(question, matches));
+    const needsEve = analysis?.shouldAskEve ?? shouldAskEve(question, matches);
+    if (!needsEve) setChatMessages([]);
+    if (needsEve) {
+      void (async () => {
+        const research = needsResearch ? await runWebResearch(question) : null;
+        if (activeQueryRef.current !== question) return;
+        await askEve(question, matches, research);
+      })();
+    } else if (needsResearch) {
       void runWebResearch(question);
     }
   };
@@ -386,11 +496,11 @@ export default function SearchPanel() {
     <>
       <OperationOverlay
         variant="intelligence"
-        status={webResearchBusy ? "running" : webResearchError ? "error" : null}
-        title={webResearchBusy ? "I'm analysing this for you" : "I couldn't complete this analysis"}
+        status={webResearchBusy || eveBusy ? "running" : webResearchError ? "error" : null}
+        title={webResearchBusy ? "I'm analysing this for you" : eveBusy ? "Eve is reasoning" : "I couldn't complete this analysis"}
         message={webResearchBusy
           ? "I'm checking relevant public sources, comparing the information and preparing a verified analysis for:\n\n" + submittedQuery
-          : webResearchError}
+          : eveBusy ? "I'm combining workspace matches, account memory and available AI reasoning." : webResearchError}
         actionLabel={webResearchError ? "Retry analysis" : undefined}
         onAction={() => void runWebResearch(submittedQuery)}
         onDismiss={() => {
@@ -410,9 +520,40 @@ export default function SearchPanel() {
             <div className="min-w-0">
               <p className="mb-1 text-[9px] font-bold uppercase tracking-[.18em] text-blue-700 dark:text-blue-300">EVE INTELLIGENCE</p>
               <h1 className="font-display text-3xl font-semibold tracking-[-.045em] text-slate-950 dark:text-slate-50 sm:text-4xl">EVE Intelligence</h1>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Search Evechain, providers and documentation.</p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Search, explore and reason across Evechain in one workspace.</p>
             </div>
+            <button type="button" onClick={startNewChat}
+              className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
+              <Plus size={14}/> New chat
+            </button>
           </header>
+
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
+            <div className="flex min-w-0 items-center gap-2 text-[11px] text-slate-500">
+              <span className={"size-2 rounded-full " + (providerStatuses.some(provider => provider.available && provider.configured) ? "bg-emerald-500" : "bg-slate-300")}/>
+              <span>{providerStatuses.some(provider => provider.available && provider.configured) ? "Eve intelligence connected" : "Workspace search available"}</span>
+              {savedMemoryCount > 0 && <span>· {savedMemoryCount} saved memories</span>}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {providerStatuses.filter(provider => provider.configured).map(provider => (
+                <span key={provider.id} className="rounded-md border border-slate-200 px-2 py-1 text-[10px] text-slate-500 dark:border-slate-700">{provider.label}</span>
+              ))}
+            </div>
+          </div>
+          {conversations.length > 0 && (
+            <nav aria-label="Recent Eve conversations" className="mb-5 flex items-center gap-2 overflow-x-auto pb-2">
+              <span className="shrink-0 text-[9px] font-bold uppercase tracking-[.15em] text-slate-400">Recent</span>
+              {conversations.slice(0, 6).map(conversation => (
+                <button key={conversation.id} type="button" onClick={() => void loadConversation(conversation.id).catch(error => setEveError(error instanceof Error ? error.message : "Conversation could not be loaded."))}
+                  aria-pressed={conversationId === conversation.id}
+                  className={"max-w-48 shrink-0 truncate rounded-full border px-3 py-1.5 text-[10px] transition " + (conversationId === conversation.id
+                    ? "border-slate-400 bg-slate-100 text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
+                    : "border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900")}>
+                  {conversation.title}
+                </button>
+              ))}
+            </nav>
+          )}
 
           {!hasSubmittedQuery && !query.trim() ? (
             <section className="eve-intelligence-welcome" aria-label="Search suggestions">
@@ -504,7 +645,26 @@ export default function SearchPanel() {
                   </span>
                 </div>
 
-                {eveSummary && (
+                {eveBusy && (
+                  <div className="flex items-center gap-2 py-4 text-sm text-slate-500" role="status">
+                    <LoaderCircle size={16} className="animate-spin"/> Eve is combining workspace context and reasoning…
+                  </div>
+                )}
+                {eveError && <p className="my-3 rounded-lg border border-amber-200 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/50 dark:text-amber-200" role="alert">{eveError}</p>}
+                {chatMessages.length > 0 && (
+                  <div className="mb-4 space-y-3">
+                    {chatMessages.slice(-8).map(message => (
+                      <article key={message.id} className={"rounded-xl px-3 py-3 " + (message.role === "assistant" ? "bg-white/80 dark:bg-slate-950/40" : "bg-slate-100/80 dark:bg-slate-800/50")}>
+                        <div className="mb-1 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.12em] text-slate-400">
+                          {message.role === "assistant" ? "Eve" : "You"}{message.role === "assistant" && message.provider ? " · " + message.provider : ""}
+                        </div>
+                        <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700 dark:text-slate-200">{message.content}</p>
+                        {message.role === "assistant" && message.model && <p className="mt-2 text-[10px] text-slate-400">{message.model}</p>}
+                      </article>
+                    ))}
+                  </div>
+                )}
+                {eveSummary && !chatMessages.length && (
                   <div className="eve-intelligence-answer-context">
                     {definitionQuestion && knowledgeAnswer ? (
                       <article className="eve-intelligence-documentation">
@@ -635,7 +795,7 @@ export default function SearchPanel() {
               {!definitionQuestion && !matchingResults.length ? (
                 <div className="py-6">
                   <p className="text-center text-xs leading-6 text-slate-500">
-                    Search by a supported provider, a workspace feature or a destination such as the Node Console.
+                    I couldn't find an indexed workspace destination. Eve can still reason about this topic.
                   </p>
                 </div>
               ) : null}

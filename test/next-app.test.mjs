@@ -463,7 +463,7 @@ test("Kaggle session actions use the saved account credential and remain account
 
 
 test("Eve Intelligence is a persistent multi-provider chat with account-scoped memory", async () => {
-  const chat = await fs.readFile(path.join(root, "app/components/eve-intelligence-chat.tsx"), "utf8");
+  const chat = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
   const route = await fs.readFile(path.join(root, "app/api/intelligence/chat/route.js"), "utf8");
   const ai = await fs.readFile(path.join(root, "lib/eve-ai.mjs"), "utf8");
   const persona = await fs.readFile(path.join(root, "lib/eve-persona.mjs"), "utf8");
@@ -481,7 +481,7 @@ test("Eve Intelligence is a persistent multi-provider chat with account-scoped m
   assert.match(route, /forget/i);
   assert.match(ai, /DEFAULT_ORDER = \["gemini", "cloudflare"\]/);
   assert.doesNotMatch(ai, /grok|cohere/i);
-  assert.match(chat, /2 engines configured/);
+  assert.match(chat, /Eve intelligence connected/);
   assert.doesNotMatch(chat, /Grok|Cohere/);
   assert.match(persona, /persistent AI intelligence of Evechain/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS eve_ai_conversations/);
@@ -489,8 +489,12 @@ test("Eve Intelligence is a persistent multi-provider chat with account-scoped m
   assert.match(migration, /CREATE TABLE IF NOT EXISTS eve_ai_provider_usage/);
   assert.match(worker, /"binding": "AI"/);
   assert.match(worker, /"remote": false/);
-  assert.match(page, /EveIntelligenceChat/);
-  assert.match(workspace, /SearchPanel/);
-  assert.match(chat, /Workspace search/);
-  assert.match(chat, /Recent chats/);
+  assert.match(page, /SearchPanel/);
+  assert.match(workspace, /redirect/);
+  assert.match(chat, /New chat/);
+  assert.match(chat, /Recent Eve conversations/);
+  assert.match(chat, /shouldAskEve/);
+  assert.match(chat, /workspaceContext/);
+  assert.match(route, /cleanWorkspaceContext/);
+  assert.match(route, /formatWorkspaceContext/);
 });
