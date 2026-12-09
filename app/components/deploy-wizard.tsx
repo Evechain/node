@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, CheckCircle2, ExternalLink, Info, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, ExternalLink, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import OperationOverlay from "./operation-overlay";
