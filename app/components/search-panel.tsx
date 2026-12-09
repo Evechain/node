@@ -327,6 +327,8 @@ export default function SearchPanel() {
     activeQueryRef.current = "";
     researchControllerRef.current?.abort();
     researchControllerRef.current = null;
+    streamControllerRef.current?.abort();
+    streamControllerRef.current = null;
     sessionLockedRef.current = true;
     setSessionLocked(true);
     setWebResearchBusy(false);

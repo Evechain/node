@@ -75,7 +75,7 @@ test("Cloudflare accepts plain, nested and OpenAI-compatible Workers AI response
       systemPrompt: "You are Eve.",
       messages: [{ role: "user", content: "Say hello." }]
     });
-    assert.equal(result.ok, true);
+    assert.equal(result.ok, true, JSON.stringify(result));
     assert.equal(result.provider, "cloudflare");
     assert.ok(result.answer.endsWith("response"), result.answer);
   }
@@ -121,9 +121,9 @@ test("Cloudflare Workers AI streams text fragments as they arrive", async () => 
   const encoder = new TextEncoder();
   const resultStream = new ReadableStream({
     start(controller) {
-      controller.enqueue(encoder.encode('data: {"response":"Eve "}\\n\\n'));
-      controller.enqueue(encoder.encode('data: {"response":"is streaming."}\\n\\n'));
-      controller.enqueue(encoder.encode("data: [DONE]\\n\\n"));
+      controller.enqueue(encoder.encode('data: {"response":"Eve "}\n\n'));
+      controller.enqueue(encoder.encode('data: {"response":"is streaming."}\n\n'));
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
       controller.close();
     }
   });
@@ -137,7 +137,7 @@ test("Cloudflare Workers AI streams text fragments as they arrive", async () => 
     messages: [{ role: "user", content: "Say hello." }],
     onToken: async token => chunks.push(token)
   });
-  assert.equal(result.ok, true);
+  assert.equal(result.ok, true, JSON.stringify(result));
   assert.equal(result.provider, "cloudflare");
   assert.equal(result.answer, "Eve is streaming.");
   assert.deepEqual(chunks, ["Eve ", "is streaming."]);
@@ -147,12 +147,12 @@ test("Gemini uses its SSE streaming endpoint and forwards partial text", async (
   const originalFetch = globalThis.fetch;
   const chunks = [];
   globalThis.fetch = async (url, options) => {
-    assert.match(String(url), /:streamGenerateContent\\?alt=sse$/);
+    assert.match(String(url), /:streamGenerateContent\?alt=sse$/);
     assert.equal(options.method, "POST");
     return new Response(
-      'data: {"candidates":[{"content":{"parts":[{"text":"First "}]} }]}\\n\\n' +
-      'data: {"candidates":[{"content":{"parts":[{"text":"second"}]} }]}\\n\\n' +
-      "data: [DONE]\\n\\n",
+      'data: {"candidates":[{"content":{"parts":[{"text":"First "}]} }]}\n\n' +
+      'data: {"candidates":[{"content":{"parts":[{"text":"second"}]} }]}\n\n' +
+      "data: [DONE]\n\n",
       { headers: { "Content-Type": "text/event-stream" } }
     );
   };
@@ -163,7 +163,7 @@ test("Gemini uses its SSE streaming endpoint and forwards partial text", async (
       messages: [{ role: "user", content: "Say hello." }],
       onToken: async token => chunks.push(token)
     });
-    assert.equal(result.ok, true);
+    assert.equal(result.ok, true, JSON.stringify(result));
     assert.equal(result.provider, "gemini");
     assert.equal(result.answer, "First second");
     assert.deepEqual(chunks, ["First ", "second"]);
