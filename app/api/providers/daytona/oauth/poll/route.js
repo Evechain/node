@@ -7,12 +7,15 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 async function readFlowId(request) {
-  const length = Number(request.headers.get("content-length") || 0);
-  if (Number.isFinite(length) && length > 1024) {
+  let raw;
+  try { raw = await request.text(); } catch {
+    throw Object.assign(new Error("A Daytona authorization flow ID is required."), { status: 400 });
+  }
+  if (raw.length > 1024) {
     throw Object.assign(new Error("Request body is too large."), { status: 413 });
   }
   let body;
-  try { body = await request.json(); } catch {
+  try { body = JSON.parse(raw); } catch {
     throw Object.assign(new Error("A Daytona authorization flow ID is required."), { status: 400 });
   }
   const flowId = typeof body?.flowId === "string" ? body.flowId : "";
