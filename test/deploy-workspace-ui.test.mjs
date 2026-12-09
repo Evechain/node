@@ -52,7 +52,7 @@ test("EVE operation feedback uses a draggable intelligence sheet and embedded di
   assert.match(overlay, /variant = "standard"/);
   assert.doesNotMatch(overlay, /eve-intelligence-orbit|eve-intelligence-visual|toast-progress-fill|Operation in progress/);
   const search = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
-  assert.match(search, /<OperationOverlay\\s+variant="intelligence"/);
+  assert.match(search, /<OperationOverlay\s+variant="intelligence"/);
 
   assert.match(styles, /@keyframes eve-sheet-arrive/);
   assert.match(styles, /@keyframes eve-generation-sweep/);
