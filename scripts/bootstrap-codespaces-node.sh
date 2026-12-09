@@ -246,16 +246,23 @@ start_deployment_agent() {
 
 public_ports() {
   require_codespaces
-  command -v gh >/dev/null 2>&1 || fail "GitHub CLI is unavailable. Set ports 8787, 8080 and 9000 to Public in the Codespaces Ports panel."
-  gh codespace ports visibility 8787:public 8080:public 9000:public -c "$CODESPACE_NAME"
-  mkdir -p "$CONFIG_DIR"
-  : > "$CONFIG_DIR/public-network-enabled"
-  chmod 0600 "$CONFIG_DIR/public-network-enabled"
-  log "Requested Public visibility for Node Agent, RPC and P2P ports. Anyone with the public URLs may reach those forwarded ports."
+  if ! command -v gh >/dev/null 2>&1; then
+    log "GitHub CLI is unavailable. Core and the node can still run locally; set ports 8787, 8080 and 9000 to Public in the Codespaces Ports panel for external access."
+    report_stage running port_visibility_manual "GitHub did not expose forwarded ports automatically. The node can start, but set ports 8787, 8080 and 9000 to Public in the Codespaces Ports panel to allow external access."
+    return 0
+  fi
+  if gh codespace ports visibility 8787:public 8080:public 9000:public -c "$CODESPACE_NAME"; then
+    mkdir -p "$CONFIG_DIR"
+    : > "$CONFIG_DIR/public-network-enabled"
+    chmod 0600 "$CONFIG_DIR/public-network-enabled"
+    log "Requested Public visibility for Node Agent, RPC and P2P ports. Anyone with the public URLs may reach those forwarded ports."
+  else
+    log "GitHub did not allow automatic public port visibility. Continue with the local node and change port visibility manually if public peer access is needed."
+    report_stage running port_visibility_manual "GitHub did not allow automatic public port visibility. The node will still be created; set ports 8787, 8080 and 9000 to Public in the Codespaces Ports panel if external access is required."
+  fi
 }
 
 maybe_create_beta_node() {
-  [ -f "$CONFIG_DIR/public-network-enabled" ] || return 0
   [ -f "$AGENT_ENV" ] || return 0
   if ! grep -q '^EVECHAIN_BETA_NETWORK_ID=' "$AGENT_ENV"; then
     log "Beta node creation is blocked because canonical Beta trust material is not configured."
@@ -337,7 +344,11 @@ case "$ACTION" in
       report_stage failed node_not_running "The node identity was not left in a running state. Evechain will not mark this deployment as successful."
       exit 1
     fi
-    report_stage running node_process_started "The non-signing Beta node process has started. Peer reachability and synchronization still need live health confirmation."
+    if [ -f "$CONFIG_DIR/public-network-enabled" ]; then
+      report_stage running node_process_started "The non-signing Beta node process has started. Evechain is waiting for external peer reachability and synchronization checks."
+    else
+      report_stage running node_process_started "The non-signing Beta node process has started inside the Codespace. External peer reachability still needs public port visibility; check ports 8787, 8080 and 9000 in the Codespaces Ports panel."
+    fi
     ;;
   public-network)
     require_codespaces
