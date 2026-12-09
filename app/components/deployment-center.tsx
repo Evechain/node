@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, ArrowRight, Boxes, CheckCircle2, Circle, Cloud, Database,
-  LockKeyhole, LoaderCircle, Server, ShieldCheck, XCircle
+  Activity, AlertTriangle, ArrowDownUp, ArrowRight, ArrowUpRight, BarChart3,
+  CheckCircle2, ChevronDown, ChevronRight, Circle, Clock3, Cloud, Copy,
+  Database, Download, ExternalLink, Filter, Gauge, HardDrive, Layers3,
+  ListFilter, LoaderCircle, Radio, RefreshCw, Search, Server, ShieldCheck,
+  Signal, SlidersHorizontal, TerminalSquare, Wifi, XCircle, Zap
 } from "lucide-react";
 import LiveIndicator from "./live-indicator";
 import EvechainLoader from "./evechain-loader";
@@ -14,6 +17,8 @@ type Readiness = {
   databaseReady?: boolean;
   betaBootstrapReady?: boolean;
   provisioningEnabled?: boolean;
+  ready?: boolean;
+  checkedAt?: string;
   reason?: string;
   code?: string;
 };
@@ -35,6 +40,7 @@ type Deployment = {
   createdAt: string;
   updatedAt: string;
   completedAt?: string | null;
+  deletedAt?: string | null;
   events: DeploymentEvent[];
 };
 
@@ -44,6 +50,7 @@ type ConnectedProvider = {
   catalogMode: "plans" | "inventory" | "notebooks";
   accountLabel?: string | null;
   connectedAt?: number;
+  updatedAt?: number;
   verifiedAt?: number;
   serverProvisioning: boolean;
   canRunNode: boolean;
@@ -57,13 +64,20 @@ type LaunchFeedback = {
   providerVerified?: boolean;
   bestEffort?: boolean;
   runtimeWarning?: string | null;
+  runtimeType?: string;
   regionsAvailable?: number | null;
   machinePlansAvailable?: number | null;
   error?: string;
+  code?: string;
   checks?: PreflightCheck[];
+  blockers?: string[];
   noServerCreated?: boolean;
   chargesIncurred?: boolean;
 };
+
+type ViewTab = "overview" | "deployments" | "activity" | "providers";
+type StatusFilter = "all" | "active" | "ready" | "failed" | "deleted";
+type SortMode = "newest" | "oldest" | "progress";
 
 const NODE_STEPS = [
   { id: "validating_request", label: "Validating deployment", description: "Checking provider, region, machine size and deployment requirements" },
@@ -88,6 +102,18 @@ function stageIndex(status: string) {
   return STAGE_INDEX.get(status) ?? -1;
 }
 
+function isFailed(status: string) {
+  return status === "failed" || status === "cleanup_required";
+}
+
+function isDeleted(status: string) {
+  return status === "deleted";
+}
+
+function isActive(status: string) {
+  return status !== "ready" && !isFailed(status) && !isDeleted(status);
+}
+
 function displayStatus(status: string) {
   if (status === "ready") return "Node is live";
   if (status === "failed") return "Deployment failed";
@@ -96,9 +122,122 @@ function displayStatus(status: string) {
   return status.replaceAll("_", " ").replace(/^./, letter => letter.toUpperCase());
 }
 
-function formatDate(value: string) {
+function formatDate(value?: string | null) {
+  if (!value) return "—";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(undefined, {
+    year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+  });
+}
+
+function formatTime(value?: string | null) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleTimeString(undefined, {
+    hour: "2-digit", minute: "2-digit"
+  });
+}
+
+function timeAgo(value?: string | null) {
+  if (!value) return "No recent activity";
+  const timestamp = new Date(value).getTime();
+  if (!Number.isFinite(timestamp)) return "Recently";
+  const seconds = Math.round((timestamp - Date.now()) / 1000);
+  const absolute = Math.abs(seconds);
+  const unit = absolute < 60 ? "second" : absolute < 3600 ? "minute" : absolute < 86400 ? "hour" : "day";
+  const divisor = unit === "second" ? 1 : unit === "minute" ? 60 : unit === "hour" ? 3600 : 86400;
+  const amount = Math.round(seconds / divisor);
+  return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(amount, unit as Intl.RelativeTimeFormatUnit);
+}
+
+function statusClasses(status: string) {
+  if (status === "ready") return "border-emerald-200 bg-emerald-50 text-emerald-800";
+  if (isFailed(status)) return "border-rose-200 bg-rose-50 text-rose-800";
+  if (isDeleted(status)) return "border-slate-200 bg-slate-100 text-slate-600";
+  return "border-blue-200 bg-blue-50 text-blue-800";
+}
+
+function statusIcon(status: string) {
+  if (status === "ready") return CheckCircle2;
+  if (isFailed(status)) return XCircle;
+  if (isDeleted(status)) return Circle;
+  return LoaderCircle;
+}
+
+function csvCell(value: unknown) {
+  const text = value === null || value === undefined ? "" : String(value);
+  return "\"" + text.replaceAll("\"", "\"\"") + "\"";
+}
+
+function exportDeployments(rows: Deployment[]) {
+  const headers = [
+    "Deployment ID", "Provider", "Status", "Progress", "Region", "Plan",
+    "Provider Resource ID", "IPv4", "IPv6", "Node Agent URL",
+    "Created At", "Updated At", "Completed At", "Error Code", "Error Message"
+  ];
+  const lines = [
+    headers.map(csvCell).join(","),
+    ...rows.map(row => [
+      row.id, row.provider, row.status, row.progress, row.region, row.plan,
+      row.providerResourceId, row.publicIpv4, row.publicIpv6, row.nodeAgentUrl,
+      row.createdAt, row.updatedAt, row.completedAt, row.errorCode, row.errorMessage
+    ].map(csvCell).join(","))
+  ];
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "evechain-deployments-" + new Date().toISOString().slice(0, 10) + ".csv";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
+function StatCard({
+  label, value, detail, icon: Icon, tone = "slate"
+}: {
+  label: string; value: string | number; detail: string; icon: typeof Server; tone?: "slate" | "blue" | "green" | "rose";
+}) {
+  const tones = {
+    slate: "bg-slate-100 text-slate-600",
+    blue: "bg-blue-50 text-blue-700",
+    green: "bg-emerald-50 text-emerald-700",
+    rose: "bg-rose-50 text-rose-700"
+  };
+  return (
+    <article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-[.13em] text-slate-500">{label}</p>
+          <p className="mt-2 font-display text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">{value}</p>
+          <p className="mt-1 text-[11px] leading-5 text-slate-500">{detail}</p>
+        </div>
+        <span className={"grid size-9 shrink-0 place-items-center rounded-xl " + tones[tone]}><Icon size={17}/></span>
+      </div>
+    </article>
+  );
+}
+
+function ReadinessRow({
+  label, description, ready, pending = false
+}: {
+  label: string; description: string; ready: boolean; pending?: boolean;
+}) {
+  return (
+    <div className="flex items-start gap-3 py-3">
+      <span className={"mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg " + (ready ? "bg-emerald-50 text-emerald-700" : pending ? "bg-slate-100 text-slate-400" : "bg-amber-50 text-amber-700")}>
+        {ready ? <CheckCircle2 size={14}/> : pending ? <Clock3 size={14}/> : <AlertTriangle size={14}/>}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold text-slate-900">{label}</p>
+        <p className="mt-0.5 text-[11px] leading-5 text-slate-500">{description}</p>
+      </div>
+      <span className={"shrink-0 text-[9px] font-bold uppercase tracking-[.08em] " + (ready ? "text-emerald-700" : pending ? "text-slate-400" : "text-amber-700")}>
+        {ready ? "Ready" : pending ? "Checking" : "Blocked"}
+      </span>
+    </div>
+  );
 }
 
 export default function DeploymentCenter() {
@@ -110,69 +249,96 @@ export default function DeploymentCenter() {
   const [historyError, setHistoryError] = useState("");
   const [updatedAt, setUpdatedAt] = useState("");
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [activeTab, setActiveTab] = useState<ViewTab>("overview");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [providerFilter, setProviderFilter] = useState("all");
+  const [sortMode, setSortMode] = useState<SortMode>("newest");
+  const [expandedDeployment, setExpandedDeployment] = useState<string | null>(null);
+  const [copiedValue, setCopiedValue] = useState("");
+  const requestRunning = useRef(false);
+
+  const loadData = useCallback(async (manual = false) => {
+    if (requestRunning.current) return;
+    requestRunning.current = true;
+    if (manual) setRefreshing(true);
+    try {
+      const [capsResponse, historyResponse] = await Promise.all([
+        fetch("/api/deployment/capabilities", { cache: "no-store" }),
+        fetch("/api/deployments?limit=20", { cache: "no-store" })
+      ]);
+      const caps = await capsResponse.json().catch(() => ({}));
+      const history = await historyResponse.json().catch(() => ({}));
+
+      if (capsResponse.ok) {
+        setReadiness(caps);
+        setError("");
+      } else {
+        setError(caps.reason || caps.error || "Deployment readiness is unavailable.");
+      }
+
+      if (historyResponse.ok) {
+        setDeployments(Array.isArray(history.deployments) ? history.deployments : []);
+        setConnectedProviders(Array.isArray(history.connectedProviders) ? history.connectedProviders : []);
+        setHistoryError("");
+      } else {
+        setHistoryError(history.error || "Your deployment history could not be loaded.");
+      }
+      setUpdatedAt(new Date().toISOString());
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Deployment information is unavailable.";
+      setError(message);
+      setHistoryError(message);
+    } finally {
+      requestRunning.current = false;
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
-    let requestRunning = false;
-
-    const load = async () => {
-      if (requestRunning) return;
-      requestRunning = true;
-      try {
-        const [capsResponse, historyResponse] = await Promise.all([
-          fetch("/api/deployment/capabilities", { cache: "no-store" }),
-          fetch("/api/deployments?limit=20", { cache: "no-store" })
-        ]);
-        const caps = await capsResponse.json().catch(() => ({}));
-        const history = await historyResponse.json().catch(() => ({}));
-        if (!active) return;
-
-        if (capsResponse.ok) {
-          setReadiness(caps);
-          setError("");
-        } else {
-          setError(caps.reason || caps.error || "Deployment readiness is unavailable.");
-        }
-
-        if (historyResponse.ok) {
-          setDeployments(Array.isArray(history.deployments) ? history.deployments : []);
-          setConnectedProviders(Array.isArray(history.connectedProviders) ? history.connectedProviders : []);
-          setHistoryError("");
-        } else {
-          setHistoryError(history.error || "Your deployment history could not be loaded.");
-        }
-        setUpdatedAt(new Date().toLocaleTimeString());
-      } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "Deployment information is unavailable.");
-      } finally {
-        requestRunning = false;
-        if (active) setLoading(false);
-      }
-    };
-
-    void load();
-    const poll = window.setInterval(() => { void load(); }, 12000);
+    void loadData();
     const source = new EventSource("/api/live");
     source.addEventListener("readiness", event => {
       try {
         if (!active) return;
-        setReadiness(JSON.parse(event.data));
-        setUpdatedAt(new Date().toLocaleTimeString());
+        setReadiness(JSON.parse((event as MessageEvent).data));
+        setUpdatedAt(new Date().toISOString());
         setError("");
       } catch {}
     });
     source.onerror = () => {
-      if (active && !readiness) setError("The live readiness stream is reconnecting.");
+      if (active) setError(current => current || "The live readiness stream is reconnecting. Manual refresh remains available.");
     };
-    const onConnectionsChanged = () => { void load(); };
+    const onConnectionsChanged = () => { void loadData(true); };
     window.addEventListener("evechain-provider-connections-changed", onConnectionsChanged);
     return () => {
       active = false;
-      window.clearInterval(poll);
       source.close();
       window.removeEventListener("evechain-provider-connections-changed", onConnectionsChanged);
     };
-  }, []);
+  }, [loadData]);
+
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const poll = window.setInterval(() => { void loadData(); }, 15000);
+    return () => window.clearInterval(poll);
+  }, [autoRefresh, loadData]);
+
+  useEffect(() => {
+    const requestedProvider = new URLSearchParams(window.location.search).get("provider");
+    if (!requestedProvider) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById("connected-provider-" + requestedProvider)?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "center"
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [connectedProviders, activeTab]);
 
   async function runNodePreflight(provider: ConnectedProvider) {
     setLaunchFeedback(current => ({
@@ -194,14 +360,18 @@ export default function DeploymentCenter() {
           providerVerified: Boolean(data.providerVerified),
           bestEffort: Boolean(data.bestEffort),
           runtimeWarning: data.runtimeWarning || null,
+          runtimeType: data.runtimeType || "",
           regionsAvailable: data.regionsAvailable ?? null,
           machinePlansAvailable: data.machinePlansAvailable ?? null,
           checks: Array.isArray(data.checks) ? data.checks : [],
+          blockers: Array.isArray(data.blockers) ? data.blockers : [],
+          code: data.code || "",
           error: data.error || (response.ok ? "Preflight completed." : "The provider deployment is not ready."),
           noServerCreated: data.noServerCreated !== false,
           chargesIncurred: data.chargesIncurred === true
         }
       }));
+      setUpdatedAt(new Date().toISOString());
     } catch (cause) {
       setLaunchFeedback(current => ({
         ...current,
@@ -215,234 +385,578 @@ export default function DeploymentCenter() {
     }
   }
 
-  useEffect(() => {
-    const requestedProvider = new URLSearchParams(window.location.search).get("provider");
-    if (!requestedProvider) return;
-    const frame = window.requestAnimationFrame(() => {
-      document.getElementById("connected-provider-" + requestedProvider)?.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-        block: "center"
-      });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [connectedProviders]);
+  async function copyText(value: string, key: string) {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedValue(key);
+      window.setTimeout(() => setCopiedValue(current => current === key ? "" : current), 1800);
+    } catch {
+      setCopiedValue("copy-unavailable");
+      window.setTimeout(() => setCopiedValue(""), 1800);
+    }
+  }
 
-  const stages = [
-    { label: "Provider account inspection", description: "Check a supported cloud account and retrieve live regions and machine catalogue details.", value: "Available", state: "ready", icon: Cloud },
-    { label: "Deployment database", description: "The account and deployment service database must be available.", value: readiness ? (readiness.databaseReady ? "Connected" : "Not ready") : "Checking", state: readiness?.databaseReady ? "ready" : "pending", icon: Database },
-    { label: "Shared Beta network bootstrap", description: "Canonical network identity and bootstrap data must be published and verified.", value: readiness ? (readiness.betaBootstrapReady ? "Configured" : "Awaiting launch package") : "Checking", state: readiness?.betaBootstrapReady ? "ready" : "pending", icon: ShieldCheck },
-    { label: "VM creation and configuration", description: "Provider create, status, delete and automatic bootstrap operations must pass real acceptance tests.", value: readiness ? (readiness.provisioningEnabled ? "Enabled" : "Safely gated") : "Checking", state: readiness?.provisioningEnabled ? "ready" : "blocked", icon: Server }
+  const counts = useMemo(() => ({
+    total: deployments.length,
+    active: deployments.filter(row => isActive(row.status)).length,
+    live: deployments.filter(row => row.status === "ready").length,
+    failed: deployments.filter(row => isFailed(row.status)).length,
+    deleted: deployments.filter(row => isDeleted(row.status)).length
+  }), [deployments]);
+
+  const filteredDeployments = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    const rows = deployments.filter(row => {
+      const matchesText = !needle || [
+        row.id, row.provider, row.status, row.region, row.plan,
+        row.providerResourceId, row.publicIpv4, row.publicIpv6
+      ].some(value => String(value || "").toLowerCase().includes(needle));
+      const matchesProvider = providerFilter === "all" || row.provider === providerFilter;
+      const matchesStatus =
+        statusFilter === "all" ||
+        (statusFilter === "active" && isActive(row.status)) ||
+        (statusFilter === "ready" && row.status === "ready") ||
+        (statusFilter === "failed" && isFailed(row.status)) ||
+        (statusFilter === "deleted" && isDeleted(row.status));
+      return matchesText && matchesProvider && matchesStatus;
+    });
+    return rows.sort((left, right) => {
+      if (sortMode === "progress") return right.progress - left.progress;
+      const difference = new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime();
+      return sortMode === "oldest" ? difference : -difference;
+    });
+  }, [deployments, search, statusFilter, providerFilter, sortMode]);
+
+  const activity = useMemo(() => deployments.flatMap(deployment =>
+    (deployment.events || []).map(event => ({ ...event, deploymentId: deployment.id, provider: deployment.provider }))
+  ).sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()), [deployments]);
+
+  const sevenDayActivity = useMemo(() => {
+    const days = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date();
+      date.setHours(0, 0, 0, 0);
+      date.setDate(date.getDate() - (6 - index));
+      return { key: date.toLocaleDateString(), label: date.toLocaleDateString(undefined, { weekday: "short" }), count: 0 };
+    });
+    const byDay = new Map(days.map(day => [day.key, day]));
+    for (const deployment of deployments) {
+      const date = new Date(deployment.createdAt);
+      if (Number.isNaN(date.getTime())) continue;
+      const day = byDay.get(date.toLocaleDateString());
+      if (day) day.count += 1;
+    }
+    return days;
+  }, [deployments]);
+
+  const maxActivity = Math.max(1, ...sevenDayActivity.map(day => day.count));
+  const readinessChecks = [
+    {
+      label: "Deployment database",
+      description: readiness?.databaseReady ? "Account and deployment tables are responding." : "The deployment and account database must be available.",
+      ready: readiness?.databaseReady === true
+    },
+    {
+      label: "Trusted Beta bootstrap",
+      description: readiness?.betaBootstrapReady ? "The pinned Beta network bootstrap package is configured." : "Canonical genesis, network commitment, software revisions and approved peers are still required.",
+      ready: readiness?.betaBootstrapReady === true
+    },
+    {
+      label: "Provider VM lifecycle",
+      description: readiness?.provisioningEnabled ? "The end-to-end provider create and bootstrap controller is enabled." : "VM creation remains safely gated until provider lifecycle and node bootstrap acceptance checks pass.",
+      ready: readiness?.provisioningEnabled === true
+    }
   ];
+
+  const tabs: { id: ViewTab; label: string; icon: typeof Activity; count?: number }[] = [
+    { id: "overview", label: "Overview", icon: Gauge },
+    { id: "deployments", label: "Deployments", icon: Layers3, count: deployments.length },
+    { id: "activity", label: "Activity", icon: Activity, count: activity.length },
+    { id: "providers", label: "Providers", icon: Cloud, count: connectedProviders.length }
+  ];
+
+  function openDeployments(filter: StatusFilter = "all") {
+    setStatusFilter(filter);
+    setActiveTab("deployments");
+  }
+
+  function renderDeploymentCard(deployment: Deployment) {
+    const currentIndex = stageIndex(deployment.status);
+    const failed = isFailed(deployment.status);
+    const deleted = isDeleted(deployment.status);
+    const live = deployment.status === "ready";
+    const expanded = expandedDeployment === deployment.id;
+    const StatusIcon = statusIcon(deployment.status);
+    return (
+      <article key={deployment.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600"><Server size={18}/></span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-[.12em] text-slate-500">{deployment.provider}</span>
+                  <span className={"inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-bold " + statusClasses(deployment.status)}>
+                    <StatusIcon size={11} className={isActive(deployment.status) ? "animate-spin" : ""}/>
+                    {displayStatus(deployment.status)}
+                  </span>
+                </div>
+                <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2">
+                  <h3 className="break-all text-sm font-semibold text-slate-950">{deployment.id}</h3>
+                  <button type="button" onClick={() => void copyText(deployment.id, "id-" + deployment.id)} aria-label="Copy deployment ID" className="inline-flex min-h-7 items-center gap-1 rounded-lg px-2 text-[10px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900">
+                    <Copy size={11}/>{copiedValue === "id-" + deployment.id ? "Copied" : "Copy ID"}
+                  </button>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">{deployment.region || "Region not recorded"} <span className="px-1">·</span> {deployment.plan || "Machine plan not recorded"} <span className="px-1">·</span> {timeAgo(deployment.updatedAt)}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setExpandedDeployment(expanded ? null : deployment.id)}
+              aria-expanded={expanded}
+              className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              {expanded ? "Hide details" : "Details"} <ChevronDown size={13} className={expanded ? "rotate-180" : ""}/>
+            </button>
+          </div>
+
+          <div className="mt-5">
+            <div className="flex items-center justify-between gap-3 text-[10px]">
+              <span className="font-semibold text-slate-600">{live ? "Node is synchronized" : failed ? "Deployment needs attention" : deleted ? "Resource removed" : displayStatus(deployment.status)}</span>
+              <span className="font-bold tabular-nums text-slate-700">{deployment.progress}%</span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+              <div className={"h-full rounded-full transition-[width] duration-500 " + (live ? "bg-emerald-500" : failed ? "bg-rose-500" : deleted ? "bg-slate-400" : "bg-blue-600")} style={{ width: Math.max(0, Math.min(100, deployment.progress)) + "%" }}/>
+            </div>
+            <div className="mt-2 flex flex-wrap justify-between gap-2 text-[9px] tabular-nums text-slate-400">
+              <span>Created {formatDate(deployment.createdAt)}</span>
+              <span>Updated {formatDate(deployment.updatedAt)}</span>
+            </div>
+          </div>
+
+          {live ? (
+            <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+              <p className="flex items-center gap-2 text-xs font-semibold text-emerald-800"><CheckCircle2 size={15}/> This node is live</p>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-[10px] text-emerald-900">
+                {deployment.publicIpv4 ? <button type="button" onClick={() => void copyText(deployment.publicIpv4 || "", "ipv4-" + deployment.id)} className="inline-flex items-center gap-1 hover:underline">IPv4: {deployment.publicIpv4} <Copy size={10}/></button> : null}
+                {deployment.publicIpv6 ? <button type="button" onClick={() => void copyText(deployment.publicIpv6 || "", "ipv6-" + deployment.id)} className="inline-flex items-center gap-1 hover:underline">IPv6: {deployment.publicIpv6} <Copy size={10}/></button> : null}
+                {deployment.providerResourceId ? <button type="button" onClick={() => void copyText(deployment.providerResourceId || "", "resource-" + deployment.id)} className="inline-flex items-center gap-1 hover:underline">Provider resource ID <Copy size={10}/></button> : null}
+              </div>
+              {deployment.nodeAgentUrl ? <a href={deployment.nodeAgentUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-8 items-center gap-2 rounded-lg bg-emerald-700 px-3 text-[10px] font-semibold text-white hover:bg-emerald-800">Open node management <ExternalLink size={11}/></a> : null}
+            </div>
+          ) : null}
+
+          {failed && deployment.errorMessage ? (
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] leading-5 text-rose-800">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0"/>
+              <span>{deployment.errorCode ? deployment.errorCode + ": " : ""}{deployment.errorMessage}</span>
+            </div>
+          ) : null}
+        </div>
+
+        {expanded ? (
+          <div className="border-t border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              <section>
+                <div className="flex items-center gap-2"><TerminalSquare size={15} className="text-slate-500"/><h4 className="text-xs font-semibold text-slate-900">Node setup pipeline</h4></div>
+                <ol className="mt-4 space-y-3">
+                  {NODE_STEPS.map((step, index) => {
+                    const complete = live || (!failed && !deleted && currentIndex > index);
+                    const current = !failed && !deleted && !live && currentIndex === index;
+                    const Icon = complete ? CheckCircle2 : failed && currentIndex === index ? XCircle : current ? LoaderCircle : Circle;
+                    return (
+                      <li key={step.id} className="flex items-start gap-3">
+                        <span className={"mt-0.5 " + (complete ? "text-emerald-600" : current ? "text-blue-700" : failed && currentIndex === index ? "text-rose-600" : "text-slate-300")}>
+                          <Icon size={14} className={current ? "animate-spin" : ""}/>
+                        </span>
+                        <span className="min-w-0">
+                          <span className={"block text-[11px] font-semibold " + (complete || current ? "text-slate-900" : "text-slate-500")}>{step.label}</span>
+                          <span className="mt-0.5 block text-[10px] leading-4 text-slate-500">{step.description}</span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+              <section>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2"><Activity size={15} className="text-slate-500"/><h4 className="text-xs font-semibold text-slate-900">Deployment activity</h4></div>
+                  <span className="text-[9px] tabular-nums text-slate-400">{deployment.events.length} events</span>
+                </div>
+                {deployment.events.length ? (
+                  <ol className="mt-4 space-y-3">
+                    {deployment.events.slice().sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map((event, index) => (
+                      <li key={deployment.id + "-event-" + index} className="flex gap-3">
+                        <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-blue-500"/>
+                        <div className="min-w-0">
+                          <p className="text-[11px] leading-5 text-slate-700">{event.message}</p>
+                          <p className="mt-0.5 text-[9px] tabular-nums text-slate-400">{formatDate(event.createdAt)} · {event.type.replaceAll("_", " ")}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                ) : <p className="mt-4 rounded-xl border border-dashed border-slate-200 bg-white p-4 text-[11px] leading-5 text-slate-500">No deployment events have been recorded for this resource yet.</p>}
+              </section>
+            </div>
+            <div className="mt-6 grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Provider resource</p><p className="mt-1 break-all text-[10px] font-medium text-slate-700">{deployment.providerResourceId || "Not assigned"}</p></div>
+              <div><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">IPv4 address</p><p className="mt-1 break-all text-[10px] font-medium text-slate-700">{deployment.publicIpv4 || "Not assigned"}</p></div>
+              <div><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Node Agent</p>{deployment.nodeAgentUrl ? <a className="mt-1 inline-flex items-center gap-1 break-all text-[10px] font-semibold text-blue-700" href={deployment.nodeAgentUrl} target="_blank" rel="noopener noreferrer">Open endpoint <ArrowUpRight size={10}/></a> : <p className="mt-1 text-[10px] text-slate-500">Not assigned</p>}</div>
+              <div><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Completed</p><p className="mt-1 text-[10px] font-medium text-slate-700">{formatDate(deployment.completedAt)}</p></div>
+            </div>
+          </div>
+        ) : null}
+      </article>
+    );
+  }
+
+  function renderProviderCard(provider: ConnectedProvider) {
+    const feedback = launchFeedback[provider.id];
+    return (
+      <article key={provider.id} id={"connected-provider-" + provider.id} className="scroll-mt-24 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-100 bg-slate-50"><ProviderLogo id={provider.id} name={provider.name} size={27}/></span>
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-950">
+                  {provider.name}
+                  <span className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-700"><CheckCircle2 size={11}/> Connected</span>
+                  {provider.isNotebookRuntime ? <span className="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-semibold text-amber-800">Temporary compute</span> : null}
+                </p>
+                <p className="mt-1 truncate text-[11px] text-slate-500">{provider.accountLabel || "Provider account verified"}</p>
+                <p className="mt-1 text-[9px] text-slate-400">Last verified {provider.verifiedAt ? formatDate(new Date(provider.verifiedAt).toISOString()) : "when connected"}</p>
+              </div>
+            </div>
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[9px] font-semibold text-slate-600">{provider.catalogMode === "notebooks" ? "Notebook runtime" : provider.catalogMode === "inventory" ? "Resource inventory" : "Machine catalogue"}</span>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={Boolean(feedback?.loading)}
+              onClick={() => void runNodePreflight(provider)}
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-700 px-3.5 text-[11px] font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60"
+            >
+              {feedback?.loading ? <LoaderCircle size={13} className="animate-spin"/> : <Server size={13}/>}
+              {feedback?.loading ? "Contacting provider…" : "Run a node on " + provider.name}
+            </button>
+            <Link href={provider.manageUrl || "/providers"} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">Manage account <ArrowUpRight size={12}/></Link>
+          </div>
+
+          <p className="mt-4 rounded-xl bg-slate-50 px-3 py-3 text-[10px] leading-5 text-slate-600">Hardware suitability is your decision. Evechain does not reject a provider because of CPU or memory size; an undersized machine may fail to compile, fall behind sync or stop under load. Provider usage, terms and charges remain your responsibility.</p>
+          {provider.isNotebookRuntime ? (
+            <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-3 text-[10px] leading-5 text-amber-900">Temporary compute warning: sessions may be suspended, inbound networking may be restricted and temporary storage may be removed. Continuing is at your own risk; persistent uptime is not guaranteed.</p>
+          ) : null}
+        </div>
+
+        {feedback ? (
+          <div className="border-t border-slate-200 bg-slate-50/70 p-4 sm:p-5" aria-live="polite">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-slate-900">{feedback.loading ? "Contacting provider and checking launch path" : feedback.providerVerified ? "Provider verification passed" : "Preflight result"}</p>
+              {feedback.providerVerified ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[9px] font-bold text-emerald-800"><CheckCircle2 size={11}/> Account reachable</span> : null}
+            </div>
+            {feedback.error ? <p className={"mt-2 text-[11px] leading-5 " + (feedback.loading ? "text-slate-600" : "text-amber-800")}>{feedback.error}</p> : null}
+            {feedback.runtimeWarning ? <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] leading-5 text-amber-900">{feedback.runtimeWarning}</p> : null}
+            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[10px] text-slate-500">
+              {feedback.regionsAvailable !== undefined && feedback.regionsAvailable !== null ? <span>Regions returned: <strong className="text-slate-700">{feedback.regionsAvailable}</strong></span> : null}
+              {feedback.machinePlansAvailable !== undefined && feedback.machinePlansAvailable !== null ? <span>Machine plans returned: <strong className="text-slate-700">{feedback.machinePlansAvailable}</strong></span> : null}
+              {feedback.bestEffort ? <span>Best-effort compute check</span> : null}
+            </div>
+            {feedback.checks?.length ? (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {feedback.checks.map(check => (
+                  <div key={check.id} className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-3">
+                    {check.ready ? <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-emerald-700"/> : <AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-700"/>}
+                    <span className="min-w-0"><span className="block text-[10px] font-semibold text-slate-800">{check.label}</span><span className="mt-1 block text-[10px] leading-5 text-slate-500">{check.message}</span></span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {feedback.blockers?.length ? <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3"><p className="text-[10px] font-bold uppercase tracking-[.1em] text-amber-900">Launch blockers</p><ul className="mt-2 space-y-1.5">{feedback.blockers.map((item, index) => <li key={index} className="flex gap-2 text-[10px] leading-5 text-amber-900"><span>•</span><span>{item}</span></li>)}</ul></div> : null}
+            {feedback.noServerCreated ? <p className="mt-4 border-t border-slate-200 pt-3 text-[10px] leading-5 text-slate-500">Preflight only: no VM was created and no provider charges were incurred.</p> : null}
+          </div>
+        ) : null}
+      </article>
+    );
+  }
 
   return (
     <>
-      {loading ? <EvechainLoader fullScreen label="Checking deployment readiness…"/> : null}
-      <main id="main-content" className="mx-auto w-full max-w-[1500px] px-4 pb-16 pt-8 sm:px-7 lg:px-10 lg:pt-11">
-        <header className="mb-8 flex flex-col justify-between gap-5 border-b border-slate-200 pb-7 sm:flex-row sm:items-end">
-          <div>
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-[.18em] text-blue-700">Infrastructure lifecycle</p>
+      {loading ? <EvechainLoader fullScreen label="Loading deployment operations…" /> : null}
+      <main id="main-content" className="mx-auto w-full max-w-[1580px] px-4 pb-16 pt-7 sm:px-7 lg:px-10 lg:pt-10">
+        <header className="mb-7 flex flex-col justify-between gap-5 border-b border-slate-200 pb-6 xl:flex-row xl:items-end">
+          <div className="min-w-0">
+            <div className="mb-2 flex items-center gap-2">
+              <span className="size-1.5 rounded-full bg-blue-600"/>
+              <p className="text-[10px] font-bold uppercase tracking-[.18em] text-blue-700">Node operations</p>
+              <span className="text-[10px] text-slate-400">/</span>
+              <span className="text-[10px] text-slate-500">Infrastructure lifecycle</span>
+            </div>
             <h1 className="font-display text-3xl font-semibold tracking-[-.045em] text-slate-950 sm:text-4xl">Deployments</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Your connected infrastructure, real node installations, deployment events and live node management in one place.</p>
+            <p className="mt-2 max-w-3xl text-xs leading-6 text-slate-600 sm:text-sm">A control room for your Evechain nodes, provider connections, deployment pipeline and operational activity.</p>
           </div>
-          <div className="flex flex-wrap items-center gap-3"><LiveIndicator/><Link href="/providers" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-950 px-4 text-xs font-semibold text-white hover:bg-slate-800">Connect another provider <ArrowRight size={14}/></Link></div>
+          <div className="flex flex-wrap items-center gap-2">
+            <LiveIndicator/>
+            <button type="button" onClick={() => void loadData(true)} disabled={refreshing} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
+              <RefreshCw size={13} className={refreshing ? "animate-spin" : ""}/>{refreshing ? "Refreshing…" : "Refresh"}
+            </button>
+            <Link href="/providers" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-slate-950 px-3.5 text-[11px] font-semibold text-white hover:bg-slate-800">Connect provider <ArrowRight size={13}/></Link>
+          </div>
         </header>
 
-        <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <section className="min-w-0">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div><h2 className="text-base font-semibold text-slate-950">Deployment readiness</h2><p className="mt-1 text-xs text-slate-500">Prerequisites checked against the actual service configuration</p></div>
-              <span className="text-[10px] tabular-nums text-slate-400">Updated {updatedAt || "when connected"}</span>
-            </div>
-            <div className="divide-y divide-slate-200 border-y border-slate-200">
-              {stages.map(({ label, description, value, state, icon: Icon }) => <article key={label} className="grid gap-3 py-5 sm:grid-cols-[36px_minmax(0,1fr)_auto] sm:items-center">
-                <span className="grid size-9 place-items-center rounded-xl bg-slate-100 text-slate-600"><Icon size={17}/></span>
-                <div className="min-w-0"><p className="text-sm font-semibold text-slate-900">{label}</p><p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">{description}</p></div>
-                <span className={"inline-flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-[10px] font-semibold " + (state === "ready" ? "bg-emerald-50 text-emerald-700" : state === "blocked" ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-500")}><span className="size-1.5 rounded-full bg-current"/>{value}</span>
-              </article>)}
-            </div>
-            {error ? <p role="alert" className="mt-4 text-xs leading-5 text-rose-700">{error}</p> : null}
-            {readiness?.reason ? <p className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-xs leading-6 text-slate-600">{readiness.reason}</p> : null}
+        <nav aria-label="Deployment workspace sections" className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200">
+          {tabs.map(tab => {
+            const Icon = tab.icon;
+            const selected = activeTab === tab.id;
+            return (
+              <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)} aria-current={selected ? "page" : undefined} className={"inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-[11px] font-semibold transition " + (selected ? "border-blue-700 text-blue-700" : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800")}>
+                <Icon size={14}/>{tab.label}
+                {tab.count !== undefined ? <span className={"rounded-full px-1.5 py-0.5 text-[9px] tabular-nums " + (selected ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-500")}>{tab.count}</span> : null}
+              </button>
+            );
+          })}
+          <span className="ml-auto hidden shrink-0 items-center gap-2 pb-2 text-[9px] text-slate-400 sm:inline-flex">
+            <span className={"size-1.5 rounded-full " + (autoRefresh ? "bg-emerald-500" : "bg-slate-300")}/>
+            {autoRefresh ? "Auto-refresh on" : "Auto-refresh paused"}
+          </span>
+        </nav>
 
-            <section className="mt-10 border-t border-slate-200 pt-7" id="connected-infrastructure">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-semibold text-slate-950">Connected infrastructure</h2>
-                  <p className="mt-1 text-xs text-slate-500">Provider accounts saved to this Evechain workspace</p>
-                </div>
-                <span className="rounded-full bg-slate-100 px-3 py-1.5 text-[10px] font-semibold tabular-nums text-slate-600">{connectedProviders.length} connected</span>
-              </div>
+        {error ? <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] leading-5 text-amber-900"><span className="flex items-start gap-2"><AlertTriangle size={14} className="mt-0.5 shrink-0"/>{error}</span><button type="button" onClick={() => void loadData(true)} className="font-semibold underline underline-offset-2">Retry</button></div> : null}
+        {historyError ? <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[11px] leading-5 text-rose-800"><span>{historyError}</span><button type="button" onClick={() => void loadData(true)} className="font-semibold underline underline-offset-2">Retry history</button></div> : null}
 
-              {connectedProviders.length === 0 ? (
-                <div className="mt-4 flex flex-col items-start gap-3 border-y border-dashed border-slate-200 py-7 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-xs leading-5 text-slate-500">No provider accounts are connected to this workspace yet. Verified accounts will appear here automatically.</p>
-                  <Link href="/providers" className="inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-blue-700">Connect a provider <ArrowRight size={14}/></Link>
-                </div>
-              ) : (
-                <div className="mt-4 divide-y divide-slate-200 border-y border-slate-200">
-                  {connectedProviders.map(provider => {
-                    const feedback = launchFeedback[provider.id];
-                    return (
-                      <article key={provider.id} id={"connected-provider-" + provider.id} className="py-5 scroll-mt-24">
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                          <div className="flex min-w-0 items-center gap-3">
-                            <ProviderLogo id={provider.id} name={provider.name} size={26}/>
-                            <div className="min-w-0">
-                              <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-950">
-                                {provider.name}
-                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700"><CheckCircle2 size={12}/> Connected</span>
-                                {provider.isNotebookRuntime ? <span className="text-[10px] font-medium text-slate-500">Temporary compute</span> : null}
-                              </p>
-                              <p className="mt-1 truncate text-xs text-slate-500">{provider.accountLabel || "Provider account verified"}</p>
-                            </div>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Link href={provider.manageUrl} className="inline-flex min-h-9 items-center px-2 text-xs font-semibold text-slate-600 hover:text-slate-950">Manage account</Link>
-                            <button
-                              type="button"
-                              disabled={Boolean(feedback?.loading)}
-                              onClick={() => runNodePreflight(provider)}
-                              className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60"
-                            >
-                              {feedback?.loading ? <LoaderCircle size={13} className="animate-spin"/> : <Server size={13}/>}
-                              {feedback?.loading ? "Contacting provider…" : "Run a node on " + provider.name}
-                            </button>
-                          </div>
-                        </div>
-
-                        <p className="mt-3 rounded-lg bg-slate-50 px-3 py-3 text-[11px] leading-5 text-slate-600">Machine suitability is your decision. Evechain does not reject a provider because of CPU or memory size; an undersized machine may fail to compile, fall behind sync or stop under load. You are responsible for provider usage, terms and charges.</p>
-                        {provider.isNotebookRuntime ? (
-                          <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-3 text-xs leading-5 text-amber-900">Temporary compute warning: this provider may suspend sessions, restrict inbound networking or remove temporary storage. Persistent uptime is not guaranteed.</p>
-                        ) : null}
-
-                        {feedback ? (
-                          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4" aria-live="polite">
-                            <p className="text-xs font-semibold text-slate-900">{feedback.loading ? "Contacting provider and checking launch path" : feedback.providerVerified ? "Provider contacted successfully" : "Node launch attempt"}</p>
-                            {feedback.error ? <p className={"mt-2 text-xs leading-5 " + (feedback.loading ? "text-slate-600" : "text-amber-800")}>{feedback.error}</p> : null}
-                            {feedback.runtimeWarning ? <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-900">{feedback.runtimeWarning}</p> : null}
-                            {feedback.regionsAvailable !== undefined && feedback.regionsAvailable !== null ? <p className="mt-1 text-[11px] text-slate-500">Live regions returned: {feedback.regionsAvailable}</p> : null}
-                            {feedback.machinePlansAvailable !== undefined && feedback.machinePlansAvailable !== null ? <p className="mt-1 text-[11px] text-slate-500">Machine plans returned: {feedback.machinePlansAvailable}</p> : null}
-                            {feedback.checks?.length ? <ul className="mt-3 space-y-2">
-                              {feedback.checks.map(check => <li key={check.id} className="flex items-start gap-2">
-                                {check.ready ? <CheckCircle2 size={13} className="mt-0.5 shrink-0 text-emerald-700"/> : <AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-700"/>}
-                                <span className="min-w-0"><span className="block text-[11px] font-semibold text-slate-800">{check.label}</span><span className="mt-0.5 block text-[11px] leading-5 text-slate-600">{check.message}</span></span>
-                              </li>)}
-                            </ul> : null}
-                            {feedback.noServerCreated ? <p className="mt-3 border-t border-slate-200 pt-3 text-[10px] leading-5 text-slate-500">Preflight only: no VM was created and no provider charges were incurred.</p> : null}
-                          </div>
-                        ) : null}
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
+        {activeTab === "overview" ? (
+          <div className="space-y-7">
+            <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+              <StatCard label="Deployments in view" value={counts.total} detail="Latest account-owned records" icon={Layers3}/>
+              <StatCard label="In progress" value={counts.active} detail="Pipeline states not yet terminal" icon={Activity} tone="blue"/>
+              <StatCard label="Live nodes" value={counts.live} detail="Passed node readiness" icon={Signal} tone="green"/>
+              <StatCard label="Needs attention" value={counts.failed} detail="Failed or cleanup required" icon={AlertTriangle} tone="rose"/>
+              <StatCard label="Connected providers" value={connectedProviders.length} detail="Saved to this workspace" icon={Cloud} tone="slate"/>
             </section>
 
-            <section className="mt-10 border-t border-slate-200 pt-7">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div><h2 className="text-base font-semibold text-slate-950">Your node deployments</h2><p className="mt-1 text-xs text-slate-500">Account-owned deployment history and real progress events</p></div>
-                <span className="rounded-full bg-slate-100 px-3 py-1.5 text-[10px] font-semibold tabular-nums text-slate-600">{deployments.length} {deployments.length === 1 ? "deployment" : "deployments"}</span>
-              </div>
-              {historyError ? <p className="mt-4 text-xs leading-5 text-rose-700" role="alert">{historyError}</p> : null}
-              {deployments.length === 0 ? (
-                <div className="mt-4 flex flex-col items-start gap-3 border-y border-dashed border-slate-200 py-8 sm:flex-row sm:items-center">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-500"><Boxes size={18}/></span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-slate-800">No node deployments yet</p>
-                    <p className="mt-1 max-w-2xl text-xs leading-6 text-slate-500">Your connected provider accounts are listed above. A node appears here after a real VM is created, the Node Agent and Core are installed, and Beta peer and synchronization checks pass.</p>
+            <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,.8fr)]">
+              <article className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2"><BarChart3 size={16} className="text-slate-500"/><h2 className="text-sm font-semibold text-slate-950">Deployment activity</h2></div>
+                    <p className="mt-1 text-[10px] text-slate-500">New deployment records created over the last seven days</p>
                   </div>
-                  <Link href="/providers" className="inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-blue-700">Connect another provider <ArrowRight size={14}/></Link>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[9px] font-semibold text-slate-600">{sevenDayActivity.reduce((sum, day) => sum + day.count, 0)} this week</span>
                 </div>
-              ) : (
-                <div className="mt-4 space-y-4">
-                  {deployments.map(deployment => {
-                    const currentIndex = stageIndex(deployment.status);
-                    const failed = ["failed", "cleanup_required"].includes(deployment.status);
-                    const live = deployment.status === "ready";
-                    return (
-                      <article key={deployment.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                        <div className="border-b border-slate-100 p-4 sm:p-5">
-                          <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div className="min-w-0">
-                              <p className="text-[10px] font-bold uppercase tracking-[.14em] text-slate-500">{deployment.provider}</p>
-                              <h3 className="mt-1 break-all text-sm font-semibold text-slate-950">{deployment.id}</h3>
-                              <p className="mt-1 text-xs text-slate-500">{deployment.region} · {deployment.plan}</p>
-                            </div>
-                            <span className={"inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-semibold " + (live ? "bg-emerald-50 text-emerald-700" : failed ? "bg-rose-50 text-rose-700" : "bg-blue-50 text-blue-700")}>
-                              {live ? <CheckCircle2 size={12}/> : failed ? <XCircle size={12}/> : <LoaderCircle size={12} className="animate-spin"/>}
-                              {displayStatus(deployment.status)}
-                            </span>
-                          </div>
-                          <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
-                            <div className={"h-full rounded-full transition-all " + (live ? "bg-emerald-500" : failed ? "bg-rose-500" : "bg-blue-600")} style={{ width: Math.max(0, Math.min(100, deployment.progress)) + "%" }}/>
-                          </div>
-                          <div className="mt-2 flex justify-between text-[10px] tabular-nums text-slate-500"><span>{deployment.progress}%</span><span>Updated {formatDate(deployment.updatedAt)}</span></div>
-                        </div>
-
-                        {live ? (
-                          <div className="border-b border-emerald-100 bg-emerald-50/50 px-4 py-4 sm:px-5">
-                            <p className="flex items-center gap-2 text-sm font-semibold text-emerald-800"><CheckCircle2 size={16}/> This node is live</p>
-                            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-xs text-emerald-900">
-                              {deployment.publicIpv4 ? <span>IPv4: {deployment.publicIpv4}</span> : null}
-                              {deployment.publicIpv6 ? <span>IPv6: {deployment.publicIpv6}</span> : null}
-                              {deployment.providerResourceId ? <span>Provider ID: {deployment.providerResourceId}</span> : null}
-                            </div>
-                            {deployment.nodeAgentUrl ? <a href={deployment.nodeAgentUrl} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-blue-700">Open node management <ArrowRight size={13}/></a> : null}
-                          </div>
-                        ) : null}
-
-                        <div className="p-4 sm:p-5">
-                          <h4 className="text-xs font-semibold text-slate-900">Node setup pipeline</h4>
-                          <ol className="mt-3 space-y-3">
-                            {NODE_STEPS.map((step, index) => {
-                              const complete = live || (!failed && currentIndex > index);
-                              const current = !failed && !live && currentIndex === index;
-                              const Icon = complete ? CheckCircle2 : failed && currentIndex === index ? XCircle : current ? LoaderCircle : Circle;
-                              return <li key={step.id} className="flex items-start gap-3">
-                                <span className={"mt-0.5 " + (complete ? "text-emerald-600" : current ? "text-blue-700" : failed && currentIndex === index ? "text-rose-600" : "text-slate-300")}>
-                                  <Icon size={15} className={current ? "animate-spin" : ""}/>
-                                </span>
-                                <span className="min-w-0">
-                                  <span className={"block text-xs font-semibold " + (complete || current ? "text-slate-900" : "text-slate-500")}>{step.label}</span>
-                                  <span className="mt-0.5 block text-[10px] leading-4 text-slate-500">{step.description}</span>
-                                </span>
-                              </li>;
-                            })}
-                          </ol>
-                          {failed && deployment.errorMessage ? <p className="mt-4 rounded-xl bg-rose-50 px-3 py-2 text-xs leading-5 text-rose-800">{deployment.errorCode ? deployment.errorCode + ": " : ""}{deployment.errorMessage}</p> : null}
-                          {deployment.events.length ? (
-                            <div className="mt-5 border-t border-slate-100 pt-4">
-                              <h4 className="text-[10px] font-bold uppercase tracking-[.12em] text-slate-500">Deployment activity</h4>
-                              <ol className="mt-3 space-y-3">
-                                {deployment.events.map((event, index) => <li key={deployment.id + "-" + index} className="flex gap-3">
-                                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-slate-400"/>
-                                  <div className="min-w-0"><p className="text-xs leading-5 text-slate-700">{event.message}</p><p className="mt-0.5 text-[10px] tabular-nums text-slate-400">{formatDate(event.createdAt)}</p></div>
-                                </li>)}
-                              </ol>
-                            </div>
-                          ) : null}
-                        </div>
-                      </article>
-                    );
-                  })}
+                <div className="mt-6 flex h-36 items-end gap-2 sm:gap-4">
+                  {sevenDayActivity.map(day => (
+                    <div key={day.key} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
+                      <span className="text-[9px] font-semibold tabular-nums text-slate-500">{day.count || ""}</span>
+                      <div className="flex h-24 w-full items-end overflow-hidden rounded-t-lg bg-slate-100">
+                        <div className="w-full rounded-t-lg bg-blue-600 transition-[height] duration-500" style={{ height: ((day.count / maxActivity) * 100) + "%" }}/>
+                      </div>
+                      <span className="text-[9px] text-slate-400">{day.label}</span>
+                    </div>
+                  ))}
                 </div>
-              )}
+              </article>
+
+              <article className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2"><ShieldCheck size={16} className="text-slate-500"/><h2 className="text-sm font-semibold text-slate-950">Infrastructure readiness</h2></div>
+                  <span className={"rounded-full px-2.5 py-1 text-[9px] font-bold " + (readiness?.provisioningEnabled ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800")}>{readiness?.provisioningEnabled ? "Provisioning enabled" : "Provisioning gated"}</span>
+                </div>
+                <div className="mt-2 divide-y divide-slate-100">
+                  {readinessChecks.map(check => <ReadinessRow key={check.label} {...check} pending={!readiness}/>)}
+                </div>
+                {readiness?.reason ? <p className="mt-3 rounded-xl bg-slate-50 px-3 py-3 text-[10px] leading-5 text-slate-600">{readiness.reason}</p> : null}
+                <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                  <span className="text-[9px] text-slate-400">Last checked {updatedAt ? formatTime(updatedAt) : "—"}</span>
+                  <button type="button" onClick={() => void loadData(true)} className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700"><RefreshCw size={11}/> Check again</button>
+                </div>
+              </article>
             </section>
+
+            <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(300px,.75fr)]">
+              <article className="min-w-0">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                  <div><h2 className="text-sm font-semibold text-slate-950">Recent deployments</h2><p className="mt-1 text-[10px] text-slate-500">The latest node resources known to Evechain</p></div>
+                  <button type="button" onClick={() => setActiveTab("deployments")} className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700">Open deployment workbench <ArrowRight size={12}/></button>
+                </div>
+                {deployments.length ? <div className="space-y-3">{deployments.slice(0, 4).map(renderDeploymentCard)}</div> : (
+                  <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-8 text-center">
+                    <span className="mx-auto grid size-11 place-items-center rounded-xl bg-slate-100 text-slate-500"><Server size={19}/></span>
+                    <h3 className="mt-3 text-sm font-semibold text-slate-900">No node deployments yet</h3>
+                    <p className="mx-auto mt-1 max-w-lg text-[11px] leading-5 text-slate-500">Connect a provider, then run its launch preflight. A node appears here only after a real deployment has been recorded and its pipeline reports progress.</p>
+                    <Link href="/providers" className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-lg bg-slate-950 px-3 text-[10px] font-semibold text-white">Explore providers <ArrowRight size={12}/></Link>
+                  </div>
+                )}
+              </article>
+
+              <article className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div><div className="flex items-center gap-2"><Cloud size={15} className="text-slate-500"/><h2 className="text-sm font-semibold text-slate-950">Connected infrastructure</h2></div><p className="mt-1 text-[10px] text-slate-500">Provider accounts available for preflight</p></div>
+                  <span className="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-600">{connectedProviders.length}</span>
+                </div>
+                {connectedProviders.length ? (
+                  <div className="mt-3 divide-y divide-slate-100">
+                    {connectedProviders.slice(0, 5).map(provider => (
+                      <div key={provider.id} className="flex items-center gap-3 py-3">
+                        <ProviderLogo id={provider.id} name={provider.name} size={22}/>
+                        <div className="min-w-0 flex-1"><p className="truncate text-[11px] font-semibold text-slate-800">{provider.name}</p><p className="truncate text-[9px] text-slate-400">{provider.accountLabel || "Account verified"}</p></div>
+                        <button type="button" onClick={() => { setActiveTab("providers"); }} className="inline-flex items-center gap-1 text-[9px] font-semibold text-blue-700">Open <ChevronRight size={11}/></button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mt-4 rounded-xl border border-dashed border-slate-200 p-4">
+                    <p className="text-[11px] font-semibold text-slate-800">No provider accounts connected</p>
+                    <p className="mt-1 text-[10px] leading-5 text-slate-500">Connect a compute provider to inspect its live account and machine catalogue.</p>
+                    <Link href="/providers" className="mt-3 inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700">Connect provider <ArrowRight size={11}/></Link>
+                  </div>
+                )}
+                <button type="button" onClick={() => setActiveTab("providers")} className="mt-2 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 text-[10px] font-semibold text-slate-600 hover:bg-slate-50">Manage provider connections <ArrowRight size={12}/></button>
+              </article>
+            </section>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+              <div className="flex items-center gap-2 text-[10px] text-slate-500"><Radio size={13}/><span>Operations data is scoped to your signed-in Evechain account.</span></div>
+              <button type="button" onClick={() => setAutoRefresh(value => !value)} className={"inline-flex min-h-8 items-center gap-2 rounded-lg px-3 text-[10px] font-semibold " + (autoRefresh ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-600")}>
+                <span className={"size-1.5 rounded-full " + (autoRefresh ? "bg-emerald-500" : "bg-slate-400")}/>{autoRefresh ? "Pause auto-refresh" : "Resume auto-refresh"}
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {activeTab === "deployments" ? (
+          <section>
+            <div className="mb-5 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+              <div><h2 className="text-lg font-semibold tracking-tight text-slate-950">Deployment workbench</h2><p className="mt-1 text-[11px] text-slate-500">Search, filter, inspect and export account-owned node deployments.</p></div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" disabled={!deployments.length} onClick={() => exportDeployments(filteredDeployments)} className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"><Download size={12}/> Export CSV</button>
+                <button type="button" onClick={() => void loadData(true)} disabled={refreshing} className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><RefreshCw size={12} className={refreshing ? "animate-spin" : ""}/> Refresh records</button>
+              </div>
+            </div>
+
+            <div className="mb-4 grid gap-3 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_170px_180px_180px]">
+              <label className="relative block">
+                <span className="sr-only">Search deployments</span>
+                <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
+                <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search ID, provider, region, IP…" className="min-h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-[11px] text-slate-800 placeholder:text-slate-400"/>
+              </label>
+              <label className="relative block">
+                <span className="sr-only">Filter by status</span>
+                <Filter size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
+                <select value={statusFilter} onChange={event => setStatusFilter(event.target.value as StatusFilter)} className="min-h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-[11px] text-slate-700">
+                  <option value="all">All statuses</option><option value="active">In progress</option><option value="ready">Live</option><option value="failed">Needs attention</option><option value="deleted">Deleted</option>
+                </select>
+                <ChevronDown size={12} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"/>
+              </label>
+              <label className="relative block">
+                <span className="sr-only">Filter by provider</span>
+                <Cloud size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
+                <select value={providerFilter} onChange={event => setProviderFilter(event.target.value)} className="min-h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-[11px] text-slate-700">
+                  <option value="all">All providers</option>{Array.from(new Set(deployments.map(row => row.provider))).map(provider => <option key={provider} value={provider}>{provider}</option>)}
+                </select>
+                <ChevronDown size={12} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"/>
+              </label>
+              <label className="relative block">
+                <span className="sr-only">Sort deployments</span>
+                <ArrowDownUp size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
+                <select value={sortMode} onChange={event => setSortMode(event.target.value as SortMode)} className="min-h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white pl-9 pr-8 text-[11px] text-slate-700">
+                  <option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="progress">Highest progress</option>
+                </select>
+                <ChevronDown size={12} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"/>
+              </label>
+            </div>
+
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap gap-1.5">
+                {(["all", "active", "ready", "failed", "deleted"] as StatusFilter[]).map(filter => {
+                  const active = statusFilter === filter;
+                  const label = filter === "all" ? "All" : filter === "active" ? "In progress" : filter === "ready" ? "Live" : filter === "failed" ? "Attention" : "Deleted";
+                  return <button key={filter} type="button" onClick={() => setStatusFilter(filter)} className={"rounded-lg px-2.5 py-1.5 text-[9px] font-semibold " + (active ? "bg-slate-950 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200")}>{label}</button>;
+                })}
+              </div>
+              <p className="text-[10px] tabular-nums text-slate-400">Showing {filteredDeployments.length} of {deployments.length} loaded records</p>
+            </div>
+
+            {filteredDeployments.length ? <div className="space-y-3">{filteredDeployments.map(renderDeploymentCard)}</div> : (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
+                <span className="mx-auto grid size-11 place-items-center rounded-xl bg-slate-100 text-slate-500"><ListFilter size={18}/></span>
+                <h3 className="mt-3 text-sm font-semibold text-slate-900">{deployments.length ? "No matching deployments" : "No deployments to show"}</h3>
+                <p className="mx-auto mt-1 max-w-lg text-[11px] leading-5 text-slate-500">{deployments.length ? "Try changing the search text or clearing one of the filters." : "Your deployment records will appear here when the deployment controller creates them."}</p>
+                {deployments.length ? <button type="button" onClick={() => { setSearch(""); setStatusFilter("all"); setProviderFilter("all"); }} className="mt-4 text-[10px] font-semibold text-blue-700">Clear all filters</button> : <Link href="/providers" className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-lg bg-slate-950 px-3 text-[10px] font-semibold text-white">Connect a provider <ArrowRight size={12}/></Link>}
+              </div>
+            )}
           </section>
+        ) : null}
 
-          <aside className="space-y-6">
-            <section className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="flex items-center gap-2"><LockKeyhole size={17} className="text-slate-500"/><h2 className="text-sm font-semibold text-slate-950">Provisioning protection</h2></div>
-              <p className="mt-3 text-xs leading-6 text-slate-600">Run a node contacts your saved provider and checks the launch requirements first. No machine is created and no cost is incurred until a real provider adapter, trusted Beta bootstrap and explicit machine-price confirmation are available.</p>
-              <div className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-4 text-xs leading-5 text-amber-800"><AlertTriangle size={15} className="mt-0.5 shrink-0"/> Provider connections are visible and manageable now. VM creation remains gated until its provider lifecycle and Beta launch requirements are implemented.</div>
-            </section>
-            <section className="border-t border-slate-200 pt-5">
-              <p className="text-[10px] font-bold uppercase tracking-[.15em] text-slate-500">Next action</p>
-              <h2 className="mt-2 text-lg font-semibold tracking-tight text-slate-950">Manage your connected infrastructure.</h2>
-              <p className="mt-2 text-xs leading-6 text-slate-600">Connect additional VPS accounts, update provider authorization, or start a node preflight from the connected infrastructure list.</p>
-              <Link href="/providers" className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white hover:bg-blue-800">Explore providers <ArrowRight size={14}/></Link>
-            </section>
-          </aside>
-        </div>
+        {activeTab === "activity" ? (
+          <section>
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+              <div><h2 className="text-lg font-semibold tracking-tight text-slate-950">Operations activity</h2><p className="mt-1 text-[11px] text-slate-500">A chronological view of events recorded by deployment services.</p></div>
+              <span className="rounded-full bg-slate-100 px-3 py-1.5 text-[10px] font-semibold text-slate-600">{activity.length} recorded events</span>
+            </div>
+            {activity.length ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+                <ol className="space-y-0">
+                  {activity.map((event, index) => (
+                    <li key={event.deploymentId + "-" + event.createdAt + "-" + index} className="relative flex gap-3 pb-5 last:pb-0">
+                      {index !== activity.length - 1 ? <span className="absolute left-[7px] top-5 h-full w-px bg-slate-200"/> : null}
+                      <span className="relative mt-1 grid size-4 shrink-0 place-items-center rounded-full border border-blue-200 bg-blue-50"><span className="size-1.5 rounded-full bg-blue-600"/></span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-[11px] font-semibold text-slate-900">{event.provider} <span className="font-normal text-slate-400">· {event.type.replaceAll("_", " ")}</span></p>
+                          <time className="text-[9px] tabular-nums text-slate-400">{formatDate(event.createdAt)}</time>
+                        </div>
+                        <p className="mt-1 text-[11px] leading-5 text-slate-600">{event.message}</p>
+                        <button type="button" onClick={() => { setExpandedDeployment(event.deploymentId); setActiveTab("deployments"); }} className="mt-2 inline-flex items-center gap-1 text-[9px] font-semibold text-blue-700">View deployment <ArrowUpRight size={10}/></button>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
+                <span className="mx-auto grid size-11 place-items-center rounded-xl bg-slate-100 text-slate-500"><Activity size={18}/></span>
+                <h3 className="mt-3 text-sm font-semibold text-slate-900">No activity recorded</h3>
+                <p className="mx-auto mt-1 max-w-lg text-[11px] leading-5 text-slate-500">Provider preflight results are shown on the provider cards. Deployment events appear here when a node deployment records them.</p>
+                <button type="button" onClick={() => setActiveTab("providers")} className="mt-4 inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700">Go to connected providers <ArrowRight size={11}/></button>
+              </div>
+            )}
+          </section>
+        ) : null}
+
+        {activeTab === "providers" ? (
+          <section>
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+              <div><h2 className="text-lg font-semibold tracking-tight text-slate-950">Provider launch console</h2><p className="mt-1 text-[11px] text-slate-500">Contact each connected account, verify its authorization and inspect the node launch blockers.</p></div>
+              <Link href="/providers" className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-semibold text-slate-700 hover:bg-slate-50">Provider directory <ArrowUpRight size={12}/></Link>
+            </div>
+            {connectedProviders.length ? (
+              <div className="grid items-start gap-4 xl:grid-cols-2">{connectedProviders.map(renderProviderCard)}</div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
+                <span className="mx-auto grid size-11 place-items-center rounded-xl bg-slate-100 text-slate-500"><Cloud size={18}/></span>
+                <h3 className="mt-3 text-sm font-semibold text-slate-900">Connect your first provider</h3>
+                <p className="mx-auto mt-1 max-w-lg text-[11px] leading-5 text-slate-500">Connected providers become available here with an account label, verification timestamp and a one-click Run a node preflight action.</p>
+                <Link href="/providers" className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-slate-950 px-4 text-[10px] font-semibold text-white">Explore providers <ArrowRight size={12}/></Link>
+              </div>
+            )}
+          </section>
+        ) : null}
+
+        <footer className="mt-8 flex flex-col gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[9px] text-slate-400">
+            <span className="inline-flex items-center gap-1.5"><Database size={11}/> Account-scoped records</span>
+            <span className="inline-flex items-center gap-1.5"><Wifi size={11}/> Live readiness stream</span>
+            <span className="inline-flex items-center gap-1.5"><HardDrive size={11}/> Provider-backed infrastructure</span>
+            <span className="inline-flex items-center gap-1.5"><ShieldCheck size={11}/> Fail-closed provisioning</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-[9px] tabular-nums text-slate-400">Updated {updatedAt ? formatDate(updatedAt) : "when loaded"}</span>
+            <button type="button" onClick={() => setAutoRefresh(value => !value)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-[9px] font-semibold text-slate-600 hover:bg-slate-50">
+              <span className={"size-1.5 rounded-full " + (autoRefresh ? "bg-emerald-500" : "bg-slate-400")}/>{autoRefresh ? "Auto-refresh on" : "Auto-refresh off"}
+            </button>
+          </div>
+        </footer>
       </main>
     </>
   );
