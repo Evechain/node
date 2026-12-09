@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Activity, AlertTriangle, CheckCircle2, ExternalLink, LoaderCircle,
   RefreshCw, Server, ShieldCheck
@@ -347,6 +348,7 @@ export default function GitHubCodespacesManager({
             {job.status === "blocked" ? <p className="mt-2 text-[10px] leading-5 text-amber-900">The Core build may have completed, but Evechain did not create a shared Beta node because canonical network trust settings are missing or invalid.</p> : null}
             {job.status === "failed" ? <p className="mt-2 text-[10px] leading-5 text-amber-900">The Codespace could not complete deployment. Open its terminal to inspect the bootstrap log, then retry after resolving the reported issue.</p> : null}
             <div className="mt-3 flex flex-wrap gap-3">
+              <Link href="/deployments?tab=deployments" className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-blue-700 underline underline-offset-2">View in Deployments <ExternalLink size={11}/></Link>
               <a href={"/console?agent=" + encodeURIComponent(agentAddress(job.codespaceName))} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-700 underline underline-offset-2">Open Node Console <ExternalLink size={11}/></a>
               {selectedCodespace?.webUrl ? <a href={selectedCodespace.webUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-700 underline underline-offset-2">Open Codespace terminal <ExternalLink size={11}/></a> : null}
             </div>
