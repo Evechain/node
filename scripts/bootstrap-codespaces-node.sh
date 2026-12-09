@@ -94,6 +94,14 @@ build_core() {
   fi
 }
 
+prepare_agent_runtime() {
+  command -v node >/dev/null 2>&1 || fail "Node.js is missing. Rebuild this workspace with the Evechain Dev Container image."
+  NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
+  [ "$NODE_MAJOR" -ge 22 ] || fail "Node.js 22 or later is required. Rebuild this workspace with the Evechain Dev Container image."
+  command -v git >/dev/null 2>&1 || fail "Git is required by the Evechain Codespaces runtime."
+  command -v curl >/dev/null 2>&1 || fail "curl is required by the Evechain Codespaces runtime."
+}
+
 write_agent_env() {
   require_codespaces
   mkdir -p "$CONFIG_DIR" "$STATE_DIR" "$DATA_DIR"
@@ -290,7 +298,7 @@ case "$ACTION" in
   install)
     require_codespaces
     resolve_source
-    install_tools
+    prepare_agent_runtime
     write_agent_env
     start_agent
     start_watchdog
