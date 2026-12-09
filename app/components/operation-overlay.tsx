@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
+import EveIntelligenceInsight from "./eve-intelligence-insight";
 import {
   Bot,
   Check,
@@ -31,6 +33,7 @@ export default function OperationOverlay({
   onDismiss,
   variant = "standard"
 }: OperationOverlayProps) {
+  const pathname = usePathname();
   const [dismissedKey, setDismissedKey] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
   const [portalReady, setPortalReady] = useState(false);
@@ -270,6 +273,15 @@ export default function OperationOverlay({
                 <pre id="eve-operation-message" className={"eve-error-text max-h-[42dvh] overflow-auto whitespace-pre-wrap break-words px-3 py-3 font-mono text-[11px] leading-6 sm:px-4 sm:py-4 sm:text-xs sm:leading-7 " + tone.body}>{message || "The operation failed, but the service did not return additional diagnostic details."}</pre>
               </div>
               <p className="text-[10px] leading-5 text-slate-500 dark:text-slate-400">Copy includes the operation title and the full response so I can help you trace the cause.</p>
+              {!intelligenceMode ? (
+                <EveIntelligenceInsight
+                  kind="error"
+                  title={title}
+                  message={message}
+                  page={pathname || ""}
+                  compact
+                />
+              ) : null}
             </div>
           ) : (
             <div className="mx-auto flex w-full max-w-[700px] flex-col items-center py-3 text-center sm:py-5">
@@ -278,6 +290,17 @@ export default function OperationOverlay({
               </div>
               <h3 className="mt-5 text-lg font-semibold tracking-tight text-slate-950 dark:text-white sm:text-2xl">I've finished this for you</h3>
               <p id="eve-operation-message" className="mt-2 max-w-2xl whitespace-pre-wrap break-words text-xs leading-6 text-slate-600 dark:text-slate-300 sm:text-sm sm:leading-7">{message}</p>
+              {!intelligenceMode ? (
+                <div className="mt-6 w-full max-w-[820px] text-left">
+                  <EveIntelligenceInsight
+                    kind="success"
+                    title={title}
+                    message={message}
+                    page={pathname || ""}
+                    compact
+                  />
+                </div>
+              ) : null}
             </div>
           )}
         </div>
