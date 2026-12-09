@@ -646,7 +646,7 @@ export default function SearchPanel() {
     <>
       <OperationOverlay
         variant="intelligence"
-        status={webResearchBusy || eveBusy ? "running" : webResearchError ? "error" : null}
+        status={webResearchBusy || (eveBusy && !chatMessages.some(message => message.role === "assistant" && message.content.length > 0)) ? "running" : webResearchError ? "error" : null}
         title={webResearchBusy ? "I'm analysing this for you" : eveBusy ? "Eve is reasoning" : "I couldn't complete this analysis"}
         message={webResearchBusy
           ? "I'm checking relevant public sources, comparing the information and preparing a verified analysis for:\n\n" + submittedQuery
@@ -762,7 +762,7 @@ export default function SearchPanel() {
                 <div className="eve-intelligence-answer-heading">
                   <span className="eve-intelligence-answer-icon" aria-hidden="true"><Bot size={18}/></span>
                   <span className="eve-intelligence-answer-identity">
-                    <strong>Eve</strong>
+                    <strong>Eve Intelligence</strong>
                     <span>{definitionQuestion ? "DOCUMENTATION" : "ANSWER"}</span>
                   </span>
                 </div>
