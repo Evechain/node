@@ -780,7 +780,7 @@ export default function SearchPanel() {
                     {chatMessages.slice(-2).map(message => message.role === "assistant" ? (
                       <article key={message.id} className="eve-intelligence-assistant-message">
                         {message.content
-                          ? <EveMarkdown content={message.content}/>
+                          ? <EveMarkdown content={message.content} variant="chat"/>
                           : eveBusy
                             ? <span className="eve-intelligence-stream-placeholder"><LoaderCircle size={14} className="animate-spin"/> Eve is preparing a response…</span>
                             : null}

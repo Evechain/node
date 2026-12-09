@@ -234,7 +234,7 @@ export default function EveMarkdown({
   variant = "default"
 }: {
   content: string;
-  variant?: "default" | "connection-guide";
+  variant?: "default" | "connection-guide" | "chat";
 }) {
   const source = String(content || "").trim();
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
@@ -283,7 +283,7 @@ export default function EveMarkdown({
   const progress = stepCount ? Math.round((completedCount / stepCount) * 100) : 0;
 
   return (
-    <div className={"eve-markdown" + (variant === "connection-guide" ? " eve-markdown-connection-guide" : "")}>
+    <div className={"eve-markdown" + (variant === "connection-guide" ? " eve-markdown-connection-guide" : variant === "chat" ? " eve-markdown-chat" : "")}>
       {variant === "connection-guide" && stepCount > 0 ? (
         <div className="eve-markdown-guide-toolbar">
           <div className="eve-markdown-guide-progress" aria-label="Connection checklist progress">

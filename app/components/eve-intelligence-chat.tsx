@@ -204,7 +204,7 @@ export default function EveIntelligenceChat() {
                   </span>
                   <div className={"min-w-0 max-w-[88%] rounded-2xl px-4 py-3 " + (message.role === "assistant" ? "bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-200" : "bg-slate-950 text-white dark:bg-slate-800")}>
                     {message.role === "assistant"
-                      ? <EveMarkdown content={message.content}/>
+                      ? <EveMarkdown content={message.content} variant="chat"/>
                       : <p className="whitespace-pre-wrap break-words text-sm leading-6">{message.content}</p>}
                     {message.role === "assistant" && (
                       <p className="mt-3 border-t border-slate-200/70 pt-2 text-[10px] text-slate-400 dark:border-slate-700">

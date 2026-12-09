@@ -38,6 +38,16 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.doesNotMatch(component, /dangerouslySetInnerHTML/);
   assert.match(search, /<EveMarkdown content=\{message\.content\}/);
   assert.match(chat, /<EveMarkdown content=\{message\.content\}/);
+  assert.match(search, /<EveMarkdown content=\{message\.content\} variant="chat"\/>/);
+  assert.match(chat, /<EveMarkdown content=\{message\.content\} variant="chat"\/>/);
+  assert.match(component, /variant\?: "default" \| "connection-guide" \| "chat"/);
+  assert.match(component, /eve-markdown-chat/);
+  assert.match(css, /\.eve-markdown-chat h2/);
+  assert.match(css, /\.eve-markdown-chat h3/);
+  assert.match(css, /\.dark \.eve-markdown-chat/);
+  assert.match(persona, /do not return multi-part guidance as one flat plain-text block/);
+  assert.match(persona, /Keep paragraphs focused/);
+  assert.match(persona, /EVE_PERSONA_VERSION = "1\.2\.0"/);
   const insight = await fs.readFile(path.join(root, "app/components/eve-intelligence-insight.tsx"), "utf8");
   const assist = await fs.readFile(path.join(root, "app/api/intelligence/assist/route.js"), "utf8");
   const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");

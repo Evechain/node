@@ -2938,3 +2938,72 @@ html.dark .eve-error-text { color: #d1d8e0 !important; }
   font-size: 1.06em;
   font-family: "DM Sans Variable", "Inter Variable", sans-serif;
 }
+
+/* Conversational Eve answers: clear sections, readable rhythm and quiet dividers. */
+.eve-markdown-chat {
+  width: 100%;
+  max-width: 80ch;
+  color: #344457;
+  font-family: "DM Sans Variable", "Inter Variable", ui-sans-serif, sans-serif;
+  font-size: .96rem;
+  line-height: 1.82;
+}
+.eve-markdown-chat p { margin: .86rem 0; }
+.eve-markdown-chat h1,
+.eve-markdown-chat h2,
+.eve-markdown-chat h3,
+.eve-markdown-chat h4 {
+  color: #1d3045;
+  font-family: "DM Sans Variable", "Inter Variable", ui-sans-serif, sans-serif;
+}
+.eve-markdown-chat h1 {
+  margin: 1.6rem 0 .72rem;
+  font-size: 1.42rem;
+  letter-spacing: -.04em;
+}
+.eve-markdown-chat h2 {
+  margin: 1.5rem 0 .68rem;
+  padding-bottom: .48rem;
+  border-bottom: 1px solid #e7ecf1;
+  font-size: 1.17rem;
+  letter-spacing: -.03em;
+}
+.eve-markdown-chat h3 {
+  margin: 1.2rem 0 .52rem;
+  font-size: 1rem;
+  letter-spacing: -.02em;
+}
+.eve-markdown-chat h4 {
+  margin: 1rem 0 .42rem;
+  font-size: .91rem;
+}
+.eve-markdown-chat strong { color: #20364d; font-weight: 720; }
+.eve-markdown-chat ul,
+.eve-markdown-chat ol { margin: .82rem 0 1rem; }
+.eve-markdown-chat li { padding-left: .22rem; }
+.eve-markdown-chat li > p { margin: .25rem 0; }
+.eve-markdown-chat hr {
+  margin: 1.4rem 0;
+  background: #e6ebf0;
+}
+.eve-markdown-chat blockquote {
+  border-left-color: #9eafc0;
+  background: #f5f7f9;
+  color: #596b7e;
+}
+.eve-markdown-chat > :first-child { margin-top: 0; }
+.eve-markdown-chat > :last-child { margin-bottom: 0; }
+.dark .eve-markdown-chat { color: #c5d1dd; }
+.dark .eve-markdown-chat h1,
+.dark .eve-markdown-chat h2,
+.dark .eve-markdown-chat h3,
+.dark .eve-markdown-chat h4,
+.dark .eve-markdown-chat strong { color: #e1eaf3; }
+.dark .eve-markdown-chat h2 { border-bottom-color: #2d3b4a; }
+.dark .eve-markdown-chat hr { background: #2d3b4a; }
+.dark .eve-markdown-chat blockquote {
+  border-left-color: #586d82;
+  background: #1b2938;
+  color: #b5c4d2;
+}
+
