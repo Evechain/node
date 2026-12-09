@@ -231,6 +231,44 @@ function scoreItem(item: SearchItem, query: string) {
   return score > 0 ? score + item.priority / 1000 : 0;
 }
 
+function buildSimilarSearches(query: string, results: SearchItem[]) {
+  const first = results[0];
+  if (first?.catalogEntry) {
+    return [
+      `Compare ${first.title} with other Evechain node providers`,
+      `Check ${first.title} regions and server plans`,
+      `Can ${first.title} host a persistent Evechain node?`
+    ];
+  }
+  if (first?.category === "Infrastructure") {
+    return [
+      "Compare providers for persistent Evechain nodes",
+      "Check available regions and server plans",
+      "Find no-card hosting options for Evechain"
+    ];
+  }
+  if (first?.category === "Operations") {
+    return [
+      "Check Evechain Beta network readiness",
+      "Review node deployment and bootstrap status",
+      "Connect an existing Evechain Node Agent"
+    ];
+  }
+  if (first?.category === "Workspace") {
+    return [
+      "Review Evechain deployment readiness",
+      "Check Beta network status",
+      "Open the Node Console"
+    ];
+  }
+  const subject = query.trim().replace(/[?!.]+$/, "").slice(0, 52);
+  return [
+    `What are the requirements for ${subject}?`,
+    `How does ${subject} relate to Evechain?`,
+    `Compare alternatives for ${subject}`
+  ];
+}
+
 export default function SearchPanel() {
   const [query, setQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
@@ -519,8 +557,6 @@ export default function SearchPanel() {
       shouldAskEve: shouldAskEve(question, matches)
     };
   }, [query]);
-  const isThinking = !!query.trim() && query.trim() !== submittedQuery.trim();
-
   const matchingResults = useMemo(() => {
     if (!submittedQuery.trim()) return [];
     return INDEX
@@ -529,27 +565,32 @@ export default function SearchPanel() {
       .sort((left, right) => right.score - left.score || right.item.priority - left.item.priority);
   }, [submittedQuery]);
 
+  const hasSubmittedQuery = submittedQuery.trim().length > 0;
+  const isDrafting = Boolean(query.trim()) && !sessionLocked && !hasSubmittedQuery;
+  const displayQuery = hasSubmittedQuery ? submittedQuery : query;
+  const displayMatches = hasSubmittedQuery
+    ? matchingResults
+    : (draftAnalysis?.question === query.trim() ? draftAnalysis.matchingResults : []);
   const categoryCounts = useMemo(() => {
     const counts = new Map<Category, number>();
-    for (const { item } of matchingResults) counts.set(item.category, (counts.get(item.category) || 0) + 1);
+    for (const { item } of displayMatches) counts.set(item.category, (counts.get(item.category) || 0) + 1);
     return counts;
-  }, [matchingResults]);
+  }, [displayMatches]);
 
   const categories: Category[] = ["Workspace", "Infrastructure", "Operations", "Knowledge", "Account"];
   const filteredResults = activeCategory === "All"
-    ? matchingResults
-    : matchingResults.filter(result => result.item.category === activeCategory);
-  const results = filteredResults.slice(0, 12);
+    ? displayMatches
+    : displayMatches.filter(result => result.item.category === activeCategory);
+  const results = filteredResults.slice(0, 5);
   const topResult = results[0] || null;
   const TopResultIcon = topResult?.item.icon;
   const additionalResults = results.slice(1);
-  const hasSubmittedQuery = submittedQuery.trim().length > 0;
   const intelligenceSummary = useMemo(
-    () => buildIntelligenceSummary(submittedQuery, matchingResults.map(({ item }) => item), DIRECTORY),
-    [submittedQuery, matchingResults]
+    () => hasSubmittedQuery ? buildIntelligenceSummary(submittedQuery, matchingResults.map(({ item }) => item), DIRECTORY) : null,
+    [hasSubmittedQuery, submittedQuery, matchingResults]
   );
-  const definitionQuestion = isDefinitionQuestion(submittedQuery);
-  const knowledgeAnswer = getKnowledgeAnswer(submittedQuery);
+  const definitionQuestion = hasSubmittedQuery && isDefinitionQuestion(submittedQuery);
+  const knowledgeAnswer = hasSubmittedQuery ? getKnowledgeAnswer(submittedQuery) : null;
   const eveSummary = knowledgeAnswer || (definitionQuestion ? null : intelligenceSummary);
   const handleSubmit = () => {
     if (sessionLocked || sessionLockedRef.current) return;
@@ -622,14 +663,16 @@ export default function SearchPanel() {
       <main id="main-content" className="eve-intelligence-page">
       <div className="eve-intelligence-scroll">
         <div className="eve-intelligence-shell">
-          <header className="eve-intelligence-heading">
-            <span className="eve-intelligence-brand-mark" aria-hidden="true">
-              <Bot size={25} strokeWidth={1.75}/>
-            </span>
-            <h1 className="font-display text-3xl font-semibold tracking-[-.045em] text-slate-950 dark:text-slate-50 sm:text-4xl">EVE Intelligence</h1>
-          </header>
+          {!displayQuery.trim() ? (
+            <header className="eve-intelligence-heading">
+              <span className="eve-intelligence-brand-mark" aria-hidden="true">
+                <Bot size={25} strokeWidth={1.75}/>
+              </span>
+              <h1 className="font-display text-3xl font-semibold tracking-[-.045em] text-slate-950 dark:text-slate-50 sm:text-4xl">EVE Intelligence</h1>
+            </header>
+          ) : null}
 
-          {!hasSubmittedQuery && !query.trim() ? (
+          {!displayQuery.trim() ? (
             <section className="eve-intelligence-welcome" aria-label="Search suggestions">
               <p className="text-base font-medium tracking-tight text-slate-700 dark:text-slate-200">What are you looking for?</p>
               <div className="mt-4 flex flex-wrap gap-2">
@@ -645,18 +688,22 @@ export default function SearchPanel() {
             <section className="eve-intelligence-results" aria-label={definitionQuestion ? "Documentation" : "Search results"}>
               <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 dark:border-slate-700 sm:flex-row sm:items-end sm:justify-between">
                 <div className="min-w-0">
-                  <div className="eve-intelligence-section-label"><Search size={13}/> {definitionQuestion ? "DOCUMENTATION" : "SEARCH RESULTS"}</div>
+                  <div className="eve-intelligence-section-label"><Search size={13}/> {isDrafting ? "LIVE MATCHES" : definitionQuestion ? "DOCUMENTATION" : "SEARCH RESULTS"}</div>
                   <h2 className="mt-2 break-words text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">
                     {knowledgeAnswer
                       ? knowledgeAnswer.title
-                      : matchingResults.length
-                        ? matchingResults.length + " matches for “" + query.trim() + "”"
+                      : displayMatches.length
+                        ? isDrafting
+                          ? displayMatches.length + " workspace matches"
+                          : "Results for “" + displayQuery.trim() + "”"
                         : definitionQuestion
-                          ? "Understanding “" + query.trim() + "”"
-                          : "No exact matches for “" + query.trim() + "”"}
+                          ? "Understanding “" + displayQuery.trim() + "”"
+                          : "No exact matches for “" + displayQuery.trim() + "”"}
                   </h2>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {knowledgeAnswer ? "Reference documentation for this concept." : definitionQuestion ? "I'm checking reliable sources for this topic." : matchingResults.length ? "Ranked by title relevance, related terms and query coverage." : "Try a provider name, a shorter phrase or one of the suggested searches below."}
+                    {isDrafting
+                      ? "Matching Evechain pages and connected infrastructure as you type."
+                      : knowledgeAnswer ? "Project documentation and verified workspace guidance." : definitionQuestion ? "Relevant references and context for this topic." : displayMatches.length ? displayMatches.length + " relevant workspace destinations, ranked by relevance." : "No indexed destination matched this query. Eve can still help using Evechain project context."}
                   </p>
                 </div>
                 {!definitionQuestion && (
@@ -666,12 +713,12 @@ export default function SearchPanel() {
                 )}
               </div>
 
-              {!definitionQuestion && matchingResults.length ? (
+              {!isDrafting && !definitionQuestion && displayMatches.length ? (
                 <>
                   <div className="eve-intelligence-filters" aria-label="Filter results by category">
                     <button type="button" onClick={() => setActiveCategory("All")} aria-pressed={activeCategory === "All"}
                       className={"eve-intelligence-filter " + (activeCategory === "All" ? "is-active" : "")}>
-                      All <span>{matchingResults.length}</span>
+                      All <span>{displayMatches.length}</span>
                     </button>
                     {categories.filter(category => categoryCounts.has(category)).map(category => (
                       <button key={category} type="button" onClick={() => setActiveCategory(category)}
@@ -710,6 +757,7 @@ export default function SearchPanel() {
                 </>
               ) : null}
 
+              {hasSubmittedQuery ? (
               <section className="eve-intelligence-answer" aria-label={definitionQuestion ? "Eve documentation" : "Eve answer"} aria-live="polite">
                 <div className="eve-intelligence-answer-heading">
                   <span className="eve-intelligence-answer-icon" aria-hidden="true"><Bot size={18}/></span>
@@ -724,18 +772,21 @@ export default function SearchPanel() {
                     <LoaderCircle size={16} className="animate-spin"/> Eve is combining workspace context and reasoning…
                   </div>
                 )}
-                {eveError && <p className="my-3 rounded-lg border border-amber-200 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/50 dark:text-amber-200" role="alert">{eveError}</p>}
+                {eveError && <p className="eve-intelligence-inline-error" role="alert">{eveError}</p>}
                 {chatMessages.length > 0 && (
-                  <div className="mb-4 space-y-3">
-                    {chatMessages.slice(-8).map(message => (
-                      <article key={message.id} className={"rounded-xl px-3 py-3 " + (message.role === "assistant" ? "bg-white/80 dark:bg-slate-950/40" : "bg-slate-100/80 dark:bg-slate-800/50")}>
-                        <div className="mb-1 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.12em] text-slate-400">
-                          {message.role === "assistant" ? "Eve" : "You"}
-                        </div>
-                        {message.role === "assistant"
+                  <div className="eve-intelligence-transcript">
+                    {chatMessages.slice(-2).map(message => message.role === "assistant" ? (
+                      <article key={message.id} className="eve-intelligence-assistant-message">
+                        {message.content
                           ? <EveMarkdown content={message.content}/>
-                          : <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700 dark:text-slate-200">{message.content}</p>}
+                          : eveBusy
+                            ? <span className="eve-intelligence-stream-placeholder"><LoaderCircle size={14} className="animate-spin"/> Eve is preparing a response…</span>
+                            : null}
                       </article>
+                    ) : (
+                      <div key={message.id} className="eve-intelligence-user-message">
+                        <p>{message.content}</p>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -834,6 +885,7 @@ export default function SearchPanel() {
                   </p>
                 ) : null}
               </section>
+              ) : null}
 
               {!definitionQuestion && additionalResults.length > 0 ? (
                 <div className="eve-intelligence-more-results" aria-label="More search results" aria-live="polite">
@@ -867,12 +919,34 @@ export default function SearchPanel() {
                   Showing the top {results.length} matches. Add a detail to narrow your search.
                 </p>
               ) : null}
-              {!definitionQuestion && !matchingResults.length ? (
+              {isDrafting && !displayMatches.length ? (
+                <div className="eve-intelligence-live-empty">
+                  <p>Keep typing to see matching Evechain destinations.</p>
+                </div>
+              ) : null}
+              {!isDrafting && !definitionQuestion && !displayMatches.length ? (
                 <div className="py-6">
                   <p className="text-center text-xs leading-6 text-slate-500">
-                    I couldn't find an indexed workspace destination. Eve can still reason about this topic.
+                    No indexed result matched this exact query. Eve can still reason about it in the context of Evechain.
                   </p>
                 </div>
+              ) : null}
+              {!isDrafting && hasSubmittedQuery && !definitionQuestion ? (
+                <section className="eve-intelligence-related-searches" aria-label="Similar searches">
+                  <h3>Similar searches</h3>
+                  <div>
+                    {buildSimilarSearches(submittedQuery, matchingResults.map(({ item }) => item)).map(search => (
+                      <button key={search} type="button" onClick={() => {
+                        closeActiveSession();
+                        setQuery(search);
+                      }} className="eve-intelligence-related-search">
+                        <Search size={13} aria-hidden="true"/>
+                        <span>{search}</span>
+                        <ArrowUpRight size={13} aria-hidden="true"/>
+                      </button>
+                    ))}
+                  </div>
+                </section>
               ) : null}
             </section>
           )}
@@ -887,8 +961,8 @@ export default function SearchPanel() {
               onClick={handleSubmit}
               disabled={!query.trim() || sessionLocked}
               className="eve-intelligence-submit"
-              aria-label="Ask Eve"
-              title="Ask Eve"
+              aria-label="Search Evechain"
+              title="Search Evechain"
             >
               <Search size={19} strokeWidth={1.9} className="eve-intelligence-search-icon" aria-hidden="true"/>
             </button>
@@ -922,11 +996,9 @@ export default function SearchPanel() {
                 title="Close session"><X size={17}/></button>
             ) : null}
           </div>
-          {isThinking ? (
-            <div className="eve-intelligence-thinking" role="status" aria-live="polite">
-              <Bot size={15} aria-hidden="true"/>
-              <span>I'm thinking through your question…</span>
-              <span className="eve-intelligence-thinking-hint">Press Enter or tap search to get the answer</span>
+          {isDrafting && displayMatches.length > 0 ? (
+            <div className="eve-intelligence-draft-status" aria-live="polite">
+              {displayMatches.length} matching {displayMatches.length === 1 ? "destination" : "destinations"}
             </div>
           ) : null}
         </div>
