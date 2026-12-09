@@ -236,6 +236,17 @@ export default function DeployWizard() {
                 <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={disconnectProvider}>{loading ? "Working…" : "Disconnect"}</Button>
               </div>
             </div> : null}
+            {selected.connected && selected.id !== "kaggle" ? <div className="mx-4 mb-5 rounded-xl border border-slate-200 bg-white p-4 sm:mx-6">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-900">Run a node on {selected.name}</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">{canProvision ? "Your provider connection is ready. The deployment flow will request your machine choice and billing confirmation before creating a server." : "Your account is connected, but Evechain has not enabled real VM creation and automatic Beta node bootstrap for this provider yet."}</p>
+                </div>
+                <Button type="button" disabled={!canProvision || loading} title={!canProvision ? "Waiting for verified provider provisioning and the shared Beta launch package" : "Start the node deployment flow"}>Run a node on {selected.name}</Button>
+              </div>
+              {!canProvision ? <p className="mt-3 border-t border-slate-100 pt-3 text-[11px] leading-5 text-amber-800">No server will be created and no charges will be made until provider creation, startup installation, Core verification and Beta network bootstrap have passed acceptance tests.</p> : null}
+            </div> : null}
+            {selected.connected && selected.id === "kaggle" ? <p className="mx-4 mb-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-600 sm:mx-6">Kaggle provides temporary notebook sessions, not a persistent VPS. You can run or inspect notebook sessions here, but it cannot host a continuously running Evechain RPC node.</p> : null}
             {selected.connected && error ? <p className="mx-4 mt-2 text-xs text-rose-700 sm:mx-6" role="alert">{error}</p> : null}
             <div hidden={Boolean(selected.connected) && !editingCredential} className="px-4 py-6 sm:px-6">
               <div className="mb-5 flex items-start gap-3 rounded-xl bg-blue-50/70 p-4">
