@@ -86,16 +86,16 @@ function narrateForEve(message, variant) {
       : "I'm working on this for you.";
 
   if (variant === 'running') {
-    if (/^(i'm|i am|i've|i have)\\b/i.test(text)) return text;
-    if (/^[A-Za-z]+ing\\b/.test(text)) return "I'm " + text.charAt(0).toLowerCase() + text.slice(1);
+    if (/^(i'm|i am|i've|i have)\b/i.test(text)) return text;
+    if (/^[A-Za-z]+ing\b/.test(text)) return "I'm " + text.charAt(0).toLowerCase() + text.slice(1);
     return "I'm working on this for you. " + text;
   }
   if (variant === 'error') {
-    return /^(i couldn't|i cannot|i can't|i'm sorry)\\b/i.test(text)
+    return /^(i couldn't|i cannot|i can't|i'm sorry)\b/i.test(text)
       ? text
       : "I couldn't complete this operation. Here's what happened: " + text;
   }
-  return /^(i've|i have)\\b/i.test(text) ? text : "I've completed this for you. " + text;
+  return /^(i've|i have)\b/i.test(text) ? text : "I've completed this for you. " + text;
 }
 
 function toast(message, variant = 'success') {
@@ -146,7 +146,7 @@ $('#toast-copy').addEventListener('click', async () => {
     $('#toast-label').textContent,
     $('#toast-heading').textContent,
     $('#toast-message').textContent
-  ].filter(Boolean).join('\\n\\n');
+  ].filter(Boolean).join('\n\n');
   if (!message) return;
   const button = $('#toast-copy');
   try {
@@ -335,7 +335,7 @@ async function refreshBootstrap() {
         ' configured bootstrap peers · commitment ' + shortValue(networkBootstrap.genesisCommitment, 28);
     } else {
       $('#setup-banner').classList.remove('hidden');
-      $('#core-status').textContent = core.ready ? 'NETWORK NOT READY' : 'ACTION REQUIRED';
+      $('#core-status').textContent = core.ready ? 'NETWORK NOT READY' : 'NEEDS ATTENTION';
       $('#core-status').className = 'pill warning';
       $('.banner-copy strong').textContent = core.ready ?
         'The shared Beta network has not been configured on this host' :
