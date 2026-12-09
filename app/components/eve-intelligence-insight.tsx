@@ -77,12 +77,19 @@ export default function EveIntelligenceInsight({
   return (
     <section className={"eve-intelligence-insight" + (compact ? " eve-intelligence-insight-compact" : "")}
       aria-label="Eve Intelligence guidance" aria-live="polite">
-      <div className="eve-intelligence-insight-heading">
+      <div className={"eve-intelligence-insight-heading" + (kind === "provider_setup" ? " is-connection-guide" : "")}>
         <span className="eve-intelligence-insight-mark"><Bot size={15} strokeWidth={1.8}/></span>
-        <div className="min-w-0">
-          <p>EVE INTELLIGENCE</p>
-          <span>{kind === "provider_setup" ? "Connection guidance" : kind === "provider_check" ? "Connection diagnosis" : kind === "error" ? "What happened and what to do" : "What this confirms"}</span>
-        </div>
+        {kind === "provider_setup" ? (
+          <div className="min-w-0 eve-intelligence-insight-guide-title">
+            <h3>Connection guidance</h3>
+            <span>EVE INTELLIGENCE</span>
+          </div>
+        ) : (
+          <div className="min-w-0">
+            <p>EVE INTELLIGENCE</p>
+            <span>{kind === "provider_check" ? "Connection diagnosis" : kind === "error" ? "What happened and what to do" : "What this confirms"}</span>
+          </div>
+        )}
         <span className="ml-auto inline-flex items-center gap-1.5 text-[9px] font-semibold text-slate-400">{cached ? "SAVED GUIDE" : saved ? "SAVED FOR NEXT TIME" : "LIVE"}</span>
         <Sparkles size={14} className="shrink-0 text-slate-400" aria-hidden="true"/>
       </div>
@@ -91,7 +98,7 @@ export default function EveIntelligenceInsight({
       ) : answer ? (
         <div className="eve-intelligence-insight-answer">
           {cached ? <p className="eve-intelligence-insight-cache-note">Saved connection guide · reused without another AI request</p> : saved ? <p className="eve-intelligence-insight-cache-note">Guide saved · future visits will reuse it without another AI request</p> : null}
-          <EveMarkdown content={answer}/>
+          <EveMarkdown content={answer} variant={kind === "provider_setup" ? "connection-guide" : "default"}/>
         </div>
       ) : (
         <div className="eve-intelligence-insight-unavailable">
