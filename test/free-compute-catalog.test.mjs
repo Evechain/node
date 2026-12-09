@@ -55,12 +55,19 @@ test("connected free VPS allowances carry payment requirements and only known ta
   assert.ok(aws?.tags.includes("Recommended"));
   assert.ok(aws?.tags.includes("Trial"));
   assert.ok(connected.some(item => item.tags.includes("Trial")));
+  const daytona = connected.find(item => item.providerId === "daytona");
+  assert.ok(daytona, "Daytona should appear as a connected compute provider");
+  assert.ok(daytona.tags.includes("Trial"));
+  assert.ok(daytona.tags.includes("No card"));
+  assert.match(daytona.kind, /Persistent Linux sandbox/);
+  assert.match(daytona.terms, /one-time \$200 compute credit/);
+  assert.match(daytona.caveat, /up to one hour|one hour/i);
   const kaggle = connected.find(item => item.providerId === "kaggle");
   assert.ok(kaggle, "Kaggle should appear as a connected compute provider");
   assert.ok(kaggle.tags.includes("Free"));
   assert.match(kaggle.kind, /not a VPS/);
   assert.match(kaggle.caveat, /not a persistent VPS/);
-  assert.equal(connected.length, 21);
+  assert.equal(connected.length, 22);
   for (const item of connected) {
     assert.ok(!item.tags.includes("Fast"), item.id + " has unverified speed tag");
     assert.ok(!item.tags.includes("Secure"), item.id + " has unverified security tag");
