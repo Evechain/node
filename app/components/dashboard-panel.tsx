@@ -225,7 +225,7 @@ export default function DashboardPanel() {
       <OperationOverlay
         status={error ? "error" : loading || refreshing ? "running" : null}
         title={error ? "Dashboard data unavailable" : loading ? "Loading dashboard" : "Refreshing dashboard"}
-        message={error || (loading ? "Loading your providers, deployments and network readiness." : "Updating your workspace overview.")}
+        message={error || (loading ? "I'm loading your providers, deployments and network readiness." : "I'm updating your workspace overview.")}
         actionLabel={error ? "Retry" : undefined}
         onAction={() => void load(true)}
         onDismiss={() => setError("")}
