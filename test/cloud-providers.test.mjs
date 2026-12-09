@@ -80,6 +80,10 @@ test("Daytona uses documented v2 Linux VM snapshots and sandbox lifecycle endpoi
 
   try {
     const token = "daytona_org_api_key_123456789";
+    await assert.rejects(
+      inspectProvider("daytona", "daytona key with spaces 123456789"),
+      /Paste the complete Daytona API key exactly as copied/
+    );
     const provider = listProviders().find(item => item.id === "daytona");
     assert.equal(provider.catalogMode, "sandboxes");
     assert.equal(provider.credentialFormat, "token");
