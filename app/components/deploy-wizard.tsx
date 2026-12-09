@@ -617,7 +617,7 @@ export default function DeployWizard() {
             </div>
             {result.catalogMode === "inventory" ? <p className="mt-3 text-xs leading-5 text-slate-600">This adapter reads VPS instances that already exist. It does not create new servers.</p> : null}
             {result.catalogMode === "sandboxes" ? selected.id === "github-codespaces"
-              ? <GitHubCodespacesManager initialCodespaces={result.sandboxes || []}/>
+              ? <GitHubCodespacesManager initialCodespaces={result.sandboxes || []} initialWarning={result.catalogWarning || null}/>
               : <DaytonaSandboxManager initialSandboxes={result.sandboxes || []} initialSnapshots={result.snapshots || []} apiVersion={result.apiVersion || "v0"} sandboxCatalogError={result.sandboxCatalogError || null} imageCatalogError={result.imageCatalogError || null} canCreateSandbox={result.canCreateSandbox} canDeleteSandbox={result.canDeleteSandbox}/>
               : result.catalogMode === "notebooks" ? <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
               <p className="text-sm font-semibold text-slate-900">Kaggle account connected</p>
