@@ -306,7 +306,7 @@ export default function EveMarkdown({
           </div>
         </div>
       ) : null}
-      <div className="eve-markdown-guide-content" style={variant === "connection-guide" ? { fontSize: guideFontSize + "rem" } : undefined}>
+      <div className={variant === "connection-guide" ? "eve-markdown-guide-content" : undefined} style={variant === "connection-guide" ? { fontSize: guideFontSize + "rem" } : undefined}>
         <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
           {source}
         </ReactMarkdown>
