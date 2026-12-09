@@ -2875,3 +2875,102 @@ html.dark .eve-error-text { color: #d1d8e0 !important; }
 @media (max-width: 520px) {
   .eve-intelligence-insight-tools-hint { width: 100%; margin: .1rem 0 0; }
 }
+
+
+/* Larger editorial typography and user-controlled reading preferences. */
+.eve-intelligence-insight-connection-guide .eve-intelligence-insight-guide-title h2 {
+  font-family: "DM Sans Variable", "Inter Variable", sans-serif;
+  font-size: 1.45rem;
+  letter-spacing: -.045em;
+  line-height: 1.2;
+}
+.eve-intelligence-insight-connection-guide .eve-intelligence-insight-guide-title > span {
+  font-size: .62rem;
+  letter-spacing: .19em;
+}
+.eve-markdown-guide-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 1rem;
+}
+.eve-markdown-guide-progress { flex: 1 1 auto; min-width: 0; margin: 0; }
+.eve-markdown-guide-progress-copy { margin-bottom: .5rem; font-size: .7rem; }
+.eve-markdown-guide-progress-copy strong { font-size: .7rem; }
+.eve-markdown-guide-progress-track { height: 5px; }
+.eve-markdown-guide-font-controls {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: .3rem;
+}
+.eve-markdown-guide-font-controls > span,
+.eve-markdown-guide-toolbar-label {
+  margin-right: .2rem;
+  color: #83909d;
+  font-size: .65rem;
+  font-weight: 600;
+}
+.eve-markdown-guide-font-controls button {
+  display: grid;
+  min-width: 2rem;
+  height: 1.9rem;
+  place-items: center;
+  padding: 0 .4rem;
+  border: 1px solid #e0e6eb;
+  border-radius: .45rem;
+  background: transparent;
+  color: #526579;
+  font-size: .7rem;
+  font-weight: 700;
+}
+.eve-markdown-guide-font-controls button:hover:not(:disabled) {
+  border-color: #c5d0da;
+  background: #f6f8fa;
+}
+.eve-markdown-guide-font-controls button:disabled {
+  cursor: not-allowed;
+  opacity: .4;
+}
+.eve-markdown-guide-content {
+  color: #43546a;
+  font-family: "DM Sans Variable", "Inter Variable", ui-sans-serif, sans-serif;
+  line-height: 1.78;
+}
+.eve-markdown-guide-content p,
+.eve-markdown-guide-content li,
+.eve-markdown-guide-step-detail {
+  font-size: .96em;
+  line-height: 1.78;
+}
+.eve-markdown-guide-content p { margin: .65rem 0; }
+.eve-markdown-connection-guide h2 {
+  font-family: "DM Sans Variable", "Inter Variable", sans-serif;
+  font-size: 1.18em;
+  letter-spacing: -.025em;
+}
+.eve-markdown-connection-guide h3 {
+  font-family: "DM Sans Variable", "Inter Variable", sans-serif;
+  font-size: 1.06em;
+  line-height: 1.5;
+}
+.eve-markdown-guide-step-copy h3 { font-size: 1.06em; }
+.eve-markdown-guide-step-detail { font-size: .96em; }
+.dark .eve-markdown-guide-content { color: #c2cfdd; }
+.dark .eve-markdown-guide-font-controls > span,
+.dark .eve-markdown-guide-toolbar-label { color: #91a2b4; }
+.dark .eve-markdown-guide-font-controls button {
+  border-color: #39495a;
+  color: #c4d1de;
+}
+.dark .eve-markdown-guide-font-controls button:hover:not(:disabled) {
+  border-color: #53677b;
+  background: #1b2a3a;
+}
+@media (max-width: 520px) {
+  .eve-markdown-guide-toolbar { align-items: flex-start; flex-direction: column; gap: .7rem; }
+  .eve-markdown-guide-progress { width: 100%; }
+  .eve-markdown-guide-font-controls { align-self: flex-end; }
+  .eve-intelligence-insight-connection-guide .eve-intelligence-insight-guide-title h2 { font-size: 1.35rem; }
+}
