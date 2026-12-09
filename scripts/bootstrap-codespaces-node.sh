@@ -235,8 +235,8 @@ start_watchdog() {
 
 start_deployment_agent() {
   if [ -s "$JOB_AGENT_PID" ] && kill -0 "$(cat "$JOB_AGENT_PID")" 2>/dev/null; then return 0; fi
-  command -v gh >/dev/null 2>&1 || {
-    log "GitHub CLI is unavailable. Evechain can verify the GitHub account, but this Codespace cannot receive one-click deployment jobs until gh is authenticated."
+  [ -n "$(printenv GITHUB_USER || true)" ] || {
+    log "GitHub did not provide GITHUB_USER. The Codespaces deployment agent cannot prove the linked GitHub identity."
     return 0
   }
   nohup node "$NODE_SOURCE/scripts/codespaces-agent.mjs" >> "$JOB_AGENT_LOG" 2>&1 < /dev/null &
