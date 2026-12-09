@@ -303,7 +303,7 @@ export default function GitHubCodespacesManager({
           <div className="mt-5 border-y border-slate-100 py-6 text-center">
             <Server size={20} className="mx-auto text-slate-400"/>
             <p className="mt-2 text-xs font-semibold text-slate-800">No Codespaces found yet</p>
-            <p className="mt-1 text-[11px] leading-5 text-slate-500">Start one from GitHub using the Evechain/node repository and main branch, then return here and tap Refresh.</p>
+            <p className="mt-1 text-[11px] leading-5 text-slate-500">Start one from GitHub using the Evechain/node repository and main branch, then return here and tap Refresh. For a Codespace created before the Evechain Dev Container setup was added, open its Command Palette and run “Codespaces: Rebuild Container” once.</p>
             <a href="https://github.com/codespaces" target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 underline underline-offset-2">Open GitHub Codespaces <ExternalLink size={12}/></a>
           </div>
         )}
@@ -349,6 +349,7 @@ export default function GitHubCodespacesManager({
               <a href={"/console?agent=" + encodeURIComponent(agentAddress(job.codespaceName))} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-700 underline underline-offset-2">Open Node Console <ExternalLink size={11}/></a>
               {selectedCodespace?.webUrl ? <a href={selectedCodespace.webUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-700 underline underline-offset-2">Open Codespace terminal <ExternalLink size={11}/></a> : null}
             </div>
+            <p className="mt-3 rounded-lg bg-slate-50 p-3 text-[10px] leading-5 text-slate-600">First-time Console setup: in the Codespace terminal run <code className="rounded bg-white px-1.5 py-0.5 font-mono text-slate-800">cat ~/.config/evechain-node/setup-token</code>, then paste the one-time token into the Console setup screen and create your administrator password. The token stays inside the Codespace and is removed from the Agent environment after setup.</p>
           </div>
         ) : null}
         <p className="mt-4 text-[10px] leading-5 text-slate-500">Evechain never creates a Codespace here. It verifies the one you started, queues one deployment for that workspace and waits for its local agent to build Core after you tap Deploy.</p>
