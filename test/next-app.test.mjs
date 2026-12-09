@@ -253,6 +253,15 @@ test("connected infrastructure appears in Dashboard and Deployments and runs a r
   assert.match(deployments, /Preflight only: no VM was created/);
 });
 
+test("Daytona connection UI auto-detects project keys and only sends explicit API overrides", async () => {
+  const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
+  assert.match(wizard, /useState<"auto" \| "v0" \| "v2">\("auto"\)/);
+  assert.match(wizard, /option value="auto">Automatic/);
+  assert.match(wizard, /version === "v0" \|\| version === "v2" \? version : "auto"/);
+  assert.match(wizard, /daytonaApiVersion !== "auto" \? \{ apiVersion: daytonaApiVersion \} : \{\}/);
+  assert.match(wizard, /Select v0 only when the project key was created with/);
+});
+
 test("Daytona v0 organization keys and v2 project keys use their matching APIs", async () => {
   const provider = await fs.readFile(path.join(root, "lib/cloud-providers-extra.mjs"), "utf8");
   const route = await fs.readFile(path.join(root, "app/api/providers/daytona/sandboxes/route.js"), "utf8");
