@@ -98,6 +98,7 @@ function presentConnectedProviders(connections, providers, capabilities) {
       updatedAt: connection.updatedAt,
       verifiedAt: connection.verifiedAt,
       serverProvisioning: Boolean(provider?.serverProvisioning && capabilities.provisioningEnabled),
+      sandboxProvisioning: provider?.sandboxProvisioning === true,
       canRunNode: Boolean(provider?.serverProvisioning && capabilities.provisioningEnabled),
       isNotebookRuntime: connection.catalogMode === "notebooks" || provider?.catalogMode === "notebooks",
       isSandboxRuntime: connection.catalogMode === "sandboxes" || provider?.catalogMode === "sandboxes",
@@ -217,9 +218,10 @@ export async function POST(request) {
       : isNotebookRuntime
         ? provider.name + " is a temporary compute runtime. It may stop sessions, restrict inbound networking or discard local storage; continuing is at your own risk and persistent uptime is not guaranteed."
         : "Evechain does not reject a provider because its machine appears undersized. A low-resource server may fail during compilation, fall behind synchronization or stop under load. You are responsible for selecting the machine and for provider billing, availability and operating limits.";
+    const providerLifecycleReady = provider.serverProvisioning === true || provider.sandboxProvisioning === true;
     const checks = [
       { id: "provider_account", label: "Provider account authorization", ready: true, message: "The saved credential was accepted by " + provider.name + "." },
-      { id: "provider_vm_lifecycle", label: "Provider create, inspect and delete adapter", ready: provider.serverProvisioning === true, message: provider.serverProvisioning ? "The provider lifecycle adapter is enabled." : "Evechain does not yet have a tested create, inspect and delete adapter for this provider." },
+      { id: "provider_vm_lifecycle", label: provider.sandboxProvisioning ? "Sandbox create, inspect, start, stop and delete adapter" : "Provider VM create, inspect and delete adapter", ready: providerLifecycleReady, message: providerLifecycleReady ? (provider.sandboxProvisioning ? "The provider's persistent sandbox lifecycle is available. This is not a generic VPS." : "The provider VM lifecycle adapter is enabled.") : "Evechain does not yet have a tested create, inspect and delete adapter for this provider." },
       { id: "beta_bootstrap", label: "Canonical Evechain Beta bootstrap", ready: capabilities.betaBootstrapReady === true, message: capabilities.betaBootstrapReady ? "The pinned Beta network package is configured." : "The canonical Beta genesis, commitment, Core and Node Agent revisions, and approved bootstrap peers are not configured in the production Worker." },
       { id: "deployment_service", label: "Deployment service", ready: capabilities.databaseReady === true, message: capabilities.databaseReady ? "The deployment database is available." : "The deployment database is not ready." },
       { id: "deployment_controller", label: "Node provisioning controller", ready: capabilities.provisioningEnabled === true, message: capabilities.provisioningEnabled ? "The verified deployment controller is enabled." : "The production deployment controller is still fail-closed until the provider create pipeline passes end-to-end acceptance." }
@@ -229,7 +231,7 @@ export async function POST(request) {
       return json({
         accepted: false,
         stage: "preflight",
-        code: !capabilities.betaBootstrapReady ? "BETA_BOOTSTRAP_NOT_CONFIGURED" : !provider.serverProvisioning ? "PROVIDER_VM_LIFECYCLE_NOT_IMPLEMENTED" : capabilities.code,
+        code: !capabilities.betaBootstrapReady ? "BETA_BOOTSTRAP_NOT_CONFIGURED" : !providerLifecycleReady ? "PROVIDER_VM_LIFECYCLE_NOT_IMPLEMENTED" : capabilities.code,
         provider: providerId,
         providerName: provider.name,
         accountLabel: connection.accountLabel,
