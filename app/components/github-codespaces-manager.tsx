@@ -56,7 +56,6 @@ export default function GitHubCodespacesManager({
   const [ref, setRef] = useState("main");
   const [idleTimeout, setIdleTimeout] = useState("30");
   const [acknowledge, setAcknowledge] = useState(false);
-  const [autoDeployNode, setAutoDeployNode] = useState(true);
   const [copyMessage, setCopyMessage] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -120,7 +119,7 @@ export default function GitHubCodespacesManager({
           ref: action === "createSandbox" ? ref.trim() : undefined,
           idleTimeoutMinutes: action === "createSandbox" ? Number(idleTimeout) : undefined,
           acknowledgeLifecycle: action === "createSandbox" && acknowledge,
-          autoDeployNode: action === "createSandbox" && automaticBootstrapAvailable && autoDeployNode,
+          autoDeployNode: action === "createSandbox" && automaticBootstrapAvailable,
           codespaceName: codespace?.id,
           confirmDelete: action === "deleteSandbox"
         }),
@@ -212,10 +211,10 @@ export default function GitHubCodespacesManager({
           </label>
         </div>
         {automaticBootstrapAvailable ? (
-          <label className="mt-3 flex items-start gap-2.5 rounded-xl border border-slate-200 p-3 text-[11px] leading-5 text-slate-700">
-            <input type="checkbox" checked={autoDeployNode} onChange={event => setAutoDeployNode(event.target.checked)} className="mt-1 size-4 shrink-0 accent-slate-800"/>
-            <span><strong className="font-semibold text-slate-900">Automatically prepare an Evechain node.</strong> The Evechain Dev Container installs the build tools, compiles Core, starts the Node Agent, and restores the controller when the Codespace resumes. A shared Beta node starts only when canonical Beta trust settings are configured and verified.</span>
-          </label>
+          <div className="mt-3 rounded-xl border border-slate-200 p-3 text-[11px] leading-5 text-slate-700">
+            <p className="font-semibold text-slate-900">Evechain node setup is enabled automatically.</p>
+            <p className="mt-1">The Dev Container installs build tools, compiles Core, starts the Node Agent and restores the controller whenever this Codespace resumes. Shared Beta node creation runs only when canonical Beta trust settings are configured and verified.</p>
+          </div>
         ) : (
           <p className="mt-3 rounded-lg bg-slate-50 p-3 text-[11px] leading-5 text-slate-600">Automatic setup is available for <strong>Evechain/node</strong> on <strong>main</strong>. You can still use the bootstrap command after creating a Codespace from another repository or branch.</p>
         )}
