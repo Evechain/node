@@ -107,7 +107,7 @@ export default function ProviderConnectionsPanel() {
     </div> : !loading ? <div className="mt-4 flex items-start gap-3 border-t border-slate-100 py-4 text-xs leading-5 text-slate-500">
       <CircleAlert size={15} className="mt-0.5 shrink-0"/>
       <p>No provider accounts are connected yet. Connections you verify will appear here and across your workspace.</p>
-    </div>}
+    </div> : null}
     </section>
   </>;
 }
