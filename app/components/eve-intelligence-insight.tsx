@@ -1,0 +1,93 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { Bot, LoaderCircle, Sparkles } from "lucide-react";
+import EveMarkdown from "./eve-markdown";
+
+type InsightKind = "error" | "success" | "provider_setup" | "provider_check";
+
+type Props = {
+  kind: InsightKind;
+  title: string;
+  message?: string;
+  context?: Record<string, unknown>;
+  page?: string;
+  compact?: boolean;
+};
+
+export default function EveIntelligenceInsight({
+  kind,
+  title,
+  message = "",
+  context = {},
+  page = "",
+  compact = false
+}: Props) {
+  const [answer, setAnswer] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [unavailable, setUnavailable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const requestKey = useMemo(
+    () => JSON.stringify({ kind, title, message, context, page }),
+    [kind, title, message, context, page]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setAnswer("");
+    setUnavailable(false);
+    setLoading(true);
+
+    const request = JSON.parse(requestKey);
+    fetch("/api/intelligence/assist", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify(request),
+      cache: "no-store",
+      signal: controller.signal
+    })
+      .then(async response => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.ok || typeof data.answer !== "string") {
+          throw new Error(data.error || "Contextual guidance is unavailable.");
+        }
+        if (active) setAnswer(data.answer);
+      })
+      .catch(error => {
+        if (active && error?.name !== "AbortError") setUnavailable(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [requestKey, attempt]);
+
+  return (
+    <section className={"eve-intelligence-insight" + (compact ? " eve-intelligence-insight-compact" : "")}
+      aria-label="Eve Intelligence guidance" aria-live="polite">
+      <div className="eve-intelligence-insight-heading">
+        <span className="eve-intelligence-insight-mark"><Bot size={15} strokeWidth={1.8}/></span>
+        <div className="min-w-0">
+          <p>EVE INTELLIGENCE</p>
+          <span>{kind === "provider_setup" ? "Connection guidance" : kind === "provider_check" ? "Connection diagnosis" : kind === "error" ? "What happened and what to do" : "What this confirms"}</span>
+        </div>
+        <Sparkles size={14} className="ml-auto shrink-0 text-slate-400" aria-hidden="true"/>
+      </div>
+      {loading ? (
+        <p className="eve-intelligence-insight-loading"><LoaderCircle size={13} className="animate-spin"/> Checking this against your Evechain workspace…</p>
+      ) : answer ? (
+        <div className="eve-intelligence-insight-answer"><EveMarkdown content={answer}/></div>
+      ) : (
+        <div className="eve-intelligence-insight-unavailable">
+          <p>{unavailable ? "Eve's live guidance could not be generated just now. The operation result above remains authoritative." : "No additional guidance is available."}</p>
+          {unavailable ? <button type="button" onClick={() => setAttempt(value => value + 1)}>Try again</button> : null}
+        </div>
+      )}
+    </section>
+  );
+}
