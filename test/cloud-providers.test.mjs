@@ -3,21 +3,24 @@ import assert from "node:assert/strict";
 import { createHash, createHmac, generateKeyPairSync } from "node:crypto";
 import { inspectProvider, listProviders, runProviderSessionAction } from "../lib/cloud-providers.mjs";
 
-test("provider directory exposes twenty-two credential-backed cloud and sandbox integrations", () => {
+test("provider directory exposes credential-backed cloud, sandbox, notebook and GitHub Codespaces integrations", () => {
   const providers = listProviders();
   const ids = new Set(providers.map(provider => provider.id));
   for (const id of [
     "digitalocean", "hetzner", "vultr", "linode", "upcloud", "scaleway",
     "gcore", "cherry", "leaseweb", "hostinger", "kamatera", "contabo",
-    "exoscale", "atlantic", "ovhcloud", "ionos", "aws", "google-cloud", "oracle", "azure", "kaggle", "daytona"
+    "exoscale", "atlantic", "ovhcloud", "ionos", "aws", "google-cloud", "oracle", "azure", "kaggle", "daytona", "github-codespaces"
   ]) assert.ok(ids.has(id), "Missing provider adapter: " + id);
-  assert.equal(providers.length, 22);
+  assert.equal(providers.length, 23);
   assert.equal(providers.find(provider => provider.id === "daytona").catalogMode, "sandboxes");
   assert.equal(providers.find(provider => provider.id === "daytona").credentialFormat, "token");
   assert.equal(providers.find(provider => provider.id === "daytona").sandboxProvisioning, true);
   assert.equal(providers.find(provider => provider.id === "daytona").serverProvisioning, false);
   assert.equal(providers.find(provider => provider.id === "kaggle").catalogMode, "notebooks");
   assert.equal(providers.find(provider => provider.id === "kaggle").credentialFormat, "json");
+  assert.equal(providers.find(provider => provider.id === "github-codespaces").catalogMode, "sandboxes");
+  assert.equal(providers.find(provider => provider.id === "github-codespaces").sandboxProvisioning, true);
+  assert.equal(providers.find(provider => provider.id === "github-codespaces").serverProvisioning, false);
   assert.ok(providers.every(provider => ["token", "json"].includes(provider.credentialFormat)));
   assert.ok(providers.every(provider => typeof provider.credentialHint === "string" && provider.credentialHint.length > 0));
   assert.ok(providers.every(provider => provider.documentationUrl?.startsWith("https://")));
