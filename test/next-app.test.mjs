@@ -274,29 +274,28 @@ test("every connected provider gets a best-effort Run a node action, including t
   assert.match(route, /bestEffort: true/);
 });
 
-test("Daytona is a connected persistent sandbox provider with explicit usage acknowledgement", async () => {
+test("Daytona is a connected persistent Linux VM provider with explicit usage acknowledgement", async () => {
   const provider = await fs.readFile(path.join(root, "lib/cloud-providers-extra.mjs"), "utf8");
   const route = await fs.readFile(path.join(root, "app/api/providers/daytona/sandboxes/route.js"), "utf8");
   const manager = await fs.readFile(path.join(root, "app/components/daytona-sandbox-manager.tsx"), "utf8");
   const catalogue = await fs.readFile(path.join(root, "lib/free-compute-catalog.mjs"), "utf8");
   assert.match(provider, /daytona: \{/);
-  assert.match(provider, /https:\/\/api\.daytona\.com/);
-  assert.match(provider, /persistent: true/);
-  assert.match(provider, /resources: daytonaResources\(size\)/);
-  assert.match(provider, /defaultImage/);
+  assert.match(provider, /https:\/\/app\.daytona\.io\/api/);
+  assert.match(provider, /daytona-vm-small/);
+  assert.match(provider, /daytona-vm-medium/);
+  assert.match(provider, /autoPauseInterval: 60/);
+  assert.match(provider, /async pauseSandbox/);
   assert.match(provider, /async deleteSandbox/);
   assert.match(route, /getProviderConnectionCredential/);
   assert.match(route, /requireSameOrigin\(request\)/);
   assert.match(route, /acknowledgeUsageBilling !== true/);
   assert.match(route, /confirmDelete !== true/);
-  assert.match(manager, /Create persistent sandbox/);
+  assert.match(manager, /Create persistent Linux VM/);
   assert.match(manager, /one-time \$200 compute credit/);
-  assert.match(manager, /Starter sessions are limited to one hour/);
-  assert.match(manager, /stopSandbox/);
+  assert.match(manager, /60-minute inactivity auto-pause/);
+  assert.match(manager, /pauseSandbox/);
   assert.match(manager, /resumeSandbox/);
   assert.match(manager, /deleteSandbox/);
-  assert.match(provider, /timeout_seconds: 3600/);
-  assert.match(provider, /on_timeout: "pause"/);
   assert.match(catalogue, /providerId: "daytona"/);
 });
 
