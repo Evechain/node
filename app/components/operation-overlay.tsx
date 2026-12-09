@@ -38,6 +38,7 @@ export default function OperationOverlay({
   const [dragging, setDragging] = useState(false);
   const dragStartY = useRef<number | null>(null);
   const dragPointerId = useRef<number | null>(null);
+  const didDrag = useRef(false);
   const sheetRef = useRef<HTMLElement | null>(null);
   const key = [status, title, message].join("|");
 
@@ -126,6 +127,7 @@ export default function OperationOverlay({
     if (event.button !== 0 && event.pointerType === "mouse") return;
     dragStartY.current = event.clientY;
     dragPointerId.current = event.pointerId;
+    didDrag.current = false;
     setDragging(true);
     event.currentTarget.setPointerCapture(event.pointerId);
   }
@@ -133,6 +135,7 @@ export default function OperationOverlay({
   function moveDrag(event: React.PointerEvent<HTMLButtonElement>) {
     if (dragPointerId.current !== event.pointerId || dragStartY.current === null) return;
     const delta = event.clientY - dragStartY.current;
+    if (Math.abs(delta) > 8) didDrag.current = true;
     setDragOffset(Math.max(0, delta));
   }
 
@@ -194,7 +197,11 @@ export default function OperationOverlay({
             onPointerUp={endDrag}
             onPointerCancel={cancelDrag}
             onClick={() => {
-              if (!dragging) setExpanded(value => !value);
+              if (didDrag.current) {
+                didDrag.current = false;
+                return;
+              }
+              setExpanded(value => !value);
             }}
           >
             <span className="eve-operation-grabber block h-1.5 w-12 rounded-full bg-slate-300 transition-colors dark:bg-slate-600"/>
