@@ -85,6 +85,9 @@ export async function POST(request) {
     const providers = listProviders();
     const provider = providerId ? providers.find(item => item.id === providerId) : null;
     if (providerId && !provider) return Response.json({ error: "That provider is not in the Evechain connector directory." }, { status: 404 });
+    if ((kind === "provider_setup" || kind === "provider_check") && !provider) {
+      return Response.json({ error: "Choose a supported provider before requesting connection guidance." }, { status: 400 });
+    }
 
     let savedConnection = null;
     if (provider) savedConnection = await getProviderConnection(env.DB, account.id, provider.id);

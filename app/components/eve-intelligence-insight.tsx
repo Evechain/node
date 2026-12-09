@@ -29,7 +29,7 @@ export default function EveIntelligenceInsight({
   const [attempt, setAttempt] = useState(0);
   const requestKey = JSON.stringify({
     kind, title, message, page,
-    context: JSON.stringify(context || {})
+    context: context || {}
   });
 
   useEffect(() => {
@@ -39,11 +39,10 @@ export default function EveIntelligenceInsight({
     setUnavailable(false);
     setLoading(true);
 
-    const request = JSON.parse(requestKey);
     fetch("/api/intelligence/assist", {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify(request),
+      body: requestKey,
       cache: "no-store",
       signal: controller.signal
     })
