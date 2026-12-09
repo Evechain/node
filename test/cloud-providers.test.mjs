@@ -203,6 +203,18 @@ test("Daytona v2 project keys authenticate against the v2 API and create Linux s
     assert.equal(parsed.origin, "https://api.daytona.com");
     assert.equal(options.headers.authorization, "Bearer " + token);
 
+    if (parsed.pathname === "/api-keys/current" && method === "GET") {
+      return Response.json({
+        id: "key_daytona_test",
+        name: "Evechain node test",
+        project_id: "project_daytona_test",
+        project_permissions: ["read:sandboxes", "write:sandboxes", "delete:sandboxes", "read:images"],
+        expires_at: null,
+        revoked_at: null,
+        last_used_at: "2026-12-09T00:00:00Z",
+        context: { org_id: "org_daytona_test", org_name: "Evechain Test Org", project_name: "Evechain Beta" }
+      });
+    }
     if (parsed.pathname === "/sandboxes/search" && method === "GET") {
       return Response.json({ items: [] });
     }
@@ -317,6 +329,15 @@ test("Daytona v2 connection remains verifiable without read:images and reports t
     const parsed = new URL(String(url));
     assert.equal(parsed.origin, "https://api.daytona.com");
     assert.equal(options.headers.authorization, "Bearer " + token);
+    if (parsed.pathname === "/api-keys/current") return Response.json({
+      id: "key_daytona_test",
+      name: "Restricted test key",
+      project_id: "project_daytona_test",
+      project_permissions: ["read:sandboxes", "write:sandboxes", "delete:sandboxes"],
+      expires_at: null,
+      revoked_at: null,
+      context: { org_id: "org_daytona_test", org_name: "Evechain Test Org", project_name: "Evechain Beta" }
+    });
     if (parsed.pathname === "/sandboxes/search") return Response.json({ items: [] });
     if (parsed.pathname === "/regions") return Response.json({ items: [{ id: "us-east", name: "US East" }] });
     if (parsed.pathname === "/images") {
@@ -339,7 +360,7 @@ test("Daytona v2 reports a rejected project key as an authentication failure, no
   const originalFetch = globalThis.fetch;
   const token = "dtn_revoked_or_wrong_project_key_123456";
   globalThis.fetch = async (url, options = {}) => {
-    assert.equal(String(url), "https://api.daytona.com/sandboxes/search?limit=100");
+    assert.equal(String(url), "https://api.daytona.com/api-keys/current");
     assert.equal(options.headers.authorization, "Bearer " + token);
     return Response.json({ message: "invalid or expired API key" }, { status: 401 });
   };
