@@ -53,7 +53,7 @@ const NODE_STEPS = [
   { id: "waiting_for_sync", label: "Connecting and synchronizing", description: "Checking real peers, network identity and ledger synchronization" }
 ];
 
-const STAGE_INDEX = new Map(NODE_STEPS.map((step, index) => [step.id, index]));
+const STAGE_INDEX = new Map<string, number>(NODE_STEPS.map((step, index): [string, number] => [step.id, index]));
 
 function stageIndex(status: string) {
   if (status === "ready") return NODE_STEPS.length;
