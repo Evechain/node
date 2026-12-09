@@ -32,3 +32,26 @@ test("Deploy workspace stays responsive and keeps operational details concise", 
   assert.match(source, /noServerCreated/);
   assert.match(source, /chargesIncurred/);
 });
+
+test("EVE operation feedback uses a draggable intelligence sheet and embedded diagnostic copy field", async () => {
+  const overlay = await fs.readFile(path.join(root, "app/components/operation-overlay.tsx"), "utf8");
+  const styles = await fs.readFile(path.join(root, "app/globals.css"), "utf8");
+
+  assert.match(overlay, /eve-operation-sheet-expanded/);
+  assert.match(overlay, /eve-operation-sheet-collapsed/);
+  assert.match(overlay, /onPointerDown={beginDrag}/);
+  assert.match(overlay, /onPointerMove={moveDrag}/);
+  assert.match(overlay, /onPointerUp={endDrag}/);
+  assert.match(overlay, /DRAG UP TO EXPAND/);
+  assert.match(overlay, /eve-intelligence-visual/);
+  assert.match(overlay, /eve-intelligence-orbit/);
+  assert.match(overlay, /eve-error-field/);
+  assert.match(overlay, /aria-label="Copy complete error details"/);
+  assert.doesNotMatch(overlay, /animate-spin|toast-progress-fill|Operation in progress/);
+
+  assert.match(styles, /@keyframes eve-sheet-arrive/);
+  assert.match(styles, /@keyframes eve-orbit-one/);
+  assert.match(styles, /\.eve-operation-sheet-expanded/);
+  assert.match(styles, /\.eve-error-field/);
+  assert.match(styles, /prefers-reduced-motion: reduce/);
+});
