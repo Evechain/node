@@ -8,37 +8,17 @@ import {
 } from "../lib/eve-ai.mjs";
 import { buildEveSystemPrompt, EVE_PERSONA_VERSION } from "../lib/eve-persona.mjs";
 
-test("Eve keeps the requested Gemini, Grok, Workers AI and Cohere fallback order", () => {
-  assert.deepEqual(getEveAiProviderOrder({}), ["gemini", "grok", "cloudflare", "cohere"]);
+test("Eve routes only through Gemini and Cloudflare Workers AI", () => {
+  assert.deepEqual(getEveAiProviderOrder({}), ["gemini", "cloudflare"]);
   assert.equal(getEveAiStatus({ GEMINI_API_KEY: "test-key" }).find(item => item.id === "gemini").model, "gemini-3.8-flash");
   assert.deepEqual(
-    getEveAiProviderOrder({ EVE_AI_PROVIDER_ORDER: "cohere,cloudflare", EVE_AI_PRIMARY_PROVIDER: "gemini" }),
-    ["gemini", "cohere", "cloudflare", "grok"]
+    getEveAiProviderOrder({
+      EVE_AI_PROVIDER_ORDER: "invalid,cloudflare,unknown,gemini",
+      EVE_AI_PRIMARY_PROVIDER: "gemini"
+    }),
+    ["gemini", "cloudflare"]
   );
-});
-
-test("billable Grok and production Cohere are disabled until explicitly authorised", () => {
-  const grok = getEveAiStatus({ XAI_API_KEY: "test-secret" }).find(item => item.id === "grok");
-  assert.equal(grok.configured, false);
-  const approvedGrok = getEveAiStatus({
-    XAI_API_KEY: "test-secret",
-    EVE_GROK_ALLOW_BILLABLE: "true"
-  }).find(item => item.id === "grok");
-  assert.equal(approvedGrok.configured, true);
-
-  const productionTrial = getEveAiStatus({
-    APP_ENV: "production",
-    COHERE_TRIAL_API_KEY: "trial-secret",
-    EVE_COHERE_ALLOW_TRIAL: "true"
-  }).find(item => item.id === "cohere");
-  assert.equal(productionTrial.configured, false);
-
-  const productionKey = getEveAiStatus({
-    APP_ENV: "production",
-    COHERE_API_KEY: "production-secret",
-    EVE_COHERE_PRODUCTION_KEY_CONFIRMED: "true"
-  }).find(item => item.id === "cohere");
-  assert.equal(productionKey.configured, true);
+  assert.deepEqual(getEveAiStatus({}).map(provider => provider.id), ["gemini", "cloudflare"]);
 });
 
 test("provider errors distinguish quota exhaustion from transient rate limits and invalid credentials", () => {
@@ -52,44 +32,64 @@ test("provider errors distinguish quota exhaustion from transient rate limits an
   assert.equal(classifyProviderError(503, { error: { message: "Service temporarily unavailable" } }).kind, "provider_unavailable");
 });
 
-test("Gemini quota exhaustion automatically falls through to the next enabled model", async () => {
+test("Gemini quota exhaustion automatically falls through to Cloudflare Workers AI", async () => {
   const originalFetch = globalThis.fetch;
   const requested = [];
-  globalThis.fetch = async (url) => {
+  globalThis.fetch = async url => {
     requested.push(String(url));
-    if (String(url).includes("generativelanguage.googleapis.com")) {
-      return new Response(JSON.stringify({
-        error: { message: "Daily quota exceeded for this Gemini project.", status: "RESOURCE_EXHAUSTED" }
-      }), { status: 429, headers: { "Content-Type": "application/json" } });
-    }
-    if (String(url).includes("api.x.ai")) {
-      return new Response(JSON.stringify({
-        choices: [{ message: { content: "I’m Eve, and I’m still here." } }],
-        usage: { prompt_tokens: 12, completion_tokens: 8 }
-      }), { status: 200, headers: { "Content-Type": "application/json" } });
-    }
-    throw new Error("Unexpected provider request: " + url);
+    return new Response(JSON.stringify({
+      error: { message: "Daily quota exceeded for this Gemini project.", status: "RESOURCE_EXHAUSTED" }
+    }), { status: 429, headers: { "Content-Type": "application/json" } });
   };
-
   try {
     const result = await runEveAI({
       env: {
         GEMINI_API_KEY: "gemini-test-key",
-        XAI_API_KEY: "grok-test-key",
-        EVE_GROK_ALLOW_BILLABLE: "true"
+        AI: { run: async () => ({ response: "I’m Eve, and I’m still here." }) }
       },
       systemPrompt: "You are Eve.",
       messages: [{ role: "user", content: "Who are you?" }]
     });
     assert.equal(result.ok, true, JSON.stringify({ errors: result.errors, requested }));
-    assert.equal(result.provider, "grok");
-    assert.equal(result.model, "grok-4.7");
+    assert.equal(result.provider, "cloudflare");
+    assert.equal(result.model, "@cf/openai/gpt-oss-120b");
     assert.equal(result.fallback, true);
     assert.match(result.answer, /I’m Eve/);
-    assert.equal(requested.length, 2);
+    assert.equal(requested.length, 1);
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("Cloudflare accepts plain, nested and OpenAI-compatible Workers AI responses", async () => {
+  const payloads = [
+    { response: "Direct response" },
+    { result: { response: "Nested response" } },
+    { choices: [{ message: { content: "OpenAI-compatible response" } }] },
+    { output: [{ content: [{ text: "Output response" }] }] }
+  ];
+  for (const payload of payloads) {
+    const result = await runEveAI({
+      env: { AI: { run: async () => payload } },
+      systemPrompt: "You are Eve.",
+      messages: [{ role: "user", content: "Say hello." }]
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.provider, "cloudflare");
+    assert.ok(result.answer.endsWith("response"), result.answer);
+  }
+});
+
+test("Google API key errors are recognised as credential failures", () => {
+  const error = classifyProviderError(400, {
+    error: {
+      message: "API key not valid. Please pass a valid API key.",
+      status: "INVALID_ARGUMENT",
+      details: [{ reason: "API_KEY_INVALID" }]
+    }
+  });
+  assert.equal(error.kind, "credentials_or_permission");
+  assert.equal(error.retryable, false);
 });
 
 test("all unavailable providers return a clean no-model result rather than a fabricated AI answer", async () => {
@@ -101,7 +101,7 @@ test("all unavailable providers return a clean no-model result rather than a fab
   assert.equal(result.ok, false);
   assert.equal(result.answer, "");
   assert.equal(result.provider, null);
-  assert.equal(result.errors.length, 4);
+  assert.equal(result.errors.length, 2);
 });
 
 test("Eve persona stays constant while account memory is injected as contextual data", () => {

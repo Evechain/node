@@ -479,9 +479,10 @@ test("Eve Intelligence is a persistent multi-provider chat with account-scoped m
   assert.match(route, /eve_ai_memories/);
   assert.match(route, /remember/i);
   assert.match(route, /forget/i);
-  assert.match(ai, /DEFAULT_ORDER = \["gemini", "grok", "cloudflare", "cohere"\]/);
-  assert.match(ai, /EVE_GROK_ALLOW_BILLABLE/);
-  assert.match(ai, /EVE_COHERE_PRODUCTION_KEY_CONFIRMED/);
+  assert.match(ai, /DEFAULT_ORDER = \["gemini", "cloudflare"\]/);
+  assert.doesNotMatch(ai, /grok|cohere/i);
+  assert.match(chat, /2 engines configured/);
+  assert.doesNotMatch(chat, /Grok|Cohere/);
   assert.match(persona, /persistent AI intelligence of Evechain/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS eve_ai_conversations/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS eve_ai_memories/);

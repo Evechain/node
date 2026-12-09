@@ -1,73 +1,65 @@
 # Eve Intelligence: AI providers, identity and memory
 
-Eve has one persistent persona and can use several interchangeable model providers. The current routing order is:
+Eve uses two interchangeable hosted engines with one persistent persona. Requests are routed in this order:
 
-1. Google Gemini
-2. xAI Grok
-3. Cloudflare Workers AI
-4. Cohere
+1. Google Gemini (primary)
+2. Cloudflare Workers AI (automatic fallback)
 
-The first configured provider that is not in cooldown is tried. Quota and rate-limit responses trigger a provider cooldown; transient network and server failures use a short cooldown. Eve then tries the next provider. If every provider is unavailable, the API uses Eve's local glossary when it has a matching entry and otherwise gives a transparent offline response. It does not fabricate an AI answer.
+The first configured provider that is not in cooldown is tried. Quota and rate-limit responses trigger a provider cooldown; credential, model-configuration and other provider errors are recorded with a short cooldown. If Gemini cannot answer, Eve attempts Cloudflare Workers AI. If both fail, the API gives a transparent offline response or uses a matching entry from Eve's local glossary. It does not fabricate an AI answer.
 
 ## Cloudflare setup
 
-The Worker uses the native Workers AI binding named `AI`, configured in `wrangler.jsonc`. The `remote` development flag is kept off so clean CI builds do not need a Cloudflare login; the deployed Worker still receives the native binding. This provider does not require a separate model API key.
+The Worker uses the native Workers AI binding named `AI`, configured in `wrangler.jsonc`. The deployed Worker receives this binding directly; it does not require a separate model API key.
 
-Add external provider credentials as **Worker secrets**, never as source-code values or browser-side settings:
+Add the Gemini credential as an **encrypted Worker secret**, never as a plain-text variable, source-code value or browser-side setting:
 
 - `GEMINI_API_KEY` — Google AI Studio / Gemini API key.
-- `XAI_API_KEY` — xAI API key.
-- `COHERE_API_KEY` — Cohere production API key.
-- `COHERE_TRIAL_API_KEY` — Cohere trial key; preview/non-production only.
 
-In Cloudflare Dashboard, open **Workers & Pages → node → Settings → Variables and Secrets** and add the credentials as encrypted secrets. The same can be done with Wrangler:
+In Cloudflare Dashboard, open **Workers & Pages → node → Settings → Variables and Secrets**. Add `GEMINI_API_KEY` under **Secrets**, not **Variables**. If the key was previously stored as a plain-text variable, remove that variable after saving the secret.
+
+The same can be done with Wrangler:
 
 ```sh
 npx wrangler secret put GEMINI_API_KEY
-npx wrangler secret put XAI_API_KEY
-npx wrangler secret put COHERE_API_KEY
 ```
 
-Set ordinary Worker variables only where needed:
+Ordinary Worker variables are optional model/order overrides:
 
-- `EVE_GROK_ALLOW_BILLABLE=true` — explicit consent for the Grok fallback to make billable API calls. Without this, Grok stays disabled even when its key exists.
-- `EVE_COHERE_PRODUCTION_KEY_CONFIRMED=true` — explicitly enable a Cohere production key on the production Worker.
-- `EVE_COHERE_ALLOW_TRIAL=true` — enable a Cohere trial key outside production only.
-- `EVE_AI_PROVIDER_ORDER=gemini,grok,cloudflare,cohere` — optional provider order override.
-- `EVE_AI_PRIMARY_PROVIDER=gemini` — optional primary provider override.
-- `EVE_GEMINI_MODEL`, `EVE_GROK_MODEL`, `EVE_CLOUDFLARE_AI_MODEL`, `EVE_COHERE_MODEL` — optional model ID overrides.
+- `EVE_AI_PRIMARY_PROVIDER=gemini`
+- `EVE_AI_PROVIDER_ORDER=gemini,cloudflare`
+- `EVE_GEMINI_MODEL=gemini-3.8-flash`
+- `EVE_CLOUDFLARE_AI_MODEL=@cf/openai/gpt-oss-120b`
 
-Default model IDs are configurable in `lib/eve-ai.mjs`. They can be changed without changing Eve's persona or saved memories.
+The default model IDs are defined in `lib/eve-ai.mjs`. They can be changed without changing Eve's persona or saved memories.
 
 ## Apply the D1 migration
 
-Migration `0009_eve_ai.sql` creates account-owned conversations, messages and memories, plus provider usage and cooldown records. Apply it to both D1 databases before serving the new chat route:
+Migration `0009_eve_ai.sql` creates account-owned conversations, messages and memories, plus provider usage and cooldown records. Apply it to both D1 databases before serving the chat route:
 
 ```sh
 npx wrangler d1 migrations apply evechain-node-deployments --remote
 npx wrangler d1 migrations apply evechain-node-deployments-preview --remote
 ```
 
-Deploy the Worker after the production migration and required secrets/variables are configured. Do not copy secret values into this repository.
+Deploy the Worker after the production migration and required secret/binding configuration. Do not copy secret values into this repository.
 
 ## Eve's identity and local personalisation
 
-Every provider receives the same Eve persona prompt. Eve also loads the signed-in account's recent conversation history and explicitly saved preferences, so provider switching does not switch Eve's identity. Users can send:
+Both providers receive the same Eve persona prompt. Eve also loads the signed-in account's recent conversation history and explicitly saved preferences, so switching between Gemini and Cloudflare AI does not switch Eve's identity. Users can send:
 
 - `Remember: ...` to save a preference to their account.
 - `Forget: ...` to remove matching saved memory.
 
 The saved data is scoped to the authenticated account and deleted with the account. Provider API keys are not stored in the D1 memory tables.
 
-This is **local personalisation and memory, not foundation-model weight fine-tuning**. Gemini, Grok and Cohere expose hosted inference APIs; Eve cannot locally rewrite their model weights through those APIs. Actual weight fine-tuning would require a separately hosted open-weight model and a training pipeline such as LoRA/QLoRA, with independent compute, storage, evaluation and model-serving costs. The current architecture keeps Eve consistent without requiring that expensive and provider-specific training step.
+This is **local personalisation and memory, not foundation-model weight fine-tuning**. Hosted Gemini and Workers AI inference APIs do not let Eve locally rewrite their model weights. Actual weight fine-tuning would require a separately hosted open-weight model and a training pipeline such as LoRA/QLoRA, with independent compute, storage, evaluation and model-serving costs. The current architecture keeps Eve consistent without requiring that separate training infrastructure.
 
-## Quota and billing behaviour
+## Quota, diagnostics and billing behaviour
 
-- Provider response codes and error details are the authoritative signal for quota exhaustion. Google model/project quotas can vary, so Eve does not hard-code one Gemini daily quota.
+- Provider response codes and error details are the authoritative signal for quota exhaustion. Gemini model/project quotas can vary, so Eve does not hard-code a daily quota.
 - A 429 that indicates a short rate limit gets a short cooldown; a daily/monthly quota message gets a longer cooldown.
-- Cloudflare Workers AI free Neuron allowances are account/plan-level and may change. Its own limit response controls failover.
-- Grok is a metered API. It is disabled until `EVE_GROK_ALLOW_BILLABLE=true` is deliberately set.
-- Cohere trial keys are not used by the production Worker. Production use requires a production key and `EVE_COHERE_PRODUCTION_KEY_CONFIRMED=true`.
-- Local usage records are diagnostics, not a billing ledger. Always check the provider dashboards for authoritative usage, credits and invoices.
+- Cloudflare Workers AI limits are account/plan-level and can change. Its own response controls failover.
+- The status line distinguishes configured engines from engines that have failed their last request. A configured indicator is not presented as proof that an inference call has already succeeded.
+- Local usage records are diagnostics, not a billing ledger. Check provider dashboards for authoritative usage, credits and invoices.
 
-If all four engines are exhausted, Eve's existing local glossary remains available; general model-generated answers are unavailable until a provider recovers or its credentials/allowance are restored.
+If both engines are exhausted or unavailable, Eve's local glossary remains available for supported definitions; general model-generated answers are unavailable until an engine recovers or its credentials/allowance are restored.

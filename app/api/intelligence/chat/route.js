@@ -45,10 +45,34 @@ async function saveMessage(db, { id, conversationId, accountId, role, content, p
   ).bind(id, conversationId, accountId, role, content, provider, model, now).run();
 }
 
-function localFallback(message, knowledge) {
-  if (knowledge) return knowledge.title + "\n\n" + knowledge.body + "\n\n" +
-    knowledge.sections.map(section => section.heading + "\n" + section.body).join("\n\n");
-  return "I’m still Eve, but all configured AI engines are currently unavailable or have reached their limits. I haven’t made up an answer. You can still use Workspace search for Evechain pages, provider information and the local documentation while an AI provider becomes available again.";
+function providerFailureDescription(error) {
+  const provider = error?.provider === "gemini" ? "Google Gemini" : "Cloudflare Workers AI";
+  const status = error?.status ? " (HTTP " + error.status + ")" : "";
+  switch (error?.kind) {
+    case "quota_exhausted": return provider + " has reached its usage quota" + status + ".";
+    case "rate_limited": return provider + " is rate-limiting requests" + status + ".";
+    case "credentials_or_permission": return provider + " rejected its API key or permissions" + status + ".";
+    case "configuration_error": return provider + " rejected its model configuration" + status + ".";
+    case "empty_response": return provider + " returned no usable text.";
+    case "blocked_response": return provider + " blocked the generated response.";
+    case "timeout": return provider + " timed out.";
+    case "network_error": return provider + " could not be reached.";
+    case "provider_unavailable": return provider + " is temporarily unavailable" + status + ".";
+    case "cooldown": return provider + " is in a temporary cooldown.";
+    case "not_configured": return provider + " is not configured.";
+    default: return provider + " failed to answer" + status + ".";
+  }
+}
+function localFallback(message, knowledge, errors = []) {
+  const diagnostics = errors.filter(error => error.kind !== "not_configured").map(providerFailureDescription);
+  if (knowledge) {
+    const answer = knowledge.title + "\n\n" + knowledge.body + "\n\n" +
+      knowledge.sections.map(section => section.heading + "\n" + section.body).join("\n\n");
+    return diagnostics.length ? answer + "\n\nAI connection check: " + diagnostics.join(" ") : answer;
+  }
+  const detail = diagnostics.length ? " " + diagnostics.join(" ") : "";
+  return "I couldn’t get a response from either configured AI engine." + detail +
+    " I haven’t made up an answer. Please check the Gemini API key and the Cloudflare Workers AI model binding, then try again.";
 }
 
 export async function GET(request) {
@@ -205,7 +229,7 @@ export async function POST(request) {
         model = result.model;
         fallback = result.fallback;
       } else {
-        assistantText = localFallback(message, knowledge);
+        assistantText = localFallback(message, knowledge, result.errors);
         fallback = true;
       }
     }

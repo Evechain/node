@@ -13,12 +13,12 @@ type EveMessage = {
   model?: string | null;
   createdAt?: number;
 };
-type Provider = { id: string; label: string; model: string; configured: boolean; available: boolean; cooldownUntil: number | null };
+type Provider = { id: string; label: string; model: string; configured: boolean; available: boolean; cooldownUntil: number | null; lastErrorCode?: string | null; lastErrorAt?: number | null };
 type Conversation = { id: string; title: string; createdAt: number; updatedAt: number };
 
-const PROVIDER_ORDER = ["gemini", "grok", "cloudflare", "cohere"];
+const PROVIDER_ORDER = ["gemini", "cloudflare"];
 const PROVIDER_NAMES: Record<string, string> = {
-  gemini: "Gemini", grok: "Grok", cloudflare: "Cloudflare AI", cohere: "Cohere", local: "Eve local"
+  gemini: "Gemini", cloudflare: "Cloudflare AI", local: "Eve local"
 };
 
 export default function EveIntelligenceChat() {
@@ -115,7 +115,8 @@ export default function EveIntelligenceChat() {
     }
   };
 
-  const readyProvider = providers.find(item => item.available);
+  const readyProvider = providers.find(item => item.available && item.configured);
+  const attentionProvider = providers.find(item => item.configured && item.lastErrorCode);
   const configuredCount = providers.filter(item => item.configured).length;
 
   return (
@@ -129,7 +130,7 @@ export default function EveIntelligenceChat() {
             <div className="min-w-0">
               <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-slate-500">EVE INTELLIGENCE</p>
               <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-2xl">Ask Eve</h1>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">One intelligence. Multiple AI engines. One consistent identity.</p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">One intelligence. Two AI engines. One consistent identity.</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -144,16 +145,24 @@ export default function EveIntelligenceChat() {
 
         <section className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 py-3 dark:border-slate-900">
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-            <span className={readyProvider ? "size-2 rounded-full bg-emerald-500" : "size-2 rounded-full bg-amber-500"} />
-            {readyProvider ? "AI ready · " + readyProvider.label : configuredCount ? "Providers cooling down" : "AI providers not configured"}
+            <span className={"size-2 rounded-full " + (!readyProvider || attentionProvider ? "bg-amber-500" : "bg-emerald-500")} />
+            {readyProvider
+              ? attentionProvider ? "AI fallback active · " + readyProvider.label : "AI configured · " + readyProvider.label
+              : attentionProvider ? attentionProvider.label + " needs attention"
+              : configuredCount ? "AI temporarily unavailable" : "AI providers not configured"}
             <span className="text-slate-300 dark:text-slate-700">·</span>
-            <span>{configuredCount} of 4 engines connected</span>
+            <span>{configuredCount} of 2 engines configured</span>
             {memories.length > 0 && <span className="text-slate-400">· {memories.length} saved memories</span>}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {PROVIDER_ORDER.map(id => {
               const provider = providers.find(item => item.id === id);
-              return <span key={id} title={provider?.configured ? provider.label + (provider.available ? " ready" : " unavailable") : provider?.label + " not configured"}
+              const detail = provider?.lastErrorCode
+                ? provider.label + " needs attention (" + provider.lastErrorCode + ")"
+                : provider?.available ? provider.label + " configured"
+                : provider?.configured ? provider.label + " temporarily unavailable"
+                : provider?.label + " not configured";
+              return <span key={id} title={detail}
                 className={"rounded-md border px-2 py-1 text-[10px] " + (provider?.available ? "border-slate-300 text-slate-700 dark:border-slate-600 dark:text-slate-200" : "border-slate-100 text-slate-400 dark:border-slate-800")}>
                 {PROVIDER_NAMES[id]}
               </span>;
