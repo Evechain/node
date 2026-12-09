@@ -66,6 +66,10 @@ test("Daytona verifies project keys, lists Linux sandboxes and creates persisten
       state = "running";
       return Response.json({});
     }
+    if (target.endsWith("/sandboxes/sbx_daytona_1234/resume") && method === "POST") {
+      state = "running";
+      return Response.json({});
+    }
     if (target.endsWith("/sandboxes/sbx_daytona_1234/stop") && method === "POST") {
       state = "stopped";
       return Response.json({});
@@ -110,6 +114,10 @@ test("Daytona verifies project keys, lists Linux sandboxes and creates persisten
     assert.equal(checked.status, "running");
     const stopped = await runProviderSessionAction("daytona", token, "stopSandbox", "sbx_daytona_1234");
     assert.equal(stopped.status, "stopped");
+    state = "paused";
+    const resumed = await runProviderSessionAction("daytona", token, "resumeSandbox", "sbx_daytona_1234");
+    assert.equal(resumed.status, "running");
+    state = "stopped";
     const started = await runProviderSessionAction("daytona", token, "startSandbox", "sbx_daytona_1234");
     assert.equal(started.status, "running");
     const deleted = await runProviderSessionAction("daytona", token, "deleteSandbox", "sbx_daytona_1234");
