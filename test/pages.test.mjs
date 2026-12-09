@@ -50,7 +50,7 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
   assert.match(search, /setSubmittedQuery\(question\)/);
   assert.match(search, /onClick=\{handleSubmit\}/);
   assert.match(search, /className="eve-intelligence-submit"/);
-  assert.match(search, /Eve is thinking through your question/);
+  assert.match(search, /I'm thinking through your question/);
   assert.match(search, /const hasSubmittedQuery = submittedQuery\.trim\(\)\.length > 0/);
   assert.match(search, /!hasSubmittedQuery && !query\.trim\(\)/);
   assert.ok(search.includes("/api/intelligence/research"));
@@ -105,7 +105,7 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
   assert.match(css, /\.eve-intelligence-answer/);
   assert.match(css, /\.eve-intelligence-answer-icon/);
   assert.doesNotMatch(css, /\.eve-intelligence-web-button/);
-  assert.match(search, /evechain-mark\.svg/);
+  assert.match(search, /<Bot size=/);
   assert.doesNotMatch(search, /eve-intelligence-ai\.svg/);
   assert.doesNotMatch(search, /Evechain discovery|Ever Intelligent|Tell Ever/);
   assert.doesNotMatch(search, /Search naturally\. Find the right provider/);
