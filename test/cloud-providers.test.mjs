@@ -45,11 +45,11 @@ test("Daytona selects active Linux VM snapshots only in regions where they are p
       return Response.json({ items: [
         {
           id: "snapshot-small", name: "daytona-vm-small", general: true, state: "active",
-          sandboxClass: "linux-vm", regionIds: ["eu"], cpu: 1, mem: 1, disk: 3
+          sandboxClass: "linux-vm", regionIds: ["eu", "us"], cpu: 1, mem: 1, disk: 3
         },
         {
           id: "snapshot-medium", name: "daytona-vm-medium", general: true, state: "active",
-          sandboxClass: "linux-vm", regionIds: ["ap-southeast"], cpu: 2, mem: 4, disk: 8
+          sandboxClass: "linux-vm", regionIds: ["us"], cpu: 2, mem: 4, disk: 8
         },
         {
           id: "snapshot-large", name: "daytona-vm-large", general: true, state: "active",
@@ -64,6 +64,15 @@ test("Daytona selects active Linux VM snapshots only in regions where they are p
           sandboxClass: "linux-vm", regionIds: ["us"], cpu: 2, mem: 4, disk: 8
         }
       ] });
+    }
+    if (target.endsWith("/organizations") && method === "GET") {
+      return Response.json([{ id: "org_daytona_123", name: "Evechain test" }]);
+    }
+    if (target.endsWith("/organizations/org_daytona_123/available-sandbox-classes") && method === "GET") {
+      return Response.json([
+        { regionId: "eu", sandboxClass: "linux-vm", gpuAvailable: false },
+        { regionId: "us", sandboxClass: "container", gpuAvailable: false }
+      ]);
     }
     if (target.endsWith("/regions") && method === "GET") {
       return Response.json([
@@ -133,16 +142,18 @@ test("Daytona selects active Linux VM snapshots only in regions where they are p
     assert.equal(inspected.sandboxes.length, 1);
     assert.equal(inspected.sandboxes[0].id, "sbx_daytona_1234");
     assert.equal(inspected.sandboxes[0].vcpus, 1);
-    assert.deepEqual(inspected.snapshots.map(item => item.snapshot), ["daytona-vm-small", "daytona-vm-large"]);
-    assert.deepEqual(inspected.snapshots[0].regionIds, ["eu"]);
+    assert.deepEqual(inspected.snapshots.map(item => item.snapshot), ["daytona-vm-small"]);
+    assert.deepEqual(inspected.snapshots[0].regionIds, ["eu", "us"]);
+    assert.deepEqual(inspected.snapshots[0].regions.map(region => region.id), ["eu"]);
     assert.equal(inspected.snapshots[0].regions[0].name, "Europe");
+    assert.ok(calls.some(call => call.url.endsWith("/organizations/org_daytona_123/available-sandbox-classes")));
 
     const postsBeforeInvalidRegion = calls.filter(call => call.url.endsWith("/sandbox") && call.method === "POST").length;
     await assert.rejects(
       runProviderSessionAction("daytona", token, "createSandbox", {
         snapshot: "daytona-vm-small", target: "us"
       }),
-      /does not publish daytona-vm-small in region us/
+      /no Linux VM sandbox-class quota in that region/
     );
     assert.equal(
       calls.filter(call => call.url.endsWith("/sandbox") && call.method === "POST").length,
