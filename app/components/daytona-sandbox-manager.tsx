@@ -39,13 +39,17 @@ function sandboxState(status: string) {
 
 export default function DaytonaSandboxManager({ initialSandboxes = [], defaultImage = null }: { initialSandboxes?: DaytonaSandbox[]; defaultImage?: DaytonaImage | null }) {
   const [sandboxes, setSandboxes] = useState<DaytonaSandbox[]>(initialSandboxes);
+  const [defaultImageState, setDefaultImageState] = useState<DaytonaImage | null>(defaultImage);
   const [size, setSize] = useState("medium");
   const [acknowledgeUsage, setAcknowledgeUsage] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  useEffect(() => setSandboxes(initialSandboxes), [initialSandboxes]);
+  useEffect(() => {
+    setSandboxes(initialSandboxes);
+    setDefaultImageState(defaultImage);
+  }, [initialSandboxes, defaultImage]);
 
   async function refresh() {
     setBusy("refresh");
@@ -56,6 +60,7 @@ export default function DaytonaSandboxManager({ initialSandboxes = [], defaultIm
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Daytona sandbox list could not be refreshed.");
       setSandboxes(Array.isArray(data.sandboxes) ? data.sandboxes : []);
+      setDefaultImageState(data.defaultImage || null);
       setNotice("Daytona sandbox inventory refreshed.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Daytona sandbox inventory could not be refreshed.");
@@ -132,8 +137,8 @@ export default function DaytonaSandboxManager({ initialSandboxes = [], defaultIm
       </div>
 
       <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
-        {defaultImage?.id ? (
-          <p className="text-[11px] leading-5 text-slate-700">Ready platform Linux image: <strong>{defaultImage.name || defaultImage.id}</strong>. New sandboxes use this image with persistent storage enabled.</p>
+        {defaultImageState?.id ? (
+          <p className="text-[11px] leading-5 text-slate-700">Ready platform Linux image: <strong>{defaultImageState.name || defaultImageState.id}</strong>. New sandboxes use this image with persistent storage enabled.</p>
         ) : (
           <p className="text-[11px] leading-5 text-amber-800">No ready platform Linux image is available to this Daytona project. Configure or enable a default Linux image in Daytona before creating a sandbox; Evechain will not create one with an unverified image.</p>
         )}
@@ -146,7 +151,7 @@ export default function DaytonaSandboxManager({ initialSandboxes = [], defaultIm
             {SANDBOX_SIZES.map(item => <option key={item.id} value={item.id}>{item.label} — {item.specs}</option>)}
           </select>
         </label>
-        <button type="button" disabled={Boolean(busy) || !acknowledgeUsage || !defaultImage?.id} onClick={() => void act("createSandbox")} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" disabled={Boolean(busy) || !acknowledgeUsage || !defaultImageState?.id} onClick={() => void act("createSandbox")} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
           {busy === "create" ? <LoaderCircle size={14} className="animate-spin"/> : <Plus size={14}/>}
           {busy === "create" ? "Creating sandbox…" : "Create persistent sandbox"}
         </button>
