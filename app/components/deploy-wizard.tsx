@@ -281,7 +281,7 @@ export default function DeployWizard() {
             </div>
             <p className="mt-2 text-sm text-slate-500">{result.account?.email || result.account?.account || result.account?.project || result.account?.username || "Provider account authorized"}. The verified credential is encrypted and saved to your Evechain account.</p>
             {result.catalogMode === "inventory" ? <p className="mt-3 text-xs leading-5 text-slate-600">This provider adapter returns existing VPS inventory for your account rather than public plans to purchase.</p> : null}
-            {result.catalogMode === "sandboxes" ? <DaytonaSandboxManager initialSandboxes={result.sandboxes || []}/> : result.catalogMode === "notebooks" ? <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            {result.catalogMode === "sandboxes" ? <DaytonaSandboxManager initialSandboxes={result.sandboxes || []} defaultImage={result.defaultImage || null}/> : result.catalogMode === "notebooks" ? <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
               <p className="text-sm font-semibold text-slate-900">Kaggle account connected</p>
               <p className="mt-1 text-xs leading-6 text-slate-600">Kaggle provides temporary notebook sessions, not a persistent VPS. Evechain will keep this account connection available in your workspace, but it cannot host a continuously running RPC node. To deploy an Evechain node, connect a VPS provider that supports persistent Linux servers.</p>
               <Link href="/providers" className="mt-3 inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-blue-700">Browse VPS providers <ExternalLink size={12}/></Link>
