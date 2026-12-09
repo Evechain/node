@@ -238,6 +238,7 @@ export default function SiteHeader({ account }) {
 
       <aside
         id="workspace-sidebar"
+        ref={sidebarRef}
         className={"app-sidebar eve-sidebar " + (menuOpen ? "is-open" : "")}
         role={menuOpen ? "dialog" : undefined}
         aria-label="Evechain workspace sidebar"
