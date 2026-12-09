@@ -60,7 +60,6 @@ export async function POST(request) {
     const { env } = getCloudflareContext();
     if (!await accountSchemaReady(env.DB)) return Response.json({ error: "The Evechain account service is unavailable." }, { status: 503 });
     const account = await getAccountFromRequest(env.DB, request);
-    if (!account) return Response.json({ error: "Sign in to Evechain to use contextual Eve Intelligence." }, { status: 401 });
     await enforceRateLimit(request, env.DB, "eve-contextual-insight", 24);
 
     let body;
@@ -85,12 +84,12 @@ export async function POST(request) {
     const providers = listProviders();
     const provider = providerId ? providers.find(item => item.id === providerId) : null;
     if (providerId && !provider) return Response.json({ error: "That provider is not in the Evechain connector directory." }, { status: 404 });
-    if ((kind === "provider_setup" || kind === "provider_check") && !provider) {
-      return Response.json({ error: "Choose a supported provider before requesting connection guidance." }, { status: 400 });
+    if ((kind === "provider_setup" || kind === "provider_check") && (!provider || !account)) {
+      return Response.json({ error: "Sign in to Evechain before checking an account-specific provider connection." }, { status: 401 });
     }
 
     let savedConnection = null;
-    if (provider) savedConnection = await getProviderConnection(env.DB, account.id, provider.id);
+    if (provider && account) savedConnection = await getProviderConnection(env.DB, account.id, provider.id);
     const inspection = compactProviderResult(rawContext.inspection);
     const providerContext = provider ? {
       id: provider.id,
@@ -116,12 +115,14 @@ export async function POST(request) {
           : "Explain what this successful Evechain Node Console operation actually confirms, what it does not confirm, and the most useful next step. Do not overstate what is complete.";
 
     let memories = [];
-    try {
-      const result = await env.DB.prepare(
-        "SELECT content FROM eve_ai_memories WHERE account_id=? ORDER BY created_at DESC LIMIT 20"
-      ).bind(account.id).all();
-      memories = (result.results || []).map(row => row.content);
-    } catch {}
+    if (account) {
+      try {
+        const result = await env.DB.prepare(
+          "SELECT content FROM eve_ai_memories WHERE account_id=? ORDER BY created_at DESC LIMIT 20"
+        ).bind(account.id).all();
+        memories = (result.results || []).map(row => row.content);
+      } catch {}
+    }
 
     const projectContext = buildEveProjectContext({
       query: [title, message, question, provider?.name || ""].join(" "),

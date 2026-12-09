@@ -36,6 +36,8 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.match(insight, /EveMarkdown/);
   assert.match(assist, /runEveAI/);
   assert.match(assist, /getProviderConnection/);
+  assert.match(assist, /kind === "provider_setup" \|\| kind === "provider_check"/);
+  assert.match(assist, /if \(account\)/);
   assert.match(assist, /compactProviderResult/);
   assert.doesNotMatch(assist, /getProviderConnectionCredential|request\.body\.credentials/);
   assert.match(wizard, /EveIntelligenceInsight/);
