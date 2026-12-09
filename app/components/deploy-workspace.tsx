@@ -108,6 +108,12 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
   const [error, setError] = useState("");
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [checkingProvider, setCheckingProvider] = useState<string | null>(null);
+  const [creatingDeployment, setCreatingDeployment] = useState(false);
+  const [selectedRegion, setSelectedRegion] = useState("");
+  const [selectedPlan, setSelectedPlan] = useState("");
+  const [billingAcknowledged, setBillingAcknowledged] = useState(false);
+  const [idempotencyKey, setIdempotencyKey] = useState("");
+  const [adminSetupToken, setAdminSetupToken] = useState("");
   const [launchResult, setLaunchResult] = useState<LaunchResult | null>(null);
   const [launchError, setLaunchError] = useState("");
 
@@ -216,6 +222,11 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
         providerName: data.providerName || provider.name,
         checkedAt: new Date().toISOString()
       });
+      setSelectedRegion(String(data.regions?.[0]?.id || ""));
+      setSelectedPlan(String(data.plans?.[0]?.id || ""));
+      setBillingAcknowledged(false);
+      setIdempotencyKey(data.createAllowed ? crypto.randomUUID() : "");
+      setAdminSetupToken("");
       await loadWorkspace(true);
     } catch (cause) {
       setLaunchError(cause instanceof Error ? cause.message : "The provider check failed.");
@@ -223,6 +234,47 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
       setCheckingProvider(null);
     }
   }
+
+  async function createDeployment() {
+    if (!launchResult?.provider || !selectedRegion || !selectedPlan || !billingAcknowledged || creatingDeployment) return;
+    setCreatingDeployment(true);
+    setLaunchError("");
+    try {
+      const requestKey = idempotencyKey || crypto.randomUUID();
+      setIdempotencyKey(requestKey);
+      const response = await fetch("/api/deployments", {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({
+          action: "create",
+          provider: launchResult.provider,
+          region: selectedRegion,
+          plan: selectedPlan,
+          acknowledgeBilling: true,
+          idempotencyKey: requestKey
+        }),
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data?.error || "The cloud server could not be created.");
+      }
+      setLaunchResult(previous => ({
+        ...(previous || {}),
+        ...data,
+        provider: data.provider || launchResult.provider,
+        providerName: data.providerName || launchResult.providerName,
+        checkedAt: new Date().toISOString()
+      }));
+      setAdminSetupToken(String(data.adminSetupToken || ""));
+      await loadWorkspace(true);
+    } catch (cause) {
+      setLaunchError(cause instanceof Error ? cause.message : "The cloud server could not be created.");
+    } finally {
+      setCreatingDeployment(false);
+    }
+  }
+
 
   if (initialProvider) {
     return (
@@ -448,7 +500,76 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
           </div>
           {launchResult.error ? <p className="mt-3 break-words rounded-lg bg-slate-50 px-3 py-2.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">{launchResult.error}</p> : null}
           {launchResult.runtimeWarning ? <p className="mt-3 break-words rounded-lg bg-amber-50 px-3 py-2.5 text-[10px] leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">{launchResult.runtimeWarning}</p> : null}
-          {Array.isArray(launchResult.checks) ? (
+          {Array.isArray(launchResult.checks) ? (          {Array.isArray(launchResult.plans) && launchResult.createAllowed === true ? (
+            <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-950 dark:text-white">Choose your server</h3>
+                <p className="mt-1 text-[10px] leading-5 text-slate-500 dark:text-slate-400">The machine is created in your own provider account. Evechain charges no hosting fee; the provider bills you directly.</p>
+              </div>
+              <label className="grid gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Region
+                <select value={selectedRegion} onChange={event => setSelectedRegion(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                  {(launchResult.regions || []).map((region: any) => <option key={region.id} value={region.id}>{region.name || region.id}</option>)}
+                </select>
+              </label>
+              <label className="grid gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Machine
+                <select value={selectedPlan} onChange={event => setSelectedPlan(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                  {(launchResult.plans || []).map((plan: any) => (
+                    <option key={plan.id} value={plan.id}>
+                      {plan.name} · {plan.vcpus} vCPU · {plan.memoryGb} GB RAM · {plan.diskGb} GB · {plan.monthly ? plan.priceCurrency + " " + plan.monthly + "/mo" : plan.priceCurrency + " " + plan.hourly + "/hr"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {(() => {
+                const plan = (launchResult.plans || []).find((item: any) => String(item.id) === selectedPlan);
+                if (!plan) return null;
+                return (
+                  <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">Provider estimate</span>
+                      <strong className="text-sm font-semibold text-slate-950 dark:text-white">
+                        {plan.priceCurrency} {plan.monthly || plan.hourly}
+                        <span className="ml-1 text-[10px] font-normal text-slate-500 dark:text-slate-400">{plan.monthly ? "/month" : "/hour"}</span>
+                      </strong>
+                    </div>
+                    <p className="mt-2 text-[10px] leading-5 text-slate-500 dark:text-slate-400">Estimate excludes any separate bandwidth, public IP, storage, backup, tax or usage charges not included in the provider catalogue.</p>
+                  </div>
+                );
+              })()}
+              <label className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+                <input type="checkbox" checked={billingAcknowledged} onChange={event => setBillingAcknowledged(event.target.checked)} className="mt-1 size-4 shrink-0 accent-blue-700"/>
+                <span>I approve creating this server in my provider account and understand the provider may bill for compute, IP addresses, storage, bandwidth and taxes.</span>
+              </label>
+              <button type="button" onClick={() => void createDeployment()} disabled={!billingAcknowledged || !selectedRegion || !selectedPlan || creatingDeployment} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
+                {creatingDeployment ? <LoaderCircle size={14} className="animate-spin"/> : <Zap size={14}/>}
+                {creatingDeployment ? "Creating server…" : "Confirm and create server"}
+              </button>
+              {launchResult.betaBootstrapReady !== true ? <p className="text-[10px] leading-5 text-amber-800 dark:text-amber-300">The VM and Node Agent will be installed, but this deployment cannot start a shared Beta node until Evechain publishes the canonical Beta trust package.</p> : null}
+            </div>
+          ) : null}
+          {launchResult.deployment ? (
+            <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-slate-950 dark:text-white">Deployment accepted</h3>
+                <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-800 dark:bg-blue-950/40 dark:text-blue-300">Provisioning</span>
+              </div>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">Deployment ID · {launchResult.deployment.id}</p>
+              {launchResult.publicIpv4 ? <p className="break-all text-xs text-slate-700 dark:text-slate-200">Public IPv4 · {launchResult.publicIpv4}</p> : null}
+              {launchResult.nodeAgentUrl ? <a href={launchResult.nodeAgentUrl} target="_blank" rel="noreferrer" className="break-all text-xs font-semibold text-blue-700 underline underline-offset-2 dark:text-blue-300">Open Node Agent · {launchResult.nodeAgentUrl}</a> : <p className="text-xs text-slate-500 dark:text-slate-400">The provider is assigning a public IP address.</p>}
+              {adminSetupToken ? (
+                <div className="mt-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                  <p className="text-xs font-semibold text-slate-900 dark:text-white">One-time administrator setup token</p>
+                  <code className="mt-2 block break-all rounded-lg bg-slate-50 p-2 text-[11px] text-slate-800 dark:bg-slate-950 dark:text-slate-200">{adminSetupToken}</code>
+                  <button type="button" onClick={() => void navigator.clipboard?.writeText(adminSetupToken)} className="mt-2 min-h-9 rounded-lg border border-slate-200 px-3 text-[10px] font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">Copy token</button>
+                  <p className="mt-2 text-[10px] leading-5 text-slate-500 dark:text-slate-400">Save this token now. It is shown only in this response and is required to create the first Node Agent administrator.</p>
+                </div>
+              ) : null}
+              {launchResult.activationMessage ? <p className="rounded-lg bg-amber-50 p-3 text-[10px] leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">{launchResult.activationMessage}</p> : null}
+            </div>
+          ) : null}
+
             <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-2">
               {launchResult.checks.map((check: NonNullable<LaunchResult["checks"]>[number]) => (
                 <div key={check.id} className="flex min-w-0 items-start gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
