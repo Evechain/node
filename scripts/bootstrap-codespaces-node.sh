@@ -193,6 +193,22 @@ agent_alive() {
     [ -r "/proc/$PID/cmdline" ] && tr '\0' ' ' < "/proc/$PID/cmdline" | grep -Fq 'server.mjs'
 }
 
+deployment_agent_alive() {
+  [ -s "$JOB_AGENT_PID" ] || return 1
+  PID="$(cat "$JOB_AGENT_PID" 2>/dev/null || true)"
+  [[ "$PID" =~ ^[0-9]+$ ]] && kill -0 "$PID" 2>/dev/null &&
+    [ -r "/proc/$PID/cmdline" ] &&
+    tr '\0' ' ' < "/proc/$PID/cmdline" | grep -Fq "$NODE_SOURCE/scripts/codespaces-agent.mjs"
+}
+
+watchdog_alive() {
+  [ -s "$WATCHDOG_PID" ] || return 1
+  PID="$(cat "$WATCHDOG_PID" 2>/dev/null || true)"
+  [[ "$PID" =~ ^[0-9]+$ ]] && kill -0 "$PID" 2>/dev/null &&
+    [ -r "/proc/$PID/cmdline" ] &&
+    tr '\0' ' ' < "/proc/$PID/cmdline" | grep -Fq "$NODE_SOURCE/scripts/bootstrap-codespaces-node.sh watchdog"
+}
+
 remove_used_setup_token() {
   if [ -f "$DATA_DIR/admin.json" ] && [ -f "$AGENT_ENV" ] && grep -q '^EVECHAIN_NODE_SETUP_TOKEN=' "$AGENT_ENV"; then
     TMP="$AGENT_ENV.tmp"
@@ -228,8 +244,9 @@ watchdog() {
       sleep 2
       start_agent || true
     fi
-    if [ -n "$(printenv GITHUB_USER || true)" ] &&
-       { [ ! -s "$JOB_AGENT_PID" ] || ! kill -0 "$(cat "$JOB_AGENT_PID" 2>/dev/null || printf '0')" 2>/dev/null; }; then
+    if [ -n "$(printenv GITHUB_USER || true)" ] && ! deployment_agent_alive; then
+      rm -f "$JOB_AGENT_PID"
+      log "Deployment agent is not running. Restarting it automatically."
       start_deployment_agent || true
     fi
     sleep 15
@@ -237,20 +254,41 @@ watchdog() {
 }
 
 start_watchdog() {
-  if [ -s "$WATCHDOG_PID" ] && kill -0 "$(cat "$WATCHDOG_PID")" 2>/dev/null; then return 0; fi
+  if watchdog_alive; then return 0; fi
+  rm -f "$WATCHDOG_PID"
   nohup bash "$NODE_SOURCE/scripts/bootstrap-codespaces-node.sh" watchdog >> "$WATCHDOG_LOG" 2>&1 < /dev/null &
   printf '%s\n' "$!" > "$WATCHDOG_PID"
+  log "Evechain runtime watchdog started."
 }
 
 start_deployment_agent() {
-  if [ -s "$JOB_AGENT_PID" ] && kill -0 "$(cat "$JOB_AGENT_PID")" 2>/dev/null; then return 0; fi
-  [ -n "$(printenv GITHUB_USER || true)" ] || {
-    log "GitHub did not provide GITHUB_USER. The Codespaces deployment agent cannot prove the linked GitHub identity."
+  if deployment_agent_alive; then
+    log "Deployment agent is already running."
     return 0
+  fi
+
+  rm -f "$JOB_AGENT_PID"
+  [ -n "$(printenv GITHUB_USER || true)" ] || {
+    log "GitHub's GITHUB_USER identity is not available yet. The watchdog will retry agent startup."
+    return 1
   }
+
+  mkdir -p "$STATE_DIR"
   EVECHAIN_NODE_DATA_DIR="$DATA_DIR" nohup node "$NODE_SOURCE/scripts/codespaces-agent.mjs" >> "$JOB_AGENT_LOG" 2>&1 < /dev/null &
-  printf '%s\n' "$!" > "$JOB_AGENT_PID"
-  log "Outbound deployment agent started. It waits for the user's Deploy node action in Evechain."
+  AGENT_LAUNCH_PID="$!"
+  printf '%s\n' "$AGENT_LAUNCH_PID" > "$JOB_AGENT_PID.tmp"
+  mv "$JOB_AGENT_PID.tmp" "$JOB_AGENT_PID"
+
+  sleep 1
+  if deployment_agent_alive; then
+    log "Outbound deployment agent is running and polling Evechain for deployment requests."
+    return 0
+  fi
+
+  rm -f "$JOB_AGENT_PID"
+  log "Deployment agent exited during startup. The watchdog will retry; recent agent output follows:"
+  tail -n 40 "$JOB_AGENT_LOG" >&2 || true
+  return 1
 }
 
 public_ports() {
@@ -299,7 +337,7 @@ case "$ACTION" in
     write_agent_env
     start_agent
     start_watchdog
-    start_deployment_agent
+    start_deployment_agent || true
     log "Runtime controller installed. Core compilation and node creation are held until the user selects this Codespace and presses Deploy node in Evechain."
     ;;
   start)
@@ -312,7 +350,7 @@ case "$ACTION" in
     fi
     start_agent
     start_watchdog
-    start_deployment_agent
+    start_deployment_agent || true
     ;;
   deploy)
     require_codespaces
@@ -365,7 +403,7 @@ case "$ACTION" in
     public_ports
     start_agent
     start_watchdog
-    start_deployment_agent
+    start_deployment_agent || true
     ;;
   watchdog)
     require_codespaces
