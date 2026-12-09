@@ -245,7 +245,7 @@ export default function GitHubCodespacesManager({
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[.15em] text-slate-500">GitHub deployment</p>
             <h3 id="github-codespaces-title" className="mt-1 text-base font-semibold text-slate-950">Deploy to one Codespace</h3>
-            <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600">Start a Codespace in GitHub first. Evechain verifies your GitHub connection, then waits for you to choose that workspace and start the node build.</p>
+            <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600">Start one Codespace in GitHub from Evechain/node on main. Evechain verifies your GitHub connection and lists that workspace here; the Core build and node creation begin only after you press Deploy. For an older Codespace, pull main and rebuild its container once to install the agent.</p>
           </div>
           <button type="button" onClick={() => void refresh()} disabled={refreshing || deploying} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 disabled:opacity-50">
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""}/> Refresh
