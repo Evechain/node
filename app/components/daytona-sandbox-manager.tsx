@@ -25,15 +25,15 @@ type DaytonaSnapshot = {
   id: string;
   snapshot: string;
   name: string;
-  vcpus: number;
-  memoryGb: number;
-  diskGb: number;
+  vcpus?: number;
+  memoryGb?: number;
+  diskGb?: number;
 };
 
 const DEFAULT_SNAPSHOTS: DaytonaSnapshot[] = [
-  { id: "small", snapshot: "daytona-vm-small", name: "Small Linux VM", vcpus: 1, memoryGb: 1, diskGb: 3 },
-  { id: "medium", snapshot: "daytona-vm-medium", name: "Medium Linux VM", vcpus: 2, memoryGb: 4, diskGb: 8 },
-  { id: "large", snapshot: "daytona-vm-large", name: "Large Linux VM", vcpus: 4, memoryGb: 8, diskGb: 10 }
+  { id: "small", snapshot: "daytona-vm-small", name: "Small Linux VM" },
+  { id: "medium", snapshot: "daytona-vm-medium", name: "Medium Linux VM" },
+  { id: "large", snapshot: "daytona-vm-large", name: "Large Linux VM" }
 ];
 
 function statusLabel(status: string) {
@@ -166,7 +166,7 @@ export default function DaytonaSandboxManager({
         <label className="grid gap-1.5">
           <span className="text-xs font-semibold text-slate-800">Linux VM snapshot</span>
           <select value={size} onChange={event => setSize(event.target.value)} disabled={Boolean(busy)} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800">
-            {snapshots.map(item => <option key={item.id} value={item.id}>{item.name} — {item.vcpus} vCPU · {item.memoryGb} GiB RAM · {item.diskGb} GiB disk</option>)}
+            {snapshots.map(item => <option key={item.id} value={item.id}>{item.name} — {item.snapshot}</option>)}
           </select>
         </label>
         <button type="button" disabled={Boolean(busy) || !acknowledgeUsage || !selectedSnapshot} onClick={() => void act("createSandbox")} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
