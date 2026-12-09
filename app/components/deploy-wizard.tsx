@@ -247,6 +247,9 @@ export default function DeployWizard() {
                     id="provider-credentials"
                     type="password"
                     autoComplete="off"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     minLength={12}
                     maxLength={16384}
                     required
