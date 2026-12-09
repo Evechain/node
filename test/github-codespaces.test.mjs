@@ -27,7 +27,7 @@ test("GitHub Codespaces verifies the account and exposes managed temporary compu
     const method = options.method || "GET";
     calls.push({ path: parsed.pathname, method, body: options.body ? JSON.parse(options.body) : null });
     assert.equal(options.headers?.authorization, "Bearer " + TOKEN);
-    assert.equal(options.headers?.["x-github-api-version"], "2022-11-28");
+    assert.equal(options.headers?.["x-github-api-version"], "2026-03-10");
 
     if (parsed.pathname === "/user" && method === "GET") {
       return Response.json({ id: 1234, login: "evechain-operator", email: "operator@example.com" });
@@ -243,45 +243,101 @@ test("GitHub Codespaces OAuth uses the existing GitHub callback and stores the t
 });
 
 
-test("GitHub Codespaces reports the status and content type for non-JSON API responses", async () => {
+test("GitHub Codespaces reports operation and request diagnostics for repeated non-JSON gateway errors", async () => {
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response("<html>upstream gateway failure</html>", {
-    status: 502,
-    headers: { "content-type": "text/html; charset=utf-8" }
-  });
+  let attempts = 0;
+  globalThis.fetch = async () => {
+    attempts += 1;
+    return new Response("upstream gateway failure", {
+      status: 502,
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
+        "x-github-request-id": "TEST-REQUEST-123"
+      }
+    });
+  };
 
   try {
     await assert.rejects(
       validateGitHubCodespacesToken(TOKEN),
       error => error.status === 502 &&
-        /non-JSON API response/i.test(error.message) &&
+        /upstream server\/gateway error/i.test(error.message) &&
+        /GET \/user/i.test(error.message) &&
         /HTTP 502/i.test(error.message) &&
-        /text\/html/i.test(error.message)
+        /text\/plain/i.test(error.message) &&
+        /TEST-REQUEST-123/.test(error.message) &&
+        /Attempts: 3/.test(error.message)
     );
+    assert.equal(attempts, 3, "safe GitHub GET requests should be retried twice after the initial attempt");
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
 
 
-test("GitHub Codespaces retries one transient non-JSON gateway response", async () => {
+test("GitHub Codespaces keeps a verified OAuth connection when only inventory is unavailable", async () => {
   const originalFetch = globalThis.fetch;
-  let attempts = 0;
-  globalThis.fetch = async () => {
-    attempts += 1;
-    if (attempts === 1) {
-      return new Response("<html>bad gateway</html>", {
+  const calls = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const parsed = new URL(String(url));
+    calls.push(parsed.pathname);
+    assert.equal(options.headers?.authorization, "Bearer " + TOKEN);
+    assert.equal(options.headers?.["x-github-api-version"], "2026-03-10");
+    if (parsed.pathname === "/user/codespaces") {
+      return new Response("gateway unavailable", {
         status: 502,
-        headers: { "content-type": "text/html" }
+        headers: { "content-type": "text/plain" }
       });
     }
-    return Response.json({ id: 1234, login: "evechain-operator" });
+    throw new Error("The saved OAuth account label should avoid a redundant profile request.");
   };
 
   try {
-    const account = await validateGitHubCodespacesToken(TOKEN);
-    assert.equal(account.username, "evechain-operator");
-    assert.equal(attempts, 2, "a single transient gateway response should be retried once");
+    const inspected = await inspectProvider("github-codespaces", TOKEN, {
+      accountLabel: "evechain-operator"
+    });
+    assert.equal(inspected.account.username, "evechain-operator");
+    assert.deepEqual(inspected.sandboxes, []);
+    assert.match(inspected.catalogWarning, /GET \/user\/codespaces/i);
+    assert.match(inspected.catalogWarning, /HTTP 502/i);
+    assert.equal(calls.filter(path => path === "/user").length, 0);
+    assert.equal(calls.filter(path => path === "/user/codespaces").length, 3);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("GitHub Codespaces does not replay a create request after an ambiguous gateway failure", async () => {
+  const originalFetch = globalThis.fetch;
+  let createAttempts = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    const parsed = new URL(String(url));
+    if (parsed.pathname === "/repos/Evechain/node" && options.method === "GET") {
+      return Response.json({ id: 123, full_name: "Evechain/node", archived: false });
+    }
+    if (parsed.pathname === "/user/codespaces" && options.method === "POST") {
+      createAttempts += 1;
+      return new Response("gateway timeout", {
+        status: 502,
+        headers: { "content-type": "text/plain" }
+      });
+    }
+    throw new Error("Unexpected request " + (options.method || "GET") + " " + parsed.pathname);
+  };
+
+  try {
+    await assert.rejects(
+      runProviderSessionAction("github-codespaces", TOKEN, "createSandbox", {
+        repository: "Evechain/node",
+        ref: "main",
+        idleTimeoutMinutes: 30
+      }),
+      error => error.status === 502 &&
+        /POST \/user\/codespaces/i.test(error.message) &&
+        /not retried/i.test(error.message)
+    );
+    assert.equal(createAttempts, 1, "Codespace creation must not be duplicated by automatic retries");
   } finally {
     globalThis.fetch = originalFetch;
   }
