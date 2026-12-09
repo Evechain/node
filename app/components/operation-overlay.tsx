@@ -84,32 +84,13 @@ export default function OperationOverlay({
   const running = status === "running";
   const failed = status === "error";
   const completed = status === "success";
-  const tone = running
-    ? {
-        border: "border-blue-200 dark:border-blue-900",
-        accent: "bg-blue-600",
-        eyebrow: "text-blue-700 dark:text-blue-300",
-        status: "WORKING",
-        field: "border-slate-200 bg-slate-50/90 dark:border-slate-700 dark:bg-slate-900",
-        body: "text-slate-700 dark:text-slate-200"
-      }
-    : failed
-      ? {
-          border: "border-rose-200 dark:border-rose-900",
-          accent: "bg-rose-600",
-          eyebrow: "text-rose-700 dark:text-rose-300",
-          status: "NEEDS ATTENTION",
-          field: "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900",
-          body: "text-slate-700 dark:text-slate-200"
-        }
-      : {
-          border: "border-emerald-200 dark:border-emerald-900",
-          accent: "bg-emerald-600",
-          eyebrow: "text-emerald-700 dark:text-emerald-300",
-          status: "DONE",
-          field: "border-slate-200 bg-slate-50/90 dark:border-slate-700 dark:bg-slate-900",
-          body: "text-slate-700 dark:text-slate-200"
-        };
+  const tone = {
+    border: "border-slate-200 dark:border-slate-800",
+    eyebrow: "text-slate-600 dark:text-slate-300",
+    status: running ? "WORKING" : failed ? "NEEDS ATTENTION" : "DONE",
+    field: "border-slate-200 bg-slate-50/90 dark:border-slate-700 dark:bg-slate-900",
+    body: "text-slate-700 dark:text-slate-200"
+  };
 
   async function copyError() {
     if (!message) return;
@@ -185,11 +166,10 @@ export default function OperationOverlay({
         ].join(" ")}
         style={{ transform: dragging ? `translateY(${dragOffset}px)` : undefined }}
       >
-        <div className={"absolute inset-x-0 top-0 h-1 " + tone.accent}/>
-        <div className="flex shrink-0 flex-col items-center px-4 pb-1 pt-3">
+<div className="flex shrink-0 flex-col items-center px-4 pb-1 pt-3">
           <button
             type="button"
-            className="eve-operation-grabber-hit flex min-h-8 w-20 touch-none flex-col items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="eve-operation-grabber-hit flex min-h-8 w-20 touch-none flex-col items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
             aria-label={expanded ? "Drag down to close or tap to collapse" : "Drag up to expand or tap to expand"}
             aria-expanded={expanded}
             onPointerDown={beginDrag}
@@ -265,7 +245,7 @@ export default function OperationOverlay({
           ) : failed ? (
             <div className="mx-auto flex w-full max-w-[820px] flex-col gap-3 sm:gap-4">
               <div>
-                <p className="text-[9px] font-extrabold uppercase tracking-[.18em] text-rose-700 dark:text-rose-300">What went wrong</p>
+                <p className="text-[9px] font-extrabold uppercase tracking-[.18em] text-slate-600 dark:text-slate-300">What went wrong</p>
                 <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">I've placed the complete diagnostic in this field. Nothing has been shortened.</p>
               </div>
               <div className={"eve-error-field overflow-hidden rounded-2xl border " + tone.field}>
@@ -276,7 +256,7 @@ export default function OperationOverlay({
                     onClick={() => void copyError()}
                     aria-label="Copy complete error details"
                     title={copiedKey === key ? "Copied" : copiedKey === "unavailable:" + key ? "Clipboard unavailable" : "Copy error details"}
-                    className="inline-flex min-h-8 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-[10px] font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    className="inline-flex min-h-8 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-[10px] font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
                     {copiedKey === key ? <Check size={14}/> : <Copy size={14}/>}
                     {copiedKey === key ? "Copied" : "Copy"}
@@ -288,7 +268,7 @@ export default function OperationOverlay({
             </div>
           ) : (
             <div className="mx-auto flex w-full max-w-[700px] flex-col items-center py-3 text-center sm:py-5">
-              <div className="grid size-20 place-items-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300 sm:size-24">
+              <div className="grid size-20 place-items-center rounded-full border border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 sm:size-24">
                 <CheckCircle2 size={43} strokeWidth={1.5}/>
               </div>
               <h3 className="mt-5 text-lg font-semibold tracking-tight text-slate-950 dark:text-white sm:text-2xl">I've finished this for you</h3>

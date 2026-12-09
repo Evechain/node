@@ -60,3 +60,16 @@ test("EVE operation feedback uses a draggable intelligence sheet and embedded di
   assert.match(styles, /\.eve-error-field/);
   assert.match(styles, /prefers-reduced-motion: reduce/);
 });
+
+test("EVE Intelligence uses a restrained neutral visual system for search and operation states", async () => {
+  const overlay = await fs.readFile(path.join(root, "app/components/operation-overlay.tsx"), "utf8");
+  const styles = await fs.readFile(path.join(root, "app/globals.css"), "utf8");
+
+  assert.doesNotMatch(overlay, /tone\.accent|h-1 " \+ tone\.accent/);
+  assert.doesNotMatch(overlay, /border-rose-|text-rose-|bg-rose-|border-emerald-|text-emerald-|bg-emerald-/);
+  assert.match(overlay, /border-slate-200 dark:border-slate-800/);
+  assert.match(styles, /EVE Intelligence visual refinement — restrained graphite/);
+  assert.match(styles, /eve-intelligence-filter\.is-active \{ border-color: #d6dbe0/);
+  assert.match(styles, /eve-generation-preview/);
+  assert.match(styles, /eve-error-field/);
+});
