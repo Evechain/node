@@ -2,7 +2,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { runProviderSessionAction, inspectProvider } from "../../../../../lib/cloud-providers.mjs";
 import { enforceRateLimit } from "../../../../../lib/deployment-runtime.mjs";
 import { accountSchemaReady, getAccountFromRequest, requireSameOrigin } from "../../../../../lib/account-auth.mjs";
-import { getProviderConnectionCredential } from "../../../../../lib/provider-connections.mjs";
+import { getProviderConnection, getProviderConnectionCredential } from "../../../../../lib/provider-connections.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,16 +32,17 @@ async function getDaytonaAccount(request) {
   }
   const account = await getAccountFromRequest(env.DB, request);
   if (!account) throw Object.assign(new Error("Sign in to Evechain to manage Daytona sandboxes."), { status: 401 });
+  const connection = await getProviderConnection(env.DB, account.id, "daytona");
   const credentials = await getProviderConnectionCredential(env.DB, env, account.id, "daytona");
   if (!credentials) throw Object.assign(new Error("Connect and verify your Daytona account first."), { status: 409 });
-  return { env, account, credentials };
+  return { env, account, credentials, apiVersion: connection?.apiVersion || (credentials.startsWith("dtn_") ? "v2" : "v0") };
 }
 
 export async function GET(request) {
   try {
-    const { env, credentials } = await getDaytonaAccount(request);
+    const { env, credentials, apiVersion } = await getDaytonaAccount(request);
     await enforceRateLimit(request, env.DB, "daytona-sandbox-list", 20);
-    const result = await inspectProvider("daytona", credentials);
+    const result = await inspectProvider("daytona", credentials, { apiVersion });
     return json({
       provider: "daytona",
       sandboxes: Array.isArray(result.sandboxes) ? result.sandboxes : [],
@@ -63,7 +64,7 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     requireSameOrigin(request);
-    const { env, credentials } = await getDaytonaAccount(request);
+    const { env, credentials, apiVersion } = await getDaytonaAccount(request);
     const body = await readLimitedJson(request);
     const action = String(body.action || "");
     const supported = ["createSandbox", "sandboxStatus", "startSandbox", "resumeSandbox", "pauseSandbox", "stopSandbox", "deleteSandbox"];
@@ -93,7 +94,7 @@ export async function POST(request) {
     const argument = action === "createSandbox"
       ? { snapshot: body.snapshot, target: body.target }
       : body.sandboxId;
-    const result = await runProviderSessionAction("daytona", credentials, action, argument);
+    const result = await runProviderSessionAction("daytona", credentials, action, argument, { apiVersion });
     return json({
       provider: "daytona",
       action,
