@@ -644,7 +644,7 @@ export default function DeploymentCenter() {
             <Link href={provider.manageUrl || "/providers"} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">Manage account <ArrowUpRight size={12}/></Link>
           </div>
 
-          <p className="mt-4 rounded-xl bg-slate-50 px-3 py-3 text-[10px] leading-5 text-slate-600">Hardware suitability is your decision. Evechain does not reject a provider because of CPU or memory size; an undersized machine may fail to compile, fall behind sync or stop under load. Provider usage, terms and charges remain your responsibility.</p>
+          <p className="mt-4 rounded-xl bg-slate-50 px-3 py-3 text-[10px] leading-5 text-slate-600">Machine suitability is your decision. Evechain does not reject a provider because of CPU or memory size; an undersized machine may fail to compile, fall behind sync or stop under load. Provider usage, terms and charges remain your responsibility.</p>
           {provider.isNotebookRuntime ? (
             <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-3 text-[10px] leading-5 text-amber-900">Temporary compute warning: sessions may be suspended, inbound networking may be restricted and temporary storage may be removed. Continuing is at your own risk; persistent uptime is not guaranteed.</p>
           ) : null}
