@@ -205,7 +205,7 @@ export default function DeployWizard() {
                 <Button type="button" size="sm" variant="secondary" disabled={loading} onClick={disconnectProvider}>{loading ? "Working…" : "Disconnect"}</Button>
               </div>
             </div> : null}
-            {selected.connected && selected.id !== "kaggle" ? <div className="mx-4 mb-5 rounded-xl border border-slate-200 bg-white p-4 sm:mx-6">
+            {selected.connected ? <div className="mx-4 mb-5 rounded-xl border border-slate-200 bg-white p-4 sm:mx-6">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-900">Run a node on {selected.name}</p>
@@ -215,7 +215,7 @@ export default function DeployWizard() {
                   Run a node on {selected.name} <ExternalLink size={13}/>
                 </Link>
               </div>
-              {!canProvision ? <p className="mt-3 border-t border-slate-100 pt-3 text-[11px] leading-5 text-amber-800">No server will be created and no charges will be made until provider creation, startup installation, Core verification and Beta network bootstrap have passed acceptance tests.</p> : null}
+              {selected.catalogMode === "notebooks" ? <p className="mt-3 border-t border-amber-200 pt-3 text-[11px] leading-5 text-amber-900">Best-effort compute: the provider may stop the session, restrict networking or discard temporary storage. Continuing is your choice and persistent uptime is not guaranteed.</p> : !canProvision ? <p className="mt-3 border-t border-slate-100 pt-3 text-[11px] leading-5 text-amber-800">No server will be created and no charges will be made until provider creation, startup installation, Core verification and Beta network bootstrap have passed acceptance tests.</p> : null}
             </div> : null}
             {selected.connected && selected.id === "kaggle" ? <p className="mx-4 mb-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-600 sm:mx-6">Kaggle provides temporary notebook sessions, not a persistent VPS. You can run or inspect notebook sessions here, but it cannot host a continuously running Evechain RPC node.</p> : null}
             {selected.connected && error ? <p className="mx-4 mt-2 text-xs text-rose-700 sm:mx-6" role="alert">{error}</p> : null}
