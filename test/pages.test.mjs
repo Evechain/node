@@ -91,7 +91,7 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
   assert.match(search, /EVE Intelligence/);
   assert.doesNotMatch(search, /Provider directory|Workspace tools|Helpful matching|START WITH A TASK|Search in natural language/);
   assert.doesNotMatch(search, /ASK EVE INTELLIGENCE|Context-aware local search|Command size=|CornerDownLeft/);
-  assert.match(search, /placeholder=\{sessionLocked \? "Session complete — close to start another" : "Ask Evechain…"/\});
+  assert.match(search, /placeholder=\{sessionLocked \? "Session complete — close to start another" : "Ask Evechain…"\}/);
   assert.match(search, /eve-intelligence-search-icon/);
   assert.match(search, /eve-intelligence-clear/);
   assert.match(css, /Standalone glass search composer/);
