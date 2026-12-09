@@ -66,7 +66,7 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.doesNotMatch(wizard, /provider-assistant-panel/);
   assert.match(insight, /variant=\{kind === "provider_setup" \? "connection-guide"/);
   assert.match(assist, /runEveAI/);
-  assert.match(assist, /cleanWorkspaceContext, formatWorkspaceContext/);
+  assert.match(assist, /buildEveProjectContext/);
   assert.doesNotMatch(assist, /Public research synthesis/);
   assert.match(assist, /getProviderConnection/);
   assert.match(assist, /kind === "provider_setup" \|\| kind === "provider_check"/);
