@@ -368,7 +368,7 @@ test("Daytona v2 falls back to the sandbox API when current-key introspection re
     assert.equal(result.account.project, "Daytona project");
     assert.equal(result.introspectionUnavailable, true);
     assert.match(result.introspectionWarning, /accepted this key for sandbox access/);
-    assert.equal(result.sandboxAccess, true);
+    assert.equal(result.account.sandboxAccess, true);
     assert.equal(result.snapshots.length, 1);
     assert.equal(result.snapshots[0].snapshot, "ubuntu:24.04");
     assert.ok(calls.filter(call => call.path === "/api-keys/current").length >= 2);
@@ -627,7 +627,8 @@ test("Hetzner connection reads account servers, locations and current server typ
     const result = await inspectProvider("hetzner", "hetzner-read-token-123");
     assert.equal(result.regions[0].id, "fsn1");
     assert.equal(result.plans[0].memoryGb, 4);
-    assert.equal(result.plans[0].priceMonthly, "4.99");
+    assert.equal(result.currency, "EUR");
+    assert.equal(result.plans[0].prices[0].monthly, 4.99);
   } finally { globalThis.fetch = originalFetch; }
 });
 
