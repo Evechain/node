@@ -211,6 +211,18 @@ export default function DeploymentCenter() {
     }
   }
 
+  useEffect(() => {
+    const requestedProvider = new URLSearchParams(window.location.search).get("provider");
+    if (!requestedProvider) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById("connected-provider-" + requestedProvider)?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "center"
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [connectedProviders]);
+
   const stages = [
     { label: "Provider account inspection", description: "Check a supported cloud account and retrieve live regions and machine catalogue details.", value: "Available", state: "ready", icon: Cloud },
     { label: "Deployment database", description: "The account and deployment service database must be available.", value: readiness ? (readiness.databaseReady ? "Connected" : "Not ready") : "Checking", state: readiness?.databaseReady ? "ready" : "pending", icon: Database },
@@ -266,7 +278,7 @@ export default function DeploymentCenter() {
                   {connectedProviders.map(provider => {
                     const feedback = launchFeedback[provider.id];
                     return (
-                      <article key={provider.id} className="py-5">
+                      <article key={provider.id} id={"connected-provider-" + provider.id} className="py-5 scroll-mt-24">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           <div className="flex min-w-0 items-center gap-3">
                             <ProviderLogo id={provider.id} name={provider.name} size={26}/>
