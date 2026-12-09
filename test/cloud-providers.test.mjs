@@ -21,6 +21,91 @@ test("provider directory exposes twenty-two credential-backed cloud and sandbox 
   assert.ok(providers.every(provider => provider.documentationUrl?.startsWith("https://")));
 });
 
+test("Daytona verifies project keys, lists Linux sandboxes and manages their lifecycle", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  let state = "running";
+  globalThis.fetch = async (url, options = {}) => {
+    const target = String(url);
+    const method = options.method || "GET";
+    calls.push({ url: target, method, options });
+    assert.equal(options.headers?.authorization, "Bearer dtn_testProjectApiKey123456789");
+    if (target.endsWith("/sandboxes/search?limit=1")) return Response.json({ items: [] });
+    if (target.endsWith("/sandboxes/search?limit=50")) {
+      return Response.json({ items: [{
+        id: "sbx_daytona_1234", name: "evechain-build", status: state,
+        snapshot: "daytona-vm-medium", sandbox_class: "linux-vm",
+        region: "us-east", resources: { cpu: 2, memory: 4, disk: 8 }
+      }] });
+    }
+    if (target.endsWith("/sandboxes") && method === "POST") {
+      const body = JSON.parse(options.body);
+      assert.equal(body.snapshot, "daytona-vm-medium");
+      assert.equal(body.name, "evechain-build");
+      state = "running";
+      return Response.json({
+        id: "sbx_daytona_1234", name: body.name, status: "starting",
+        snapshot: body.snapshot, sandbox_class: "linux-vm"
+      }, { status: 201 });
+    }
+    if (target.includes("/sandboxes/sbx_daytona_1234?wait=running")) {
+      return Response.json({
+        id: "sbx_daytona_1234", name: "evechain-build", status: state,
+        snapshot: "daytona-vm-medium", sandbox_class: "linux-vm",
+        resources: { cpu: 2, memory: 4, disk: 8 }
+      });
+    }
+    if (target.endsWith("/sandboxes/sbx_daytona_1234/start") && method === "POST") {
+      state = "running";
+      return Response.json({});
+    }
+    if (target.endsWith("/sandboxes/sbx_daytona_1234/stop") && method === "POST") {
+      state = "stopped";
+      return Response.json({});
+    }
+    if (target.endsWith("/sandboxes/sbx_daytona_1234") && method === "GET") {
+      return Response.json({
+        id: "sbx_daytona_1234", name: "evechain-build", status: state,
+        snapshot: "daytona-vm-medium", sandbox_class: "linux-vm"
+      });
+    }
+    if (target.endsWith("/sandboxes/sbx_daytona_1234") && method === "DELETE") {
+      return Response.json({ id: "sbx_daytona_1234", deleted: true });
+    }
+    return Response.json({ error: "unexpected request" }, { status: 404 });
+  };
+
+  try {
+    const token = "dtn_testProjectApiKey123456789";
+    const provider = listProviders().find(item => item.id === "daytona");
+    assert.equal(provider.catalogMode, "sandboxes");
+    assert.equal(provider.credentialFormat, "token");
+    const inspected = await inspectProvider("daytona", token);
+    assert.equal(inspected.catalogMode, "sandboxes");
+    assert.equal(inspected.sandboxes.length, 1);
+    assert.equal(inspected.sandboxes[0].id, "sbx_daytona_1234");
+    assert.equal(inspected.sandboxes[0].cpu, 2);
+
+    const created = await runProviderSessionAction("daytona", token, "createSandbox", {
+      snapshot: "daytona-vm-medium", name: "evechain-build"
+    });
+    assert.equal(created.accepted, true);
+    assert.equal(created.sandbox.status, "running");
+
+    const checked = await runProviderSessionAction("daytona", token, "sandboxStatus", "sbx_daytona_1234");
+    assert.equal(checked.status, "running");
+    const stopped = await runProviderSessionAction("daytona", token, "stopSandbox", "sbx_daytona_1234");
+    assert.equal(stopped.status, "stopped");
+    const started = await runProviderSessionAction("daytona", token, "startSandbox", "sbx_daytona_1234");
+    assert.equal(started.status, "running");
+    const deleted = await runProviderSessionAction("daytona", token, "deleteSandbox", "sbx_daytona_1234");
+    assert.equal(deleted.deleted, true);
+    assert.ok(calls.some(call => call.method === "DELETE"));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Linode token inspection returns account, regions and instance types", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
