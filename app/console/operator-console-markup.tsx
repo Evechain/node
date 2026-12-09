@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 export default function OperatorConsoleMarkup(){
  const [portalReady, setPortalReady] = useState(false);
- useEffect(() => setPortalReady(true), []);
+ useLayoutEffect(() => setPortalReady(true), []);
  return <>
  <div className="legacy-console-root">
   <main id="login-screen" className="login-shell">
