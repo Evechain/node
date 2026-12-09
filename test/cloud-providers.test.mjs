@@ -356,20 +356,25 @@ test("Daytona v2 project keys authenticate against the v2 API and create Linux s
     if (parsed.pathname === "/regions" && method === "GET") {
       return Response.json({ items: [{ id: "us-east", name: "US East" }] });
     }
-    if (parsed.pathname === "/images" && method === "GET" && parsed.searchParams.get("platform") === "true") {
-      return Response.json({ items: [{
-        id: "img_ubuntu_2204",
-        name: "ubuntu:22.04",
-        status: "ready",
-        class: "linux",
-        region_id: "us-east",
-        region_ids: ["us-east"],
-        platform: true,
-        default: true
-      }] });
-    }
-    if (parsed.pathname === "/images" && method === "GET" && parsed.searchParams.get("platform") === "false") {
-      return Response.json({ items: [] });
+    if (parsed.pathname === "/images/search" && method === "GET") {
+      assert.equal(parsed.searchParams.get("class"), "linux");
+      assert.equal(parsed.searchParams.get("status"), "ready");
+      assert.equal(parsed.searchParams.get("limit"), "200");
+      if (parsed.searchParams.get("platform") === "true") {
+        return Response.json({ images: [{
+          id: "img_ubuntu_2204",
+          name: "ubuntu:22.04",
+          status: "ready",
+          class: "linux",
+          region_id: "us-east",
+          region_ids: ["us-east"],
+          platform: true,
+          default: true
+        }], next_cursor: null, total: 1, total_relation: "eq" });
+      }
+      if (parsed.searchParams.get("platform") === "false") {
+        return Response.json({ images: [], next_cursor: null, total: 0, total_relation: "eq" });
+      }
     }
     if (parsed.pathname === "/sandboxes" && method === "POST") {
       const body = JSON.parse(options.body);
@@ -456,7 +461,15 @@ test("Daytona v2 project keys authenticate against the v2 API and create Linux s
     assert.equal(deleted.deleted, true);
 
     assert.ok(calls.some(call => call.url.includes("/sandboxes/search")));
-    assert.ok(calls.some(call => call.url.includes("/images?platform=true")));
+    const imageSearchCalls = calls.filter(call => new URL(call.url).pathname === "/images/search");
+    assert.equal(imageSearchCalls.length, 2);
+    assert.ok(imageSearchCalls.some(call => new URL(call.url).searchParams.get("platform") === "true"));
+    assert.ok(imageSearchCalls.some(call => new URL(call.url).searchParams.get("platform") === "false"));
+    assert.ok(imageSearchCalls.every(call => {
+      const query = new URL(call.url).searchParams;
+      return query.get("class") === "linux" && query.get("status") === "ready" && query.get("limit") === "200";
+    }));
+    assert.equal(calls.some(call => new URL(call.url).pathname === "/images"), false);
     assert.ok(calls.some(call => call.method === "POST" && new URL(call.url).pathname === "/sandboxes"));
     assert.ok(calls.every(call => !call.url.startsWith("https://app.daytona.io/api")));
   } finally {
@@ -1338,3 +1351,68 @@ test("Kaggle starts a notebook session and returns live session status without p
   }
 });
 
+
+
+test("Daytona v2 image search follows next_cursor pages", async () => {
+  const originalFetch = globalThis.fetch;
+  const token = "dtn_test_image_search_pagination_123456";
+  const requestedCursors = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const parsed = new URL(String(url));
+    assert.equal(parsed.origin, "https://api.daytona.com");
+    assert.equal(options.headers.Authorization, "Bearer " + token);
+    if (parsed.pathname === "/api-keys/current") {
+      return Response.json({
+        id: "key_image_pages",
+        name: "Image search test",
+        project_id: "project_image_pages",
+        project_permissions: ["read:sandboxes", "write:sandboxes", "delete:sandboxes", "read:images"],
+        context: { org_id: "org_image_pages", org_name: "Test Org", project_name: "Test Project" }
+      });
+    }
+    if (parsed.pathname === "/sandboxes/search") return Response.json({ items: [] });
+    if (parsed.pathname === "/regions") return Response.json({ items: [{ id: "us-east", name: "US East" }] });
+    if (parsed.pathname === "/images/search") {
+      const platform = parsed.searchParams.get("platform");
+      const cursor = parsed.searchParams.get("cursor");
+      if (platform === "true") {
+        requestedCursors.push(cursor || "first");
+        if (!cursor) return Response.json({
+          images: [{
+            id: "img_ubuntu_2204",
+            name: "ubuntu:22.04",
+            status: "ready",
+            class: "linux",
+            region_ids: ["us-east"],
+            platform: true,
+            default: true
+          }],
+          next_cursor: "platform-page-2"
+        });
+        assert.equal(cursor, "platform-page-2");
+        return Response.json({
+          images: [{
+            id: "img_debian_12",
+            name: "debian:12",
+            status: "ready",
+            class: "linux",
+            region_ids: ["us-east"],
+            platform: true,
+            default: false
+          }],
+          next_cursor: null
+        });
+      }
+      if (platform === "false") return Response.json({ images: [], next_cursor: null });
+    }
+    return Response.json({ message: "unexpected request " + parsed.pathname }, { status: 404 });
+  };
+
+  try {
+    const result = await inspectProvider("daytona", token);
+    assert.deepEqual(requestedCursors, ["first", "platform-page-2"]);
+    assert.deepEqual(result.snapshots.map(item => item.snapshot).sort(), ["debian:12", "ubuntu:22.04"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
