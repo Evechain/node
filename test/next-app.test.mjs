@@ -261,7 +261,7 @@ test("Daytona v0 organization keys and v2 project keys use their matching APIs",
   assert.match(provider, /isDaytonaV2Key/);
   assert.ok(provider.includes('startsWith("dtn_")'));
   assert.match(provider, /getDaytonaV2CurrentApiKey/);
-  assert.match(provider, /api-keys\\/current/);
+  assert.ok(provider.includes("/api-keys/current"));
   assert.match(provider, /Authorized Daytona v2 project/);
   assert.match(provider, /Authorized Daytona v0 organization/);
   assert.match(provider, /Daytona v2 rejected the credential on/);
