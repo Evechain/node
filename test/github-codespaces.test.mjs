@@ -8,7 +8,8 @@ import {
 import {
   startGitHubCodespacesOAuth,
   findGitHubCodespacesOAuthState,
-  finishGitHubCodespacesOAuth
+  finishGitHubCodespacesOAuth,
+  validateGitHubCodespacesToken
 } from "../lib/github-codespaces.mjs";
 import { getProviderConnectionCredential } from "../lib/provider-connections.mjs";
 import { FREE_COMPUTE_CATALOG } from "../lib/free-compute-catalog.mjs";
@@ -100,6 +101,7 @@ test("GitHub Codespaces verifies the account and exposes managed temporary compu
     assert.match(directoryEntry.caveat, /12-hour maximum active lifetime/i);
 
     const inspected = await inspectProvider("github-codespaces", TOKEN);
+    assert.equal(calls.filter(call => call.path === "/user").length, 1, "provider inspection should verify the GitHub identity only once");
     assert.equal(inspected.account.username, "evechain-operator");
     assert.equal(inspected.resourceType, "codespaces");
     assert.equal(inspected.maxLifetimeHours, 12);
@@ -213,7 +215,10 @@ test("GitHub Codespaces OAuth uses the existing GitHub callback and stores the t
         const body = JSON.parse(options.body);
         assert.equal(body.client_id, env.GITHUB_OAUTH_CLIENT_ID);
         assert.equal(body.redirect_uri, "https://node.evechain.org/api/account/oauth/github/callback");
-        return Response.json({ access_token: TOKEN, token_type: "bearer", scope: "read:user,codespace" });
+        return new Response(
+          "access_token=" + encodeURIComponent(TOKEN) + "&token_type=bearer&scope=" + encodeURIComponent("read:user,codespace"),
+          { status: 200, headers: { "content-type": "application/x-www-form-urlencoded" } }
+        );
       }
       if (target === "https://api.github.com/user") {
         assert.equal(options.headers.authorization, "Bearer " + TOKEN);
@@ -232,6 +237,27 @@ test("GitHub Codespaces OAuth uses the existing GitHub callback and stores the t
     assert.equal(finished.connection.provider, "github-codespaces");
     assert.match(finished.clearCookie, /Max-Age=0/);
     assert.equal(await getProviderConnectionCredential(db, env, "evechain-account-1", "github-codespaces"), TOKEN);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("GitHub Codespaces reports the status and content type for non-JSON API responses", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("<html>upstream gateway failure</html>", {
+    status: 502,
+    headers: { "content-type": "text/html; charset=utf-8" }
+  });
+
+  try {
+    await assert.rejects(
+      validateGitHubCodespacesToken(TOKEN),
+      error => error.status === 502 &&
+        /non-JSON API response/i.test(error.message) &&
+        /HTTP 502/i.test(error.message) &&
+        /text\/html/i.test(error.message)
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }
