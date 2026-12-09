@@ -11,6 +11,7 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   const search = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
   const chat = await fs.readFile(path.join(root, "app/components/eve-intelligence-chat.tsx"), "utf8");
   const css = await fs.readFile(path.join(root, "app/globals.css"), "utf8");
+  const persona = await fs.readFile(path.join(root, "lib/eve-persona.mjs"), "utf8");
   const pkg = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
 
   assert.match(component, /ReactMarkdown/);
@@ -18,6 +19,13 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.match(component, /function CodeBlock/);
   assert.match(component, /navigator\.clipboard\.writeText/);
   assert.match(component, /table: /);
+  assert.match(component, /normalizeInternalHref/);
+  assert.match(component, /safeExternalHref/);
+  assert.match(component, /parseEveAction/);
+  assert.match(component, /EveActionCard/);
+  assert.match(component, /eve-markdown-app-link/);
+  assert.match(component, /eve-markdown-external-link/);
+  assert.match(component, /APP_ROUTES/);
   assert.doesNotMatch(component, /dangerouslySetInnerHTML/);
   assert.match(search, /<EveMarkdown content=\{message\.content\}/);
   assert.match(chat, /<EveMarkdown content=\{message\.content\}/);
@@ -44,4 +52,8 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.match(css, /\.eve-markdown-code-copy/);
   assert.equal(pkg.dependencies["react-markdown"], "10.1.0");
   assert.equal(pkg.dependencies["remark-gfm"], "4.0.1");
+  assert.match(persona, /eve-action/);
+  assert.match(persona, /server creation, billing, provider connection or disconnection, server deletion/);
+  assert.match(css, /\.eve-markdown-app-link/);
+  assert.match(css, /\.eve-markdown-action/);
 });

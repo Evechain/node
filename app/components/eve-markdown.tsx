@@ -2,11 +2,80 @@
 
 import { Children, isValidElement, useEffect, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
+import Link from "next/link";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Check, Copy, ExternalLink } from "lucide-react";
+import { ArrowUpRight, Check, Copy, ExternalLink, ShieldCheck } from "lucide-react";
 
 type CodeProps = { children?: ReactNode; className?: string };
+
+const APP_ROUTES = new Set([
+  "/dashboard", "/deploy", "/deployments", "/providers", "/status",
+  "/console", "/guide", "/search", "/settings"
+]);
+
+function normalizeInternalHref(value: unknown): string | null {
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return null;
+  try {
+    const parsed = new URL(value, "https://node.evechain.org");
+    if (parsed.origin !== "https://node.evechain.org" || !APP_ROUTES.has(parsed.pathname)) return null;
+    if (parsed.username || parsed.password) return null;
+
+    const entries = [...parsed.searchParams.entries()];
+    if (entries.length) {
+      const isProviderSetup = parsed.pathname === "/deploy" &&
+        entries.length === 1 &&
+        entries[0][0] === "provider" &&
+        /^[a-z0-9-]{1,64}$/i.test(entries[0][1]);
+      if (!isProviderSetup) return null;
+    }
+
+    if (parsed.hash && !/^#[a-z0-9_-]{1,80}$/i.test(parsed.hash)) return null;
+    return parsed.pathname + parsed.search + parsed.hash;
+  } catch {
+    return null;
+  }
+}
+
+function safeExternalHref(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    const parsed = new URL(value);
+    if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+type EveAction = { title: string; description: string; href: string };
+
+function parseEveAction(code: string): EveAction | null {
+  try {
+    const value = JSON.parse(code);
+    if (!value || typeof value !== "object" || Array.isArray(value) || value.type !== "open_page") return null;
+    const href = normalizeInternalHref(value.href);
+    const title = typeof value.title === "string" ? value.title.trim().slice(0, 80) : "";
+    const description = typeof value.description === "string" ? value.description.trim().slice(0, 220) : "";
+    if (!href || !title) return null;
+    return { title, description, href };
+  } catch {
+    return null;
+  }
+}
+
+function EveActionCard({ action }: { action: EveAction }) {
+  return (
+    <Link href={action.href} className="eve-markdown-action">
+      <span className="eve-markdown-action-icon" aria-hidden="true"><ShieldCheck size={17}/></span>
+      <span className="eve-markdown-action-copy">
+        <strong>{action.title}</strong>
+        {action.description ? <span>{action.description}</span> : null}
+      </span>
+      <span className="eve-markdown-action-open">Open <ArrowUpRight size={14}/></span>
+    </Link>
+  );
+}
 
 function CodeBlock({ code, language }: { code: string; language: string }) {
   const [copied, setCopied] = useState(false);
@@ -55,13 +124,28 @@ const markdownComponents: Components = {
   em: ({ children }) => <em>{children}</em>,
   del: ({ children }) => <del>{children}</del>,
   a: ({ href, children }) => {
-    const external = typeof href === "string" && /^https?:\/\//i.test(href);
-    return (
-      <a href={href} target={external ? "_blank" : undefined}
-        rel={external ? "noopener noreferrer" : undefined}>
-        {children}{external && <ExternalLink size={11} className="ml-1 inline-block align-baseline opacity-60"/>}
-      </a>
-    );
+    const internalHref = normalizeInternalHref(href);
+    if (internalHref) {
+      return (
+        <Link href={internalHref} className="eve-markdown-app-link">
+          <span>{children}</span><ArrowUpRight size={13} aria-hidden="true"/>
+        </Link>
+      );
+    }
+
+    const externalHref = safeExternalHref(href);
+    if (externalHref) {
+      return (
+        <a href={externalHref} target="_blank" rel="noopener noreferrer" className="eve-markdown-external-link">
+          <span>{children}</span><ExternalLink size={12} aria-hidden="true"/>
+        </a>
+      );
+    }
+
+    if (typeof href === "string" && /^#[a-z0-9_-]{1,80}$/i.test(href)) {
+      return <a href={href} className="eve-markdown-anchor">{children}</a>;
+    }
+    return <span>{children}</span>;
   },
   code: ({ children, className }) => <code className={className || "eve-markdown-inline-code"}>{children}</code>,
   pre: ({ children }) => {
@@ -77,6 +161,10 @@ const markdownComponents: Components = {
         .map(part => typeof part === "string" || typeof part === "number" ? String(part) : "")
         .join("")
         .replace(/\n$/, "");
+    if (language.toLowerCase() === "eve-action") {
+      const action = parseEveAction(code);
+      if (action) return <EveActionCard action={action}/>;
+    }
     return <CodeBlock code={code} language={language}/>;
   },
   table: ({ children }) => <div className="eve-markdown-table-wrap"><table>{children}</table></div>,

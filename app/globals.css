@@ -2280,3 +2280,134 @@ html.dark .eve-error-text { color: #d1d8e0 !important; }
   .eve-intelligence-user-message { max-width: 92%; }
   .eve-intelligence-more-results > .eve-intelligence-result { gap: .6rem; padding: .6rem .55rem; }
 }
+
+
+/* Tappable Eve links and validated in-app action handoffs. */
+.eve-markdown a.eve-markdown-app-link,
+.eve-markdown a.eve-markdown-external-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .34rem;
+  max-width: 100%;
+  margin: .08rem .1rem;
+  padding: .22rem .5rem;
+  border: 1px solid #d8e2ec;
+  border-radius: .58rem;
+  background: #f6f8fb;
+  color: #294e73;
+  font-size: .91em;
+  font-weight: 650;
+  line-height: 1.45;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  vertical-align: baseline;
+  transition: border-color .16s ease, background .16s ease, color .16s ease;
+}
+.eve-markdown a.eve-markdown-app-link:hover,
+.eve-markdown a.eve-markdown-external-link:hover {
+  border-color: #a9bbcf;
+  background: #edf3f8;
+  color: #183b60;
+  text-decoration: none;
+}
+.eve-markdown a.eve-markdown-app-link:focus-visible,
+.eve-markdown a.eve-markdown-external-link:focus-visible,
+.eve-markdown a.eve-markdown-anchor:focus-visible,
+.eve-markdown-action:focus-visible {
+  outline: 2px solid #6f91b4;
+  outline-offset: 3px;
+}
+.eve-markdown a.eve-markdown-external-link {
+  border-color: transparent;
+  background: #edf3f8;
+}
+.eve-markdown a.eve-markdown-anchor {
+  color: #315f99;
+  text-decoration: underline;
+  text-decoration-color: rgb(49 95 153 / .38);
+  text-underline-offset: 3px;
+}
+.eve-markdown-action {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  width: min(100%, 38rem);
+  margin: .9rem 0 1.05rem;
+  padding: .78rem .9rem;
+  border: 1px solid #d5e0eb;
+  border-radius: .9rem;
+  background: #f7f9fc;
+  color: #1e334b;
+  text-decoration: none;
+  transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+.eve-markdown-action:hover {
+  border-color: #a9bbcf;
+  background: #eff4f9;
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+.eve-markdown-action-icon {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: 0 0 2.25rem;
+  place-items: center;
+  border: 1px solid #dce5ee;
+  border-radius: .7rem;
+  background: #fff;
+  color: #486783;
+}
+.eve-markdown-action-copy {
+  display: grid;
+  min-width: 0;
+  gap: .14rem;
+  flex: 1;
+}
+.eve-markdown-action-copy strong {
+  color: #172c43;
+  font-size: .82rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.eve-markdown-action-copy > span {
+  color: #64758a;
+  font-size: .7rem;
+  line-height: 1.5;
+}
+.eve-markdown-action-open {
+  display: inline-flex;
+  align-items: center;
+  gap: .28rem;
+  flex: 0 0 auto;
+  color: #4c6682;
+  font-size: .68rem;
+  font-weight: 700;
+}
+.dark .eve-markdown a.eve-markdown-app-link,
+.dark .eve-markdown a.eve-markdown-external-link {
+  border-color: #34475b;
+  background: #1b2a3a;
+  color: #c8d9eb;
+}
+.dark .eve-markdown a.eve-markdown-app-link:hover,
+.dark .eve-markdown a.eve-markdown-external-link:hover {
+  border-color: #58718c;
+  background: #24384c;
+  color: #f1f6fb;
+}
+.dark .eve-markdown a.eve-markdown-external-link { border-color: transparent; }
+.dark .eve-markdown-action {
+  border-color: #34475b;
+  background: #172536;
+  color: #e2eaf3;
+}
+.dark .eve-markdown-action:hover { border-color: #58718c; background: #20354a; }
+.dark .eve-markdown-action-icon { border-color: #3a4d61; background: #202f40; color: #c4d5e6; }
+.dark .eve-markdown-action-copy strong { color: #edf3f9; }
+.dark .eve-markdown-action-copy > span,
+.dark .eve-markdown-action-open { color: #a8bacd; }
+@media (max-width: 640px) {
+  .eve-markdown-action { gap: .6rem; padding: .7rem; }
+  .eve-markdown-action-open { font-size: .65rem; }
+}
