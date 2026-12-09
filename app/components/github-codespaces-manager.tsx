@@ -303,7 +303,7 @@ export default function GitHubCodespacesManager({
           <div className="mt-5 border-y border-slate-100 py-6 text-center">
             <Server size={20} className="mx-auto text-slate-400"/>
             <p className="mt-2 text-xs font-semibold text-slate-800">No Codespaces found yet</p>
-            <p className="mt-1 text-[11px] leading-5 text-slate-500">Start one from GitHub using the Evechain/node repository and main branch, then return here and tap Refresh. For a Codespace created before the Evechain Dev Container setup was added, open its Command Palette and run “Codespaces: Rebuild Container” once.</p>
+            <p className="mt-1 text-[11px] leading-5 text-slate-500">Start one from GitHub using the Evechain/node repository and main branch, then return here and tap Refresh. For a Codespace created before the Evechain Dev Container setup was added, run `git pull --ff-only origin main` in its terminal, then open the Command Palette and run “Codespaces: Rebuild Container” once.</p>
             <a href="https://github.com/codespaces" target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 underline underline-offset-2">Open GitHub Codespaces <ExternalLink size={12}/></a>
           </div>
         )}
