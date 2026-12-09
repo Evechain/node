@@ -303,7 +303,7 @@ export default function DashboardPanel() {
                   <ProviderLogo id={provider.id} name={provider.name} size={24}/>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[11px] font-semibold text-slate-900">{provider.name}</p>
-                    <p className="truncate text-[9px] text-slate-500">{provider.connection?.accountLabel || "Connected"}</p>
+                    <p className="truncate text-[9px] text-slate-500">{provider.connection?.accountLabel || "Connected"}{provider.catalogMode === "sandboxes" ? " · Persistent sandbox" : provider.catalogMode === "notebooks" ? " · Temporary compute" : ""}</p>
                   </div>
                   <Link href={"/deployments?provider=" + encodeURIComponent(provider.id)} aria-label={"Open " + provider.name + " deployment"} className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-slate-100 px-2 text-[9px] font-semibold text-slate-700 hover:bg-slate-200">Run node <ArrowRight size={10}/></Link>
                 </article>
