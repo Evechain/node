@@ -16,7 +16,7 @@ type Provider = {
   accountInspection?: boolean;
   serverProvisioning?: boolean;
   connected?: boolean;
-  catalogMode?: "plans" | "inventory" | "notebooks";
+  catalogMode?: "plans" | "inventory" | "notebooks" | "sandboxes";
   connection?: { accountLabel?: string | null; connectedAt?: number; verifiedAt?: number } | null;
 };
 
