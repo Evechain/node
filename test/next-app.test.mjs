@@ -18,7 +18,7 @@ const required = [
   "app/api/account/verify/email/route.js", "app/api/account/verify/phone/route.js", "app/api/account/verify/complete/route.js",
   "app/api/account/telegram/webhook/route.js", "app/api/account/oauth/[provider]/route.js", "app/api/account/oauth/[provider]/callback/route.js",
   "app/api/deployment/capabilities/route.js", "app/api/deployments/route.js", "app/api/deployments/[id]/route.js", "app/api/providers/route.js",
-  "app/api/providers/[provider]/inspect/route.js", "app/api/providers/[provider]/connection/route.js", "app/api/providers/kaggle/session/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/live/route.js",
+  "app/api/providers/[provider]/inspect/route.js", "app/api/providers/[provider]/connection/route.js", "app/api/providers/kaggle/session/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/live/route.js",
   "lib/account-auth.mjs", "lib/provider-connections.mjs", "lib/account-integrations.mjs", "lib/vps-recommendations.mjs", "lib/free-compute-catalog.mjs",
   "lib/cloud-provider-helpers.mjs", "lib/cloud-providers-extra.mjs", "migrations/0002_accounts.sql",
   "migrations/0003_account_identity_verification.sql", "migrations/0004_persistent_provider_connections.sql", "migrations/0005_account_owned_deployments.sql", "public/evechain-mark.svg", "tsconfig.json"
@@ -235,6 +235,17 @@ test("connected infrastructure appears in Dashboard and Deployments and runs a r
   assert.match(deployments, /Run a node on /);
   assert.match(deployments, /Contacting /);
   assert.match(deployments, /Preflight only: no VM was created/);
+});
+
+test("Daytona API key validation does not require a dtn prefix and explains remote authentication failures", async () => {
+  const provider = await fs.readFile(path.join(root, "lib/cloud-providers-extra.mjs"), "utf8");
+  const route = await fs.readFile(path.join(root, "app/api/providers/daytona/sandboxes/route.js"), "utf8");
+  assert.match(provider, /remote API is the[\s\S]{0,80}authority/);
+  assert.doesNotMatch(provider, /\^dtn_/);
+  assert.match(provider, /Daytona v2 Project API Key/);
+  assert.match(provider, /Daytona recognized the credential but denied this request/);
+  assert.match(route, /acknowledgeUsageBilling/);
+  assert.match(route, /createSandbox/);
 });
 
 test("every connected provider gets a best-effort Run a node action, including temporary compute", async () => {
