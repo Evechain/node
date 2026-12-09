@@ -89,9 +89,11 @@ export default function DaytonaSandboxManager({
       setSelectedSnapshotId(current => nextSnapshots.some(item => item.id === current) ? current : nextSnapshots[0]?.id || "");
       const active = nextSnapshots.find(item => item.id === selectedSnapshotId) || nextSnapshots[0];
       setTargetRegion(current => active?.regions?.some(region => region.id === current) ? current : active?.regions?.[0]?.id || "");
-      setNotice(nextSnapshots.length ? "Daytona VM inventory and regional snapshot availability refreshed." : "Daytona returned no active Linux VM snapshots for the regions available to this organization.");
+      setNotice(nextSnapshots.length
+        ? apiVersion === "v2" ? "Daytona v2 sandbox inventory and Linux image availability refreshed." : "Daytona VM inventory and regional snapshot availability refreshed."
+        : apiVersion === "v2" ? "Daytona returned no ready Linux images available to this project." : "Daytona returned no active Linux VM snapshots for the regions available to this organization.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Daytona VM inventory could not be refreshed.");
+      setError(cause instanceof Error ? cause.message : "Daytona compute inventory could not be refreshed.");
     } finally {
       setBusy("");
     }
@@ -128,24 +130,26 @@ export default function DaytonaSandboxManager({
         cache: "no-store"
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Daytona VM operation failed.");
+      if (!response.ok) throw new Error(data.error || "Daytona sandbox operation failed.");
 
       const result = data.result;
       if (action === "createSandbox" && result?.sandbox?.id) {
         setSandboxes(current => [result.sandbox, ...current.filter(item => item.id !== result.sandbox.id)]);
         setAcknowledgeUsage(false);
-        setNotice("Daytona created your Linux VM. Evechain Core and the Beta node runtime are not installed automatically yet.");
+        setNotice(apiVersion === "v2"
+          ? "Daytona created your persistent Linux sandbox. Evechain Core and the Beta node runtime are not installed automatically."
+          : "Daytona created your Linux VM. Evechain Core and the Beta node runtime are not installed automatically.");
       } else if (action === "deleteSandbox" && result?.deleted) {
         setSandboxes(current => current.filter(item => item.id !== result.id));
-        setNotice("Daytona VM deleted.");
+        setNotice(apiVersion === "v2" ? "Daytona sandbox deleted." : "Daytona VM deleted.");
       } else if (result?.id) {
         setSandboxes(current => [result, ...current.filter(item => item.id !== result.id)]);
         const messages: Record<string, string> = {
-          sandboxStatus: "Daytona VM status refreshed.",
-          startSandbox: "Daytona VM start requested.",
-          resumeSandbox: "Daytona VM resumed.",
-          pauseSandbox: "Daytona VM paused. Its memory and filesystem state are preserved.",
-          stopSandbox: "Daytona VM stopped. Its filesystem is preserved; memory state is cleared."
+          sandboxStatus: apiVersion === "v2" ? "Daytona sandbox status refreshed." : "Daytona VM status refreshed.",
+          startSandbox: apiVersion === "v2" ? "Daytona sandbox start requested." : "Daytona VM start requested.",
+          resumeSandbox: apiVersion === "v2" ? "Daytona sandbox resumed." : "Daytona VM resumed.",
+          pauseSandbox: apiVersion === "v2" ? "Daytona sandbox paused. Its memory and filesystem state are preserved." : "Daytona VM paused. Its memory and filesystem state are preserved.",
+          stopSandbox: apiVersion === "v2" ? "Daytona sandbox stopped. Its filesystem is preserved; memory state is cleared." : "Daytona VM stopped. Its filesystem is preserved; memory state is cleared."
         };
         setNotice(messages[action] || "Daytona VM operation completed.");
       } else {
@@ -154,7 +158,7 @@ export default function DaytonaSandboxManager({
       }
       window.dispatchEvent(new Event("evechain-provider-connections-changed"));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Daytona VM operation failed.");
+      setError(cause instanceof Error ? cause.message : "Daytona sandbox operation failed.");
     } finally {
       setBusy("");
     }
@@ -215,11 +219,15 @@ export default function DaytonaSandboxManager({
               ? "Evechain will create the selected snapshot in " + (selectedRegion?.name || selectedRegion?.id || "the selected region") + "."
               : apiVersion === "v2"
               ? "No ready Linux boot image is currently available in your Daytona project."
-              : "No active Linux VM snapshot is currently available in your Daytona organization's listed regions."}
+              : apiVersion === "v2"
+                ? "No ready Linux image is currently available in the connected Daytona project."
+                : "No active Linux VM snapshot is currently available in your Daytona organization's listed regions."}
           </p>
           <button type="button" disabled={Boolean(busy) || !acknowledgeUsage || !selectedSnapshot || !selectedRegion} onClick={() => void act("createSandbox")} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
             {busy === "create" ? <LoaderCircle size={14} className="animate-spin"/> : <Plus size={14}/>}
-            {busy === "create" ? "Creating Linux VM…" : "Create persistent Linux VM"}
+            {busy === "create"
+              ? apiVersion === "v2" ? "Creating Linux sandbox…" : "Creating Linux VM…"
+              : apiVersion === "v2" ? "Create persistent Linux sandbox" : "Create persistent Linux VM"}
           </button>
         </div>
       </div>
