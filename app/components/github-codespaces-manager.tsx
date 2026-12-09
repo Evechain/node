@@ -49,6 +49,11 @@ function agentAddress(codespaceName: string) {
 function stageLabel(stage: string) {
   const labels: Record<string, string> = {
     waiting_for_agent: "Waiting for Codespace agent",
+    starting_codespace: "Starting the Codespace",
+    recovering_agent: "Recovering the deployment agent",
+    agent_wake_retry: "Retrying agent startup",
+    agent_not_started: "Agent could not be started",
+    queue_expired: "Deployment request expired",
     preparing_runtime: "Preparing the node runtime",
     building_core: "Building Evechain Core",
     core_build_failed: "Core build failed",
@@ -106,7 +111,7 @@ export default function GitHubCodespacesManager({
     setCodespaces(initialCodespaces);
     setCatalogWarning(initialWarning || "");
     setSelectedName(current => {
-      if (current && initialCodespaces.some(item => item.name === current && isRunning(item))) return current;
+      if (current && initialCodespaces.some(item => item.name === current && isEvechainWorkspace(item))) return current;
       const active = initialCodespaces.filter(item => isRunning(item) && isEvechainWorkspace(item));
       const supported = initialCodespaces.filter(isEvechainWorkspace);
       return active.length === 1 ? active[0].name : supported.length === 1 ? supported[0].name : "";
@@ -161,7 +166,7 @@ export default function GitHubCodespacesManager({
       setCodespaces(inventory);
       setCatalogWarning("");
       setSelectedName(current => {
-        if (current && inventory.some(item => item.name === current && isRunning(item))) return current;
+        if (current && inventory.some(item => item.name === current && isEvechainWorkspace(item))) return current;
         const active = inventory.filter(item => isRunning(item) && isEvechainWorkspace(item));
         const supported = inventory.filter(isEvechainWorkspace);
         return active.length === 1 ? active[0].name : supported.length === 1 ? supported[0].name : "";
