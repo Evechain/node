@@ -50,12 +50,18 @@ function publicJob(row) {
 export async function GET(request) {
   try {
     const { env, account } = await authorized(request, "github-codespaces-deploy-status", 40);
-    const name = validCodespaceName(new URL(request.url).searchParams.get("codespaceName"));
-    const row = await env.DB.prepare(
-      "SELECT job_id,codespace_name,status,stage,message,created_at,updated_at " +
-      "FROM evechain_codespaces_node_jobs WHERE account_id=? AND codespace_name=? " +
-      "ORDER BY created_at DESC LIMIT 1"
-    ).bind(account.id, name).first();
+    const requestedName = new URL(request.url).searchParams.get("codespaceName");
+    const row = requestedName
+      ? await env.DB.prepare(
+          "SELECT job_id,codespace_name,status,stage,message,created_at,updated_at " +
+          "FROM evechain_codespaces_node_jobs WHERE account_id=? AND codespace_name=? " +
+          "ORDER BY created_at DESC LIMIT 1"
+        ).bind(account.id, validCodespaceName(requestedName)).first()
+      : await env.DB.prepare(
+          "SELECT job_id,codespace_name,status,stage,message,created_at,updated_at " +
+          "FROM evechain_codespaces_node_jobs WHERE account_id=? AND status IN ('queued','running') " +
+          "ORDER BY created_at DESC LIMIT 1"
+        ).bind(account.id).first();
     if (!row) return json({ job: null });
     return json({ job: publicJob(row) });
   } catch (error) {
@@ -91,10 +97,18 @@ export async function POST(request) {
     const now = Date.now();
     const existing = await env.DB.prepare(
       "SELECT job_id,codespace_name,status,stage,message,created_at,updated_at " +
-      "FROM evechain_codespaces_node_jobs WHERE account_id=? AND codespace_name=? " +
-      "AND status IN ('queued','running') AND expires_at>? ORDER BY created_at DESC LIMIT 1"
-    ).bind(account.id, name, now).first();
-    if (existing) return json({ accepted: true, job: publicJob(existing), reused: true }, 202);
+      "FROM evechain_codespaces_node_jobs WHERE account_id=? AND status IN ('queued','running') " +
+      "AND expires_at>? ORDER BY created_at DESC LIMIT 1"
+    ).bind(account.id, now).first();
+    if (existing) {
+      if (existing.codespace_name !== name) {
+        return json({
+          error: "Evechain allows one active Codespaces node deployment at a time. Finish or stop the existing deployment first.",
+          activeJob: publicJob(existing)
+        }, 409);
+      }
+      return json({ accepted: true, job: publicJob(existing), reused: true }, 202);
+    }
 
     const jobId = crypto.randomUUID();
     const message = "Deployment request queued. Waiting for the selected Codespace agent to pick it up.";
