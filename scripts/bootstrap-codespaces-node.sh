@@ -1,0 +1,283 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+
+ACTION=install
+if [ "$#" -gt 0 ]; then ACTION="$1"; fi
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+BASE_DIR="$HOME/.local/share/evechain-node"
+DATA_DIR="$BASE_DIR/data"
+CORE_DIR="$BASE_DIR/core"
+CONFIG_DIR="$HOME/.config/evechain-node"
+STATE_DIR="$HOME/.local/state/evechain-node"
+AGENT_ENV="$CONFIG_DIR/agent.env"
+TOKEN_FILE="$CONFIG_DIR/setup-token"
+AGENT_PID="$STATE_DIR/agent.pid"
+WATCHDOG_PID="$STATE_DIR/watchdog.pid"
+AGENT_LOG="$STATE_DIR/agent.log"
+WATCHDOG_LOG="$STATE_DIR/watchdog.log"
+PORT=8787
+
+log() { printf '[Evechain Codespaces] %s\n' "$*"; }
+fail() { log "ERROR: $*" >&2; exit 1; }
+
+require_codespaces() {
+  [ -n "$CODESPACE_NAME" ] || fail "Run this command inside a GitHub Codespace."
+  [[ "$CODESPACE_NAME" =~ ^[A-Za-z0-9-]{6,80}$ ]] || fail "Invalid Codespace name."
+  DOMAIN="$(printenv GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN || true)"
+  [ -n "$DOMAIN" ] || DOMAIN=app.github.dev
+  [[ "$DOMAIN" =~ ^[A-Za-z0-9.-]{3,160}$ ]] || fail "Invalid forwarded-port domain."
+  AGENT_URL="https://$CODESPACE_NAME-$PORT.$DOMAIN"
+}
+
+resolve_source() {
+  if [ -f "$WORKSPACE_ROOT/server.mjs" ] && [ -f "$WORKSPACE_ROOT/scripts/build-core.mjs" ]; then
+    NODE_SOURCE="$WORKSPACE_ROOT"
+  else
+    NODE_SOURCE="$BASE_DIR/source"
+    if [ ! -f "$NODE_SOURCE/server.mjs" ]; then
+      mkdir -p "$BASE_DIR"
+      git clone --depth 1 https://github.com/Evechain/node.git "$NODE_SOURCE"
+    fi
+  fi
+}
+
+install_tools() {
+  if ! command -v node >/dev/null 2>&1 || [ "$(node -p 'Number(process.versions.node.split(".")[0])')" -lt 22 ]; then
+    command -v sudo >/dev/null 2>&1 || fail "Node.js 22+ and sudo are required."
+    sudo apt-get update -y
+    sudo apt-get install -y ca-certificates curl gnupg
+    curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+    sudo apt-get install -y nodejs
+  fi
+  if ! command -v cargo >/dev/null 2>&1; then
+    curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+  fi
+  [ ! -f "$HOME/.cargo/env" ] || source "$HOME/.cargo/env"
+  command -v cargo >/dev/null 2>&1 || fail "Rust/Cargo installation failed."
+  command -v sudo >/dev/null 2>&1 || fail "sudo is required for native Core build dependencies."
+  sudo apt-get update -y
+  sudo apt-get install -y --no-install-recommends build-essential pkg-config libssl-dev libclang-dev cmake protobuf-compiler git curl ca-certificates
+  rustup component add rustfmt >/dev/null
+}
+
+build_core() {
+  mkdir -p "$BASE_DIR"
+  if [ ! -d "$CORE_DIR/.git" ]; then
+    git clone --depth 1 --branch main https://github.com/Evechain/core.git "$CORE_DIR"
+  fi
+  CORE_PIN="$(printenv EVECHAIN_CORE_COMMIT || true)"
+  if [ -n "$CORE_PIN" ]; then
+    [[ "$CORE_PIN" =~ ^[a-f0-9]{40}$ ]] || fail "EVECHAIN_CORE_COMMIT must be a full commit SHA."
+    git -C "$CORE_DIR" fetch --depth 1 origin "$CORE_PIN"
+    git -C "$CORE_DIR" checkout --detach "$CORE_PIN"
+  fi
+  REVISION="$(git -C "$CORE_DIR" rev-parse HEAD)"
+  PROOF="$(node -e 'try { process.stdout.write(JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")).commit || "") } catch {}' "$CORE_DIR/target/release/evechain-node.build.json")"
+  if [ ! -x "$CORE_DIR/target/release/evechain-node" ] || [ "$PROOF" != "$REVISION" ]; then
+    log "Building Evechain Core release binary at $REVISION. This may take time on a small Codespace."
+    export PATH="$HOME/.cargo/bin:$PATH"
+    export CARGO_BUILD_JOBS="$(printenv EVECHAIN_CARGO_BUILD_JOBS || printf '1')"
+    EVECHAIN_CORE_PATH="$CORE_DIR" node "$NODE_SOURCE/scripts/build-core.mjs"
+  else
+    log "Reusing the verified Core build at $REVISION."
+  fi
+}
+
+write_agent_env() {
+  require_codespaces
+  mkdir -p "$CONFIG_DIR" "$STATE_DIR" "$DATA_DIR"
+  chmod 0700 "$CONFIG_DIR" "$STATE_DIR" "$DATA_DIR"
+  SETUP_TOKEN=""
+  if [ ! -f "$DATA_DIR/admin.json" ]; then
+    if [ ! -s "$TOKEN_FILE" ]; then
+      node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))' > "$TOKEN_FILE"
+      chmod 0600 "$TOKEN_FILE"
+    fi
+    SETUP_TOKEN="$(cat "$TOKEN_FILE")"
+  else
+    rm -f "$TOKEN_FILE"
+  fi
+
+  TMP="$AGENT_ENV.tmp"
+  : > "$TMP"
+  chmod 0600 "$TMP"
+  printf 'EVECHAIN_NODE_SETUP_TOKEN=%q\n' "$SETUP_TOKEN" >> "$TMP"
+  printf 'EVECHAIN_NODE_DASHBOARD_PUBLIC_URL=%q\n' "$AGENT_URL" >> "$TMP"
+  printf 'EVECHAIN_NODE_DASHBOARD_COOKIE_SECURE=true\n' >> "$TMP"
+  ORIGINS="$(printenv EVECHAIN_NODE_ALLOWED_ORIGINS || printf 'https://node.evechain.org')"
+  printf 'EVECHAIN_NODE_ALLOWED_ORIGINS=%q\n' "$ORIGINS" >> "$TMP"
+  printf 'EVECHAIN_NODE_DASHBOARD_HOST=127.0.0.1\n' >> "$TMP"
+  printf 'EVECHAIN_NODE_DASHBOARD_PORT=%s\n' "$PORT" >> "$TMP"
+  printf 'EVECHAIN_NODE_DATA_DIR=%q\n' "$DATA_DIR" >> "$TMP"
+  printf 'EVECHAIN_CORE_PATH=%q\n' "$CORE_DIR" >> "$TMP"
+
+  NETWORK_ID="$(printenv EVECHAIN_BETA_NETWORK_ID || true)"
+  GENESIS_URL="$(printenv EVECHAIN_BETA_GENESIS_URL || true)"
+  COMMITMENT="$(printenv EVECHAIN_BETA_GENESIS_COMMITMENT || true)"
+  PEERS="$(printenv EVECHAIN_BETA_BOOTSTRAP_PEERS || true)"
+  if [ -n "$NETWORK_ID" ] && [ -n "$GENESIS_URL" ] && [[ "$COMMITMENT" =~ ^[a-fA-F0-9]{64}$ ]] && [ -n "$PEERS" ]; then
+    [[ "$GENESIS_URL" == https://* ]] || fail "Beta genesis URL must use HTTPS."
+    BETA_DIR="$CONFIG_DIR/beta"
+    mkdir -p "$BETA_DIR"
+    chmod 0700 "$BETA_DIR"
+    curl --proto '=https' --tlsv1.2 -fsSL --max-time 60 "$GENESIS_URL" -o "$BETA_DIR/genesis.json"
+    printf '%s' "$PEERS" | node -e '
+      let raw=""; process.stdin.setEncoding("utf8");
+      process.stdin.on("data",v=>raw+=v);
+      process.stdin.on("end",()=>{
+        let peers; try { peers=JSON.parse(raw); } catch { process.exit(1); }
+        if (!Array.isArray(peers) || peers.length<2 || peers.some(v=>typeof v!=="string" || !v.startsWith("/"))) process.exit(1);
+        require("node:fs").writeFileSync(process.argv[1],JSON.stringify(peers,null,2)+"\n",{mode:0o600});
+      });' "$BETA_DIR/bootstrap-peers.json" || fail "Canonical Beta peer package is invalid."
+    COMMITMENT_LOWER="$(printf '%s' "$COMMITMENT" | tr '[:upper:]' '[:lower:]')"
+    printf 'EVECHAIN_BETA_NETWORK_ID=%q\n' "$NETWORK_ID" >> "$TMP"
+    printf 'EVECHAIN_BETA_GENESIS_FILE=%q\n' "$BETA_DIR/genesis.json" >> "$TMP"
+    printf 'EVECHAIN_BETA_GENESIS_COMMITMENT=%q\n' "$COMMITMENT_LOWER" >> "$TMP"
+    printf 'EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE=%q\n' "$BETA_DIR/bootstrap-peers.json" >> "$TMP"
+    log "Canonical Beta trust material detected; Core will verify it before node creation."
+  else
+    log "Node Agent will start, but Beta node creation is blocked until canonical network ID, genesis commitment and approved peers are configured."
+  fi
+  mv "$TMP" "$AGENT_ENV"
+  chmod 0600 "$AGENT_ENV"
+  if [ -n "$SETUP_TOKEN" ]; then log "First-run setup token command: cat $TOKEN_FILE"; fi
+  log "Node Agent URL: $AGENT_URL"
+}
+
+start_agent() {
+  if curl --silent --fail --max-time 2 "http://127.0.0.1:$PORT/api/healthz" >/dev/null 2>&1; then return 0; fi
+  [ -f "$AGENT_ENV" ] || fail "Node Agent settings are missing. Run install first."
+  mkdir -p "$STATE_DIR"
+  (
+    set -a
+    # shellcheck disable=SC1090
+    source "$AGENT_ENV"
+    set +a
+    nohup node "$NODE_SOURCE/server.mjs" >> "$AGENT_LOG" 2>&1 < /dev/null &
+    printf '%s\n' "$!" > "$AGENT_PID"
+  )
+  for attempt in $(seq 1 40); do
+    if curl --silent --fail --max-time 2 "http://127.0.0.1:$PORT/api/healthz" >/dev/null 2>&1; then
+      log "Node Agent health check passed on port $PORT."
+      return 0
+    fi
+    sleep 1
+  done
+  tail -n 60 "$AGENT_LOG" >&2 || true
+  fail "Node Agent did not start; inspect $AGENT_LOG."
+}
+
+agent_alive() {
+  [ -s "$AGENT_PID" ] || return 1
+  PID="$(cat "$AGENT_PID")"
+  [[ "$PID" =~ ^[0-9]+$ ]] && kill -0 "$PID" 2>/dev/null &&
+    [ -r "/proc/$PID/cmdline" ] && tr '\0' ' ' < "/proc/$PID/cmdline" | grep -Fq 'server.mjs'
+}
+
+node_needs_recovery() {
+  STATE_FILE="$DATA_DIR/node/operator-state.json"
+  [ -f "$STATE_FILE" ] || return 1
+  node -e '
+    const fs=require("node:fs");
+    try {
+      const s=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
+      if (!s.desiredRunning || !Number.isInteger(s.pid) || s.pid<2 || !s.binaryPath) process.exit(1);
+      try { process.kill(s.pid,0); } catch { process.exit(0); }
+      const cmd=fs.readFileSync("/proc/"+s.pid+"/cmdline","utf8").replace(/\0/g," ");
+      process.exit(cmd.includes(s.binaryPath) && cmd.includes(" run") ? 1 : 0);
+    } catch { process.exit(1); }
+  ' "$STATE_FILE"
+}
+
+watchdog() {
+  while true; do
+    if ! curl --silent --fail --max-time 2 "http://127.0.0.1:$PORT/api/healthz" >/dev/null 2>&1 || node_needs_recovery; then
+      log "Node Agent or desired node process is down. Restarting the controller from saved node state."
+      if agent_alive; then kill "$(cat "$AGENT_PID")" 2>/dev/null || true; fi
+      sleep 2
+      start_agent || true
+    fi
+    sleep 15
+  done
+}
+
+start_watchdog() {
+  if [ -s "$WATCHDOG_PID" ] && kill -0 "$(cat "$WATCHDOG_PID")" 2>/dev/null; then return 0; fi
+  nohup bash "$NODE_SOURCE/scripts/bootstrap-codespaces-node.sh" watchdog >> "$WATCHDOG_LOG" 2>&1 < /dev/null &
+  printf '%s\n' "$!" > "$WATCHDOG_PID"
+}
+
+public_ports() {
+  require_codespaces
+  command -v gh >/dev/null 2>&1 || fail "GitHub CLI is unavailable. Set ports 8787, 8080 and 9000 to Public in the Codespaces Ports panel."
+  gh codespace ports visibility 8787:public 8080:public 9000:public -c "$CODESPACE_NAME"
+  mkdir -p "$CONFIG_DIR"
+  : > "$CONFIG_DIR/public-network-enabled"
+  chmod 0600 "$CONFIG_DIR/public-network-enabled"
+  log "Requested Public visibility for Node Agent, RPC and P2P ports. Anyone with the public URLs may reach those forwarded ports."
+}
+
+maybe_create_beta_node() {
+  [ -f "$CONFIG_DIR/public-network-enabled" ] || return 0
+  [ -f "$AGENT_ENV" ] || return 0
+  if ! grep -q '^EVECHAIN_BETA_NETWORK_ID=' "$AGENT_ENV"; then
+    log "Beta node creation is blocked because canonical Beta trust material is not configured."
+    return 0
+  fi
+  DOMAIN="$(printenv GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN || printf 'app.github.dev')"
+  DEPLOYMENT_ID="$(node -e 'process.stdout.write(require("node:crypto").randomUUID())')"
+  (
+    set -a
+    # shellcheck disable=SC1090
+    source "$AGENT_ENV"
+    set +a
+    export EVECHAIN_NODE_PUBLIC_HOST="$CODESPACE_NAME-9000.$DOMAIN"
+    export EVECHAIN_NODE_PUBLIC_API_URL="https://$CODESPACE_NAME-8080.$DOMAIN"
+    export EVECHAIN_DEPLOYMENT_ID="$DEPLOYMENT_ID"
+    node "$NODE_SOURCE/scripts/bootstrap-beta-node.mjs"
+  ) || log "Node bootstrap failed. Inspect the Agent logs and ensure forwarded ports are reachable."
+}
+
+case "$ACTION" in
+  install)
+    require_codespaces
+    resolve_source
+    install_tools
+    CORE_BUILD_FAILED=0
+    build_core || CORE_BUILD_FAILED=1
+    write_agent_env
+    start_agent
+    maybe_create_beta_node
+    start_watchdog
+    [ "$CORE_BUILD_FAILED" -eq 0 ] || log "Core build is incomplete; rerun install after resolving the build error."
+    ;;
+  start)
+    require_codespaces
+    resolve_source
+    if [ ! -f "$AGENT_ENV" ]; then exec bash "$NODE_SOURCE/scripts/bootstrap-codespaces-node.sh" install; fi
+    if [ -f "$CONFIG_DIR/public-network-enabled" ] && command -v gh >/dev/null 2>&1; then
+      gh codespace ports visibility 8787:public 8080:public 9000:public -c "$CODESPACE_NAME" || log "Recheck public port visibility in Codespaces."
+    fi
+    start_agent
+    maybe_create_beta_node
+    start_watchdog
+    ;;
+  public-network)
+    require_codespaces
+    resolve_source
+    public_ports
+    start_agent
+    maybe_create_beta_node
+    start_watchdog
+    ;;
+  watchdog)
+    require_codespaces
+    resolve_source
+    watchdog
+    ;;
+  *)
+    fail "Usage: $0 [install|start|watchdog|public-network]"
+    ;;
+esac
