@@ -1,8 +1,8 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { enforceRateLimit } from "../../../../../../lib/deployment-runtime.mjs";
-import { accountSchemaReady, getAccountFromRequest, requireSameOrigin } from "../../../../../../lib/account-auth.mjs";
-import { getProviderConnectionCredential } from "../../../../../../lib/provider-connections.mjs";
-import { getGitHubCodespace, validateGitHubCodespacesToken } from "../../../../../../lib/github-codespaces.mjs";
+import { enforceRateLimit } from "../../../../../lib/deployment-runtime.mjs";
+import { accountSchemaReady, getAccountFromRequest, requireSameOrigin } from "../../../../../lib/account-auth.mjs";
+import { getProviderConnectionCredential } from "../../../../../lib/provider-connections.mjs";
+import { getGitHubCodespace, validateGitHubCodespacesToken } from "../../../../../lib/github-codespaces.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
