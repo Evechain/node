@@ -111,7 +111,7 @@ export default function FreeVpsDirectory() {
                 <h3>{item.name}</h3>
                 <p>{item.kind}</p>
               </div>
-              {item.tags.slice(0, 1).map(tag => <span key={tag} className={"provider-catalog-tag " + (tagStyle[tag] || "")}>{tag}</span>)}
+              {item.tags.slice(0, 3).map(tag => <span key={tag} className={"provider-catalog-tag " + (tagStyle[tag] || "")}>{tag}</span>)}
             </header>
             <p className="provider-catalog-summary">{item.summary}</p>
             <div className="provider-catalog-specs">

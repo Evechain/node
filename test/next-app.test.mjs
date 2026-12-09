@@ -87,7 +87,7 @@ test("the twenty-two-provider compute showcase is progressive and appears in one
   assert.ok(directory.includes("provider-catalog-footer"));
   assert.ok(directory.includes("Connect <ArrowRight"));
   assert.ok(directory.includes("View more providers"));
-  assert.ok(directory.includes("item.tags.slice(0, 1).map"));
+  assert.ok(directory.includes("item.tags.slice(0, 3).map"));
   assert.ok(directory.includes('"Free"'));
   assert.ok(providersPage.includes("FreeVpsDirectory"));
   assert.ok(!deploy.includes("FreeVpsDirectory"));
