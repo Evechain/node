@@ -144,7 +144,7 @@ test("Daytona selects active Linux VM snapshots only in regions where they are p
     const token = "daytona_org_api_key_123456789";
     await assert.rejects(
       inspectProvider("daytona", "daytona key with spaces 123456789"),
-      /Paste the complete Daytona API key exactly as copied/
+      /contains whitespace inside the token/
     );
     const provider = listProviders().find(item => item.id === "daytona");
     assert.equal(provider.catalogMode, "sandboxes");
@@ -462,7 +462,7 @@ test("Daytona v2 project keys authenticate against the v2 API and create Linux s
 
     assert.ok(calls.some(call => call.url.includes("/sandboxes/search")));
     const imageSearchCalls = calls.filter(call => new URL(call.url).pathname === "/images/search");
-    assert.equal(imageSearchCalls.length, 2);
+    assert.equal(imageSearchCalls.length, 4);
     assert.ok(imageSearchCalls.some(call => new URL(call.url).searchParams.get("platform") === "true"));
     assert.ok(imageSearchCalls.some(call => new URL(call.url).searchParams.get("platform") === "false"));
     assert.ok(imageSearchCalls.every(call => {
@@ -594,19 +594,24 @@ test("Daytona v2 falls back to the sandbox API when current-key introspection re
     if (parsed.pathname === "/regions") {
       return Response.json({ items: [{ id: "us-east", name: "US East" }] });
     }
-    if (parsed.pathname === "/images" && parsed.searchParams.get("platform") === "true") {
-      return Response.json({ items: [{
-        id: "img_ubuntu_2404",
-        name: "ubuntu:24.04",
-        status: "ready",
-        class: "linux",
-        region_ids: ["us-east"],
-        platform: true,
-        default: true
-      }] });
-    }
-    if (parsed.pathname === "/images" && parsed.searchParams.get("platform") === "false") {
-      return Response.json({ items: [] });
+    if (parsed.pathname === "/images/search") {
+      assert.equal(parsed.searchParams.get("class"), "linux");
+      assert.equal(parsed.searchParams.get("status"), "ready");
+      assert.equal(parsed.searchParams.get("limit"), "200");
+      if (parsed.searchParams.get("platform") === "true") {
+        return Response.json({ images: [{
+          id: "img_ubuntu_2404",
+          name: "ubuntu:24.04",
+          status: "ready",
+          class: "linux",
+          region_ids: ["us-east"],
+          platform: true,
+          default: true
+        }], next_cursor: null });
+      }
+      if (parsed.searchParams.get("platform") === "false") {
+        return Response.json({ images: [], next_cursor: null });
+      }
     }
     return Response.json({ message: "unexpected route " + method + " " + parsed.pathname }, { status: 404 });
   };
