@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import {
-  AlertTriangle,
   Bot,
   Check,
   CheckCircle2,
@@ -53,13 +52,13 @@ export default function OperationOverlay({
   }, [key]);
 
   useEffect(() => {
-    if (!status) return;
+    if (!status || dismissedKey === key) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [status]);
+  }, [status, dismissedKey, key]);
 
   const dismiss = () => {
     setDismissedKey(key);
