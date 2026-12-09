@@ -57,6 +57,7 @@ test("connected free VPS allowances carry payment requirements and only known ta
   assert.ok(connected.some(item => item.tags.includes("Trial")));
   const daytona = connected.find(item => item.providerId === "daytona");
   assert.ok(daytona, "Daytona should appear as a connected compute provider");
+  assert.ok(daytona.tags.includes("Free"));
   assert.ok(daytona.tags.includes("Trial"));
   assert.ok(daytona.tags.includes("No card"));
   assert.match(daytona.kind, /Persistent Linux sandbox/);
