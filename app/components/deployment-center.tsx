@@ -9,7 +9,6 @@ import {
   ListFilter, LoaderCircle, Radio, RefreshCw, Search, Server, ShieldCheck,
   Signal, SlidersHorizontal, TerminalSquare, Wifi, XCircle, Zap
 } from "lucide-react";
-import EvechainLoader from "./evechain-loader";
 import OperationOverlay from "./operation-overlay";
 import ProviderLogo from "./provider-logo";
 
@@ -492,11 +491,11 @@ export default function DeploymentCenter() {
     ? [failedPreflight[1].code, failedPreflight[1].error, ...(failedPreflight[1].blockers || [])].filter(Boolean).join("\n")
     : "";
   const overlayHasError = Boolean(selectedError || failedPreflight || error || historyError);
-  const overlayStatus = activePreflight ? "running" : overlayHasError ? "error" : refreshing ? "running" : null;
+  const overlayStatus = activePreflight || loading || refreshing ? "running" : overlayHasError ? "error" : null;
   const overlayTitle = selectedError?.title
-    || (activePreflight ? "Checking provider readiness" : failedPreflight ? (failedPreflightProvider?.name || "Provider") + " check needs attention" : error ? "Deployment readiness unavailable" : historyError ? "Deployment history unavailable" : "Refreshing deployments");
+    || (activePreflight ? "Checking provider readiness" : loading ? "Loading deployment operations" : failedPreflight ? (failedPreflightProvider?.name || "Provider") + " check needs attention" : error ? "Deployment readiness unavailable" : historyError ? "Deployment history unavailable" : "Refreshing deployments");
   const overlayMessage = selectedError?.message
-    || (activePreflight ? activePreflight[1].error || "Evechain is checking this provider's launch requirements." : failedPreflightMessage || error || historyError || "Refreshing deployment history and live readiness.");
+    || (activePreflight ? activePreflight[1].error || "Evechain is checking this provider's launch requirements." : loading ? "Loading your deployment records, network readiness and provider activity." : failedPreflightMessage || error || historyError || "Refreshing deployment history and live readiness.");
 
   function openDeployments(filter: StatusFilter = "all") {
     setStatusFilter(filter);
@@ -723,7 +722,6 @@ export default function DeploymentCenter() {
         onAction={() => void loadData(true)}
         onDismiss={() => setSelectedError(null)}
       />
-      {loading ? <EvechainLoader fullScreen label="Loading deployment operations…" /> : null}
       <main id="main-content" className="mx-auto w-full max-w-[1580px] px-4 pb-16 pt-7 sm:px-7 lg:px-10 lg:pt-10">
         <header className="mb-6 flex items-center justify-between gap-3 border-b border-slate-200 pb-5">
           <h1 className="font-display text-2xl font-semibold tracking-[-.04em] text-slate-950 sm:text-3xl">Deployments</h1>
