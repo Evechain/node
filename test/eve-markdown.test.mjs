@@ -47,7 +47,7 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.match(css, /\.dark \.eve-markdown-chat/);
   assert.match(persona, /do not return multi-part guidance as one flat plain-text block/);
   assert.match(persona, /Keep paragraphs focused/);
-  assert.match(persona, /EVE_PERSONA_VERSION = "1\.2\.0"/);
+  assert.match(persona, /EVE_PERSONA_VERSION = "1\\.3\\.0"/);
   const insight = await fs.readFile(path.join(root, "app/components/eve-intelligence-insight.tsx"), "utf8");
   const assist = await fs.readFile(path.join(root, "app/api/intelligence/assist/route.js"), "utf8");
   const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
@@ -66,6 +66,8 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.doesNotMatch(wizard, /provider-assistant-panel/);
   assert.match(insight, /variant=\{kind === "provider_setup" \? "connection-guide"/);
   assert.match(assist, /runEveAI/);
+  assert.match(assist, /cleanWorkspaceContext, formatWorkspaceContext/);
+  assert.doesNotMatch(assist, /Public research synthesis/);
   assert.match(assist, /getProviderConnection/);
   assert.match(assist, /kind === "provider_setup" \|\| kind === "provider_check"/);
   assert.match(assist, /Do not use Markdown tables/);

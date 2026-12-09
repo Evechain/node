@@ -135,3 +135,54 @@ test("states that web research uses a limited public source set", () => {
   assert.match(result.coverage.scope, /does not crawl the entire internet/);
   assert.match(result.answer, /could not find enough matching detail/);
 });
+
+
+test("rejects unrelated source fragments that share only one word with a multi-word query", () => {
+  const query = "Evechain node deployment hosting";
+  const weakMatches = [
+    {
+      id: "node-only", title: "A node field report", publisher: "Example",
+      domain: "example.com", url: "https://example.com/node",
+      description: "A node is a single point in a larger system.",
+      content: "A node can refer to one device in a distributed environment."
+    },
+    {
+      id: "deployment-only", title: "Deployment notes", publisher: "Example",
+      domain: "example.net", url: "https://example.net/deployment",
+      description: "Deployment planning for a general software project.",
+      content: "The deployment completed after a routine maintenance window."
+    },
+    {
+      id: "hosting-only", title: "Hosting overview", publisher: "Example",
+      domain: "example.org", url: "https://example.org/hosting",
+      description: "Hosting services for general websites.",
+      content: "Hosting plans are available for small public sites."
+    }
+  ];
+  const result = buildResearchDraft(query, weakMatches);
+  assert.equal(result.keyPoints.length, 0);
+  assert.match(result.answer, /could not find enough matching detail/);
+});
+
+test("does not treat a query word as a substring inside a different word", () => {
+  const result = buildResearchDraft("rust binary", [{
+    id: "trusted", title: "Trusted binary verification",
+    publisher: "Example", domain: "example.com",
+    url: "https://example.com/trusted",
+    description: "Trusted binary verification protects software downloads.",
+    content: "Trusted binaries should be checked before installation."
+  }]);
+  assert.equal(result.keyPoints.length, 0);
+});
+
+test("retains evidence when a source matches multiple meaningful query terms", () => {
+  const result = buildResearchDraft("Evechain node deployment hosting", [{
+    id: "eve-node", title: "Evechain node deployment and hosting",
+    publisher: "Evechain", domain: "evechain.org",
+    url: "https://evechain.org/node-hosting",
+    description: "Evechain node deployment guidance for persistent hosting.",
+    content: "Evechain node deployment should use persistent hosting with reliable networking."
+  }]);
+  assert.ok(result.keyPoints.length > 0);
+  assert.deepEqual(result.keyPoints[0].sourceIds, ["eve-node"]);
+});
