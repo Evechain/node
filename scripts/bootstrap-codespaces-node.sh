@@ -23,6 +23,7 @@ log() { printf '[Evechain Codespaces] %s\n' "$*"; }
 fail() { log "ERROR: $*" >&2; exit 1; }
 
 require_codespaces() {
+  CODESPACE_NAME="$(printenv CODESPACE_NAME || true)"
   [ -n "$CODESPACE_NAME" ] || fail "Run this command inside a GitHub Codespace."
   [[ "$CODESPACE_NAME" =~ ^[A-Za-z0-9-]{6,80}$ ]] || fail "Invalid Codespace name."
   DOMAIN="$(printenv GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN || true)"
