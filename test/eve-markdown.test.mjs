@@ -21,7 +21,7 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.doesNotMatch(component, /dangerouslySetInnerHTML/);
   assert.match(search, /<EveMarkdown content=\{message\.content\}/);
   assert.match(chat, /<EveMarkdown content=\{message\.content\}/);
-  assert.match(search, /Eve Intelligence/);
+  assert.match(search, /EVE Intelligence/);
   assert.match(search, /eve-intelligence-result-featured/);
   assert.match(search, /eve-intelligence-more-results/);
   assert.match(search, /sessionLocked/);
