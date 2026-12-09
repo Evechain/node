@@ -262,3 +262,27 @@ test("GitHub Codespaces reports the status and content type for non-JSON API res
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("GitHub Codespaces retries one transient non-JSON gateway response", async () => {
+  const originalFetch = globalThis.fetch;
+  let attempts = 0;
+  globalThis.fetch = async () => {
+    attempts += 1;
+    if (attempts === 1) {
+      return new Response("<html>bad gateway</html>", {
+        status: 502,
+        headers: { "content-type": "text/html" }
+      });
+    }
+    return Response.json({ id: 1234, login: "evechain-operator" });
+  };
+
+  try {
+    const account = await validateGitHubCodespacesToken(TOKEN);
+    assert.equal(account.username, "evechain-operator");
+    assert.equal(attempts, 2, "a single transient gateway response should be retried once");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
