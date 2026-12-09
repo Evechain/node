@@ -346,6 +346,7 @@ export default function DeploymentCenter() {
   }, [connectedProviders, activeTab]);
 
   async function runNodePreflight(provider: ConnectedProvider) {
+    if (!provider.canRunNode) return;
     setLaunchFeedback(current => ({
       ...current,
       [provider.id]: { loading: true, error: "I'm contacting " + provider.name + " and checking the node launch requirements…" }
@@ -664,13 +665,22 @@ export default function DeploymentCenter() {
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <button
               type="button"
-              disabled={Boolean(feedback?.loading)}
+              disabled={Boolean(feedback?.loading) || !provider.canRunNode}
               onClick={() => void runNodePreflight(provider)}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-700 px-3.5 text-[11px] font-semibold text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-700 px-3.5 text-[11px] font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {feedback?.loading ? <LoaderCircle size={13} className="animate-spin"/> : <Server size={13}/>}
-              {feedback?.loading ? "I'm checking this provider…" : "Run a node on " + provider.name}
+              {feedback?.loading
+                ? "I'm checking this provider…"
+                : provider.canRunNode
+                  ? "Run a node on " + provider.name
+                  : provider.isSandboxRuntime
+                    ? "Not a VPS host"
+                    : provider.isNotebookRuntime
+                      ? "Temporary compute"
+                      : "Provisioning unavailable"}
             </button>
+            {!provider.canRunNode ? <Link href="/providers" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">Browse VPS hosts <ArrowUpRight size={12}/></Link> : null}
             <Link href={provider.manageUrl || "/providers"} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">Manage account <ArrowUpRight size={12}/></Link>
           </div>
 
@@ -678,7 +688,7 @@ export default function DeploymentCenter() {
           {provider.isNotebookRuntime ? (
             <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-3 text-[10px] leading-5 text-amber-900">Temporary runtimes may stop unexpectedly, restrict networking or remove local storage. Persistent uptime is not guaranteed.</p>
           ) : provider.isSandboxRuntime ? (
-            <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-3 text-[10px] leading-5 text-amber-900">Daytona Linux sandboxes preserve their filesystem when stopped, but Starter sessions have a one-hour limit. This is persistent development compute, not an always-on VPS.</p>
+            <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-3 text-[10px] leading-5 text-amber-900">Daytona sandboxes are for persistent development workloads, not public VPS hosting. They do not provide the VM lifecycle and inbound P2P networking required for an Evechain node. Connect a supported VPS host instead.</p>
           ) : null}
         </div>
 
