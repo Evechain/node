@@ -6,6 +6,12 @@ import { buildEveProjectContext } from "../../../../lib/eve-project-context.mjs"
 import { runEveAI } from "../../../../lib/eve-ai.mjs";
 import { listProviders } from "../../../../lib/cloud-providers.mjs";
 import { getProviderConnection } from "../../../../lib/provider-connections.mjs";
+import {
+  getCachedEveGuidance,
+  saveEveGuidance,
+  providerSetupCacheKey,
+  EVE_GUIDANCE_CACHE_TTL_MS
+} from "../../../../lib/eve-guidance-cache.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,7 +66,6 @@ export async function POST(request) {
     const { env } = getCloudflareContext();
     if (!await accountSchemaReady(env.DB)) return Response.json({ error: "The Evechain account service is unavailable." }, { status: 503 });
     const account = await getAccountFromRequest(env.DB, request);
-    await enforceRateLimit(request, env.DB, "eve-contextual-insight", 24);
 
     let body;
     try {
@@ -88,6 +93,27 @@ export async function POST(request) {
       return Response.json({ error: "Sign in to Evechain before checking an account-specific provider connection." }, { status: 401 });
     }
 
+    // Provider setup instructions are shared, deterministic guidance. Reuse the
+    // same approved answer across accounts until the prompt version changes.
+    // Dynamic diagnostics and operation outcomes are never shared-cached.
+    const setupCacheKey = kind === "provider_setup" && provider
+      ? providerSetupCacheKey(provider.id)
+      : null;
+    if (setupCacheKey) {
+      const cached = await getCachedEveGuidance(env.DB, setupCacheKey);
+      if (cached?.answer) {
+        return Response.json({
+          ok: true,
+          answer: cached.answer,
+          provider: cached.model || "saved-guidance",
+          cached: true,
+          savedAt: cached.createdAt
+        }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+      }
+    }
+
+    await enforceRateLimit(request, env.DB, "eve-contextual-insight", 24);
+
     let savedConnection = null;
     if (provider && account) savedConnection = await getProviderConnection(env.DB, account.id, provider.id);
     const inspection = compactProviderResult(rawContext.inspection);
@@ -101,8 +127,8 @@ export async function POST(request) {
       accountInspection: true,
       serverProvisioning: provider.serverProvisioning === true,
       sandboxProvisioning: provider.sandboxProvisioning === true,
-      connectionSavedForThisAccount: Boolean(savedConnection),
-      verifiedAt: savedConnection?.verifiedAt || null,
+      connectionSavedForThisAccount: kind === "provider_setup" ? null : Boolean(savedConnection),
+      verifiedAt: kind === "provider_setup" ? null : savedConnection?.verifiedAt || null,
       inspection
     } : null;
 
@@ -115,7 +141,7 @@ export async function POST(request) {
           : "Explain what this successful Evechain Node Console operation actually confirms, what it does not confirm, and the most useful next step. Do not overstate what is complete.";
 
     let memories = [];
-    if (account) {
+    if (account && kind !== "provider_setup") {
       try {
         const result = await env.DB.prepare(
           "SELECT content FROM eve_ai_memories WHERE account_id=? ORDER BY created_at DESC LIMIT 20"
@@ -154,11 +180,23 @@ export async function POST(request) {
         error: "Eve Intelligence is temporarily unavailable. The original operation result is unchanged."
       }, { status: 503, headers: { "Cache-Control": "no-store" } });
     }
+    if (setupCacheKey) {
+      await saveEveGuidance(env.DB, {
+        cacheKey: setupCacheKey,
+        providerId: provider.id,
+        version: "provider-setup-v2",
+        answer: result.answer,
+        model: result.model || result.provider || null,
+        ttlMs: EVE_GUIDANCE_CACHE_TTL_MS
+      });
+    }
     return Response.json({
       ok: true,
       answer: result.answer,
       provider: result.provider,
-      fallback: result.fallback
+      fallback: result.fallback,
+      cached: false,
+      savedAt: setupCacheKey ? Date.now() : null
     }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
   } catch (error) {
     const status = Number(error?.status) || 503;

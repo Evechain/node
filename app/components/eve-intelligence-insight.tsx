@@ -26,6 +26,7 @@ export default function EveIntelligenceInsight({
   const [answer, setAnswer] = useState("");
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
+  const [cached, setCached] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const requestKey = JSON.stringify({
     kind, title, message, page,
@@ -37,6 +38,7 @@ export default function EveIntelligenceInsight({
     let active = true;
     setAnswer("");
     setUnavailable(false);
+    setCached(false);
     setLoading(true);
 
     fetch("/api/intelligence/assist", {
@@ -51,7 +53,10 @@ export default function EveIntelligenceInsight({
         if (!response.ok || !data.ok || typeof data.answer !== "string") {
           throw new Error(data.error || "Contextual guidance is unavailable.");
         }
-        if (active) setAnswer(data.answer);
+        if (active) {
+          setAnswer(data.answer);
+          setCached(data.cached === true);
+        }
       })
       .catch(error => {
         if (active && error?.name !== "AbortError") setUnavailable(true);
@@ -75,7 +80,8 @@ export default function EveIntelligenceInsight({
           <p>EVE INTELLIGENCE</p>
           <span>{kind === "provider_setup" ? "Connection guidance" : kind === "provider_check" ? "Connection diagnosis" : kind === "error" ? "What happened and what to do" : "What this confirms"}</span>
         </div>
-        <Sparkles size={14} className="ml-auto shrink-0 text-slate-400" aria-hidden="true"/>
+        <span className="ml-auto inline-flex items-center gap-1.5 text-[9px] font-semibold text-slate-400">{cached ? "SAVED GUIDE" : "LIVE"}</span>
+        <Sparkles size={14} className="shrink-0 text-slate-400" aria-hidden="true"/>
       </div>
       {loading ? (
         <p className="eve-intelligence-insight-loading"><LoaderCircle size={13} className="animate-spin"/> Checking this against your Evechain workspace…</p>
