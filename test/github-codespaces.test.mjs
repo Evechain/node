@@ -159,7 +159,7 @@ class MemoryD1 {
             throw new Error("Unexpected SQL run: " + sql);
           },
           async first() {
-            if (sql.startsWith("SELECT provider FROM evechain_oauth_states")) {
+            if (sql.startsWith("SELECT provider,code_verifier FROM evechain_oauth_states")) {
               const row = db.oauth.get(values[0]);
               return row && row.expires_at > values[1] ? { provider: row.provider, code_verifier: row.code_verifier } : null;
             }
