@@ -159,7 +159,7 @@ export default function DaytonaSandboxManager({
 
       <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
         <p className="flex items-center gap-2 text-xs font-semibold text-amber-950"><AlertTriangle size={14}/> Credits, pause and billing</p>
-        <p className="mt-1 text-[11px] leading-5 text-amber-900">Starter advertises a one-time $200 compute credit with no payment card required to start. It is not a recurring monthly allowance. Evechain sets a 60-minute inactivity auto-pause on each Linux VM: Pause preserves memory and filesystem state, Resume restores it. Stop preserves disk but clears memory. Compute is billed while running; stopped sandboxes do not consume compute, disk is free, and attached volumes may be billed separately. Usage after available credits may be billed.</p>
+        <p className="mt-1 text-[11px] leading-5 text-amber-900">Daytona advertises $200 in free compute for new accounts and a no-card-required free trial. This is a one-time credit, not a monthly allowance. Evechain sets a 60-minute inactivity auto-pause on each Linux VM: Pause preserves memory and filesystem state, Resume restores it. Stop preserves disk but clears memory. Running VMs are billed for vCPU, RAM and disk; paused/stopped VMs are not billed for vCPU/RAM, but reserved disk remains billable. Attached volumes may be billed separately. Usage after available credits may be billed.</p>
       </div>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
