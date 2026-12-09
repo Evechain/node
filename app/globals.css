@@ -2974,3 +2974,18 @@ html.dark .eve-error-text { color: #d1d8e0 !important; }
   .eve-markdown-guide-font-controls { align-self: flex-end; }
   .eve-intelligence-insight-connection-guide .eve-intelligence-insight-guide-title h2 { font-size: 1.35rem; }
 }
+
+
+/* Ensure the guide typography and adjustable size override the shared Markdown scale. */
+.eve-intelligence-insight-connection-guide .eve-intelligence-insight-answer .eve-markdown {
+  font-size: 1rem;
+  font-family: "DM Sans Variable", "Inter Variable", ui-sans-serif, sans-serif;
+}
+.eve-intelligence-insight-connection-guide .eve-intelligence-insight-answer .eve-markdown h2 {
+  font-size: 1.18em;
+  font-family: "DM Sans Variable", "Inter Variable", sans-serif;
+}
+.eve-intelligence-insight-connection-guide .eve-intelligence-insight-answer .eve-markdown h3 {
+  font-size: 1.06em;
+  font-family: "DM Sans Variable", "Inter Variable", sans-serif;
+}
