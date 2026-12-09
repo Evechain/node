@@ -600,7 +600,7 @@ export default function SearchPanel() {
                   {topResult && TopResultIcon ? (
                     <section className="eve-intelligence-top-result" aria-label="Top result">
                       <div className="eve-intelligence-top-result-label">TOP RESULT</div>
-                      <Link href={topResult.item.href} className="eve-intelligence-result group">
+                      <Link href={topResult.item.href} className="eve-intelligence-result eve-intelligence-result-featured group">
                         <span className="eve-intelligence-result-icon"><TopResultIcon size={18}/></span>
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -751,7 +751,7 @@ export default function SearchPanel() {
               </section>
 
               {!definitionQuestion && additionalResults.length > 0 ? (
-                <div className="divide-y divide-slate-200 dark:divide-slate-700" aria-label="More search results" aria-live="polite">
+                <div className="eve-intelligence-more-results" aria-label="More search results" aria-live="polite">
                   {additionalResults.map(({ item }) => {
                     const Icon = item.icon;
                     return (
