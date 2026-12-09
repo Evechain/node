@@ -311,6 +311,7 @@ export default function SearchPanel() {
     researchControllerRef.current?.abort();
     researchControllerRef.current = null;
     setConversationId("");
+    window.history.replaceState(window.history.state, "", window.location.pathname);
     setSessionLocked(false);
     setChatMessages([]);
     setEveBusy(false);
