@@ -22,7 +22,15 @@ test("Eve Intelligence renders safe, structured Markdown with tables and copyabl
   assert.match(search, /<EveMarkdown content=\{message\.content\}/);
   assert.match(chat, /<EveMarkdown content=\{message\.content\}/);
   assert.match(search, /Eve Intelligence/);
+  assert.match(search, /eve-intelligence-result-featured/);
+  assert.match(search, /eve-intelligence-more-results/);
+  assert.match(search, /sessionLocked/);
+  assert.match(search, /Close search session/);
+  assert.doesNotMatch(search, /New chat|Eve Intelligence connected|Recent Eve conversations|RECENT/);
   assert.doesNotMatch(search, /message\.provider|message\.model/);
+  assert.match(css, /\.eve-intelligence-top-result/);
+  assert.match(css, /\.eve-intelligence-answer \{/);
+  assert.match(css, /\.eve-intelligence-more-results/);
   assert.match(css, /\.eve-markdown-table-wrap/);
   assert.match(css, /\.eve-markdown-code-copy/);
   assert.equal(pkg.dependencies["react-markdown"], "10.1.0");
