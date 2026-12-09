@@ -41,23 +41,62 @@ function formatPlan(plan: any) {
 }
 
 function DataRows({ items, kind }: { items: any[]; kind: "regions" | "plans" }) {
-  if (!items?.length) return <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500">No {kind} were returned by this provider.</p>;
+  if (!items?.length) return <p className="provider-table-empty">No {kind} returned by this provider.</p>;
   const recommendation = kind === "plans" ? recommendVpsPlan(items) : null;
   const displayItems = recommendation
     ? [...items].sort((left, right) => Number(right.id === recommendation.id) - Number(left.id === recommendation.id))
     : items;
-  return <>
-    {recommendation ? <p className="mt-2 text-[11px] leading-5 text-slate-500">Recommended from the provider's returned plans using listed CPU, memory, storage and monthly price.</p> : null}
-    <div className="mt-3 divide-y divide-slate-100 overflow-hidden border-y border-slate-200">
-      {displayItems.map(item => <div key={item.id} className="flex flex-col gap-2 bg-white px-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <span className="flex min-w-0 flex-wrap items-center gap-2">
-          <strong className="text-sm font-semibold text-slate-900">{item.name}</strong>
-          {recommendation?.id === item.id ? <span title={recommendation.reason} className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[9px] font-bold text-emerald-700">Recommended</span> : null}
-        </span>
-        <span className="break-words text-xs text-slate-500 sm:text-right">{kind === "regions" ? item.id : formatPlan(item)}</span>
-      </div>)}
+
+  return (
+    <div className="provider-data-table-wrap">
+      {recommendation ? <p className="provider-table-note">Suggested plan · {recommendation.reason}</p> : null}
+      <table className="provider-data-table">
+        <thead>
+          <tr>
+            <th scope="col">{kind === "regions" ? "Region" : "Plan"}</th>
+            <th scope="col">{kind === "regions" ? "Location ID" : "Resources"}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {displayItems.map(item => (
+            <tr key={item.id}>
+              <th scope="row">
+                <span className="provider-table-primary">{item.name}</span>
+                {recommendation?.id === item.id ? <span className="provider-table-recommended">Suggested</span> : null}
+              </th>
+              <td>{kind === "regions" ? item.id : formatPlan(item)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
-  </>;
+  );
+}
+
+function ProviderSetupSteps({ currentStep }: { currentStep: 1 | 2 | 3 }) {
+  const steps = [
+    { number: 1, title: "Provider", detail: "Choose a service" },
+    { number: 2, title: "Authorize", detail: "Approve access" },
+    { number: 3, title: "Verify", detail: "Check your account" }
+  ];
+  return (
+    <nav className="provider-setup-steps" aria-label="Provider connection steps">
+      {steps.map((step, index) => {
+        const complete = step.number < currentStep;
+        const active = step.number === currentStep;
+        return (
+          <div key={step.number} className={"provider-setup-step" + (active ? " is-active" : "") + (complete ? " is-complete" : "")} aria-current={active ? "step" : undefined}>
+            <span className="provider-setup-step-number">{complete ? <CheckCircle2 size={15}/> : step.number}</span>
+            <span className="provider-setup-step-copy">
+              <strong>{step.title}</strong>
+              <small>{step.detail}</small>
+            </span>
+            {index < steps.length - 1 ? <span className={"provider-setup-step-line" + (complete ? " is-complete" : "")} aria-hidden="true"/> : null}
+          </div>
+        );
+      })}
+    </nav>
+  );
 }
 
 export default function DeployWizard() {
@@ -76,6 +115,19 @@ export default function DeployWizard() {
   const [canProvision, setCanProvision] = useState(false);
   const [editingCredential, setEditingCredential] = useState(false);
   const canRunNode = Boolean(canProvision && selected?.serverProvisioning);
+  const setupStep: 1 | 2 | 3 = selected?.connected && result && !editingCredential ? 3 : selected ? 2 : 1;
+  const computeType = selected?.catalogMode === "sandboxes"
+    ? "Temporary sandbox"
+    : selected?.catalogMode === "notebooks"
+      ? "Notebook runtime"
+      : selected?.catalogMode === "inventory"
+        ? "Existing VPS inventory"
+        : "Cloud account catalogue";
+  const nodeCapability = canRunNode
+    ? "VPS provisioning enabled"
+    : selected?.serverProvisioning
+      ? "Controller not ready"
+      : "No VPS creation adapter";
 
   useEffect(() => {
     let active = true;
@@ -332,6 +384,7 @@ export default function DeployWizard() {
               Browse supported providers <ArrowRight size={14}/>
             </Link>
           </div> : <>
+            <ProviderSetupSteps currentStep={setupStep}/>
             <div className="border-b border-slate-100 px-4 py-6 sm:px-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -379,10 +432,10 @@ export default function DeployWizard() {
             </div> : null}
             {selected.connected && selected.id === "kaggle" ? <p className="mx-4 mb-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-600 sm:mx-6">Kaggle provides temporary notebook sessions, not a persistent VPS. You can run or inspect notebook sessions here, but it cannot host a continuously running Evechain RPC node.</p> : null}
             <div hidden={Boolean(selected.connected) && !editingCredential} className="px-4 py-6 sm:px-6">
-              <div className="mb-5 flex items-start gap-3 rounded-xl bg-blue-50/70 p-4">
-                <LockKeyhole size={17} className="mt-0.5 shrink-0 text-blue-700"/>
+              <div className="provider-authorization-note">
+                <LockKeyhole size={16} className="shrink-0"/>
                 <div className="min-w-0">
-                  <p className="text-xs leading-6 text-slate-700">{selected.credentialFormat === "json" ? "This provider uses a credential bundle. Paste the requested JSON fields exactly as described below." : "Use an API token from your provider. Never enter your account password."} "Evechain encrypts verified provider credentials before saving them to your Evechain account. Only your signed-in account can reuse or disconnect this connection."</p>
+                  <p>{selected.credentialFormat === "json" ? "Use the provider credential bundle shown below." : "Use a scoped API token. Never enter your account password."} Verified credentials are encrypted in your Evechain account.</p>
                   {selected.documentationUrl ? <a
                     href={selected.id === "daytona" && (credentials.trimStart().startsWith("dtn_") || daytonaApiVersion === "v2")
                       ? "https://www.daytona.com/docs/api-keys"
@@ -504,8 +557,11 @@ export default function DeployWizard() {
                     className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-base text-slate-950 outline-none placeholder:text-slate-400 hover:outline-none focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
                     placeholder="Paste your provider API token"
                   />}
-                  <p className="text-xs leading-5 text-slate-500">{selected.credentialHint || "Use a scoped credential with the minimum permissions needed for account and resource inspection."}</p>
-                  <p className="text-[11px] leading-5 text-slate-500">The credential input is cleared after verification. Evechain stores only an encrypted account-scoped copy so this connection remains available throughout your workspace; signing out does not remove it.</p>
+                  <div className="provider-credential-scope">
+                    <span>REQUIRED ACCESS</span>
+                    <p>{selected.credentialHint || "Use a scoped credential with the minimum permissions needed for account and resource inspection."}</p>
+                  </div>
+                  <p className="provider-credential-privacy">The input clears after verification. Evechain retains only an encrypted account-scoped credential.</p>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Button type="submit" disabled={loading || !credentials.trim()}>{loading ? "Verifying…" : "Verify connection"}</Button>
@@ -554,7 +610,13 @@ export default function DeployWizard() {
                 )}
               </div>
             ) : null}
-            {result.catalogMode === "inventory" ? <p className="mt-3 text-xs leading-5 text-slate-600">This provider adapter returns existing VPS inventory for your account rather than public plans to purchase.</p> : null}
+            <div className="provider-verification-facts" aria-label="Provider verification summary">
+              <div><span>Account access</span><strong>Verified</strong></div>
+              <div><span>Compute mode</span><strong>{result.catalogMode === "inventory" ? "Inventory" : result.catalogMode === "sandboxes" ? "Sandbox" : result.catalogMode === "notebooks" ? "Notebook" : "Plans"}</strong></div>
+              <div><span>Available regions</span><strong>{result.regions?.length ?? result.snapshots?.reduce((sum: number, item: any) => sum + (item.regions?.length || 0), 0) ?? 0}</strong></div>
+              <div><span>VPS creation</span><strong>{canRunNode ? "Enabled" : "Not enabled"}</strong></div>
+            </div>
+            {result.catalogMode === "inventory" ? <p className="mt-3 text-xs leading-5 text-slate-600">This adapter reads VPS instances that already exist. It does not create new servers.</p> : null}
             {result.catalogMode === "sandboxes" ? selected.id === "github-codespaces"
               ? <GitHubCodespacesManager initialCodespaces={result.sandboxes || []}/>
               : <DaytonaSandboxManager initialSandboxes={result.sandboxes || []} initialSnapshots={result.snapshots || []} apiVersion={result.apiVersion || "v0"} sandboxCatalogError={result.sandboxCatalogError || null} imageCatalogError={result.imageCatalogError || null} canCreateSandbox={result.canCreateSandbox} canDeleteSandbox={result.canDeleteSandbox}/>
@@ -569,57 +631,60 @@ export default function DeployWizard() {
           </section> : null}
         </section>
 
-        <aside className="min-w-0 space-y-6">
+        <aside className="min-w-0 space-y-4">
           {selected ? (
-            <EveIntelligenceInsight
-              kind={providerCheckIssue || result ? "provider_check" : "provider_setup"}
-              title={providerCheckIssue
-                ? selected.name + " connection needs attention"
-                : result
-                  ? selected.name + " connection checks"
+            <div className="provider-assistant-panel">
+              <EveIntelligenceInsight
+                kind={providerCheckIssue ? "provider_check" : "provider_setup"}
+                title={providerCheckIssue
+                  ? selected.name + " connection needs attention"
                   : "Connect " + selected.name + " to Evechain"}
-              message={providerCheckIssue || (result
-                ? "The provider account inspection completed. Review the returned account and compute catalogue checks."
-                : selected.credentialHint || "Eve will guide the provider connection and verify the account when you submit its credential.")}
-              page="/deploy"
-              context={{
-                providerId: selected.id,
-                stage: providerCheckIssue ? "failed" : result ? "inspected" : "setup",
-                inspection: result ? {
-                  catalogMode: result.catalogMode,
-                  apiVersion: result.apiVersion,
-                  currency: result.currency,
-                  regions: result.regions,
-                  plans: result.plans,
-                  permissions: result.permissions,
-                  projectPermissions: result.projectPermissions,
-                  introspectionUnavailable: result.introspectionUnavailable,
-                  introspectionWarning: result.introspectionWarning
-                } : null
-              }}
-            />
+                message={providerCheckIssue || selected.credentialHint || "Follow the steps to authorize and verify this provider."}
+                page="/deploy"
+                context={{
+                  providerId: selected.id,
+                  stage: providerCheckIssue ? "failed" : "setup"
+                }}
+                compact
+              />
+            </div>
           ) : null}
-          <section className="border-t border-slate-200 pt-5">
-            <p className="text-[10px] font-bold uppercase tracking-[.16em] text-slate-500">Billing and ownership</p>
-            <h3 className="mt-2 text-lg font-semibold tracking-tight text-slate-950">{selected?.id === "github-codespaces" ? "Your GitHub account stays yours." : selected?.id === "kaggle" ? "Your Kaggle account stays yours." : selected?.id === "daytona" ? result?.apiVersion === "v2" ? "Your Daytona project stays yours." : "Your Daytona organization stays yours." : "Your cloud account stays yours."}</h3>
-            <p className="mt-2 text-sm leading-6 text-slate-600">{selected?.id === "github-codespaces" ? "GitHub owns and bills Codespaces compute directly to your GitHub account. GitHub controls availability, network forwarding, idle stops and the 12-hour maximum lifetime. Evechain does not host or resell this compute." : selected?.id === "kaggle" ? "Kaggle supplies the notebook runtime under its free usage limits. Availability, accelerators and session duration are controlled by Kaggle; Evechain does not host or resell the runtime." : selected?.id === "daytona" ? "Daytona creates and bills compute inside your selected project. Evechain stores your sign-in session encrypted and exchanges it for short-lived project tokens whenever it needs to manage compute. Your Daytona password is never stored, and the preferred sign-in path does not create a permanent project API key." : "Your provider bills for compute, storage, public IP addresses, bandwidth, backups and applicable taxes. Evechain does not resell your server."}</p>
-            <div className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-700"/> Verified credentials are encrypted in your account vault.</div>
-          </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="flex items-center gap-2"><Info size={17} className="text-blue-700"/><h3 className="text-sm font-semibold text-slate-950">Before you continue</h3></div>
-            <p className="mt-3 text-xs leading-6 text-slate-600">{selected?.id === "github-codespaces" ? "Connect with GitHub to authorize Codespaces management. This connection can create and manage temporary Codespaces, but it does not turn GitHub into a persistent VPS provider. A Codespace has a 12-hour maximum lifetime and may not provide public inbound P2P networking. You approve any GitHub compute usage and billing." : selected?.id === "daytona" ? "Preferred: select Connect with Daytona and approve the sign-in in Daytona's browser page. Evechain exchanges your signed-in session for a short-lived token scoped to your selected project. The token inherits your Daytona user's own project permissions, so this method does not require write:project_api_keys or create a permanent project API key. Manual fallback: paste a restricted Daytona project API key below. Security: write:sandboxes also allows sandbox secret mounts; apply host allowlists to organization secrets. Disconnecting removes Evechain's encrypted session or key from your workspace." : "Create a credential with only the minimum account, region and server-catalogue permissions this provider requires. Do not share your main account password or keys with anyone."}</p>
-            <Link href="/guide" className="mt-4 inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-blue-700 hover:text-blue-900">Read the setup guide <ExternalLink size={13}/></Link>
-          </section>
-
-          {!canProvision ? <div className="flex items-start gap-3 rounded-xl bg-amber-50 p-4" role="status">
-            <AlertCircle size={17} className="mt-0.5 shrink-0 text-amber-700"/>
-            <p className="text-xs leading-6 text-amber-900">{selected?.id === "github-codespaces"
-              ? "GitHub Codespaces can run development workloads, but they are temporary and GitHub stops each active Codespace after a maximum of 12 hours. Public inbound P2P networking is not guaranteed, so this is not a recommended persistent Beta node host."
-              : selected?.id === "daytona"
-                ? "Daytona sandboxes are for development workloads, not public VPS hosting. They do not provide the VM lifecycle and inbound P2P networking required for an always-on Evechain node."
-                : selected?.id === "kaggle" ? "Kaggle is connected as temporary notebook compute. Evechain does not use notebook sessions as persistent node hosts." : "Account connection is available, but Evechain VM creation and automatic node bootstrap are not enabled yet. No server or provider charge is created by this check."}</p>
-          </div> : null}
+          {selected ? (
+            <section className="provider-summary-card">
+              <header>
+                <h3>Connection summary</h3>
+                <span>{selected.connected ? "ACCOUNT CONNECTED" : "SETUP REQUIRED"}</span>
+              </header>
+              <dl className="provider-summary-grid">
+                <div><dt>Connection</dt><dd>{selected.connected ? "Verified account" : "Not connected"}</dd></div>
+                <div><dt>Compute access</dt><dd>{computeType}</dd></div>
+                <div><dt>Node hosting</dt><dd>{nodeCapability}</dd></div>
+                <div><dt>Credential</dt><dd>{selected.id === "daytona" ? "OAuth or project key" : selected.id === "github-codespaces" ? "GitHub OAuth" : selected.credentialFormat === "json" ? "JSON bundle" : "API token"}</dd></div>
+              </dl>
+              <p className="provider-summary-note">
+                {selected.id === "github-codespaces"
+                  ? "GitHub controls Codespaces billing and the 12-hour maximum active lifetime. It is a development environment, not persistent VPS hosting."
+                  : selected.id === "daytona"
+                    ? "Daytona bills compute to your project. Inactivity auto-pause and reserved storage costs still apply."
+                    : selected.id === "kaggle"
+                      ? "Kaggle notebooks are temporary runtimes and cannot host an always-on node."
+                      : "The provider bills your account directly for any resources you create. Verification alone creates no server or charge."}
+              </p>
+              {selected.documentationUrl ? <a className="provider-summary-link" href={selected.documentationUrl} target="_blank" rel="noopener noreferrer">Provider documentation <ExternalLink size={12}/></a> : null}
+              <Link href="/guide" className="provider-summary-link">Evechain setup guide <ArrowRight size={12}/></Link>
+            </section>
+          ) : (
+            <section className="provider-summary-card">
+              <header><h3>What happens next</h3><span>3 STEPS</span></header>
+              <ol className="provider-next-list">
+                <li><strong>Select</strong><span>Choose a supported VPS or compute provider.</span></li>
+                <li><strong>Authorize</strong><span>Approve access or provide a scoped token.</span></li>
+                <li><strong>Verify</strong><span>Evechain checks the account and available resources.</span></li>
+              </ol>
+              <p className="provider-summary-note">Connecting an account does not create a server or start a node.</p>
+            </section>
+          )}
         </aside>
       </div>
     </>

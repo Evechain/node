@@ -102,36 +102,49 @@ export default function FreeVpsDirectory() {
         <span className="ml-auto text-xs text-slate-500" aria-live="polite">{items.length} providers</span>
       </div>
 
-      {items.length ? <div className="divide-y divide-slate-200 border-y border-slate-200 dark:divide-slate-700 dark:border-slate-700">
-        {visibleItems.map(item => <article key={item.id} className="flex min-w-0 flex-col gap-4 py-5 sm:flex-row sm:items-start">
-          <div className="flex min-w-0 flex-1 items-start gap-3">
-            <ProviderLogo id={item.providerId} name={item.name} size={25}/>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <h3 className="text-sm font-semibold text-slate-950 dark:text-slate-100">{item.name}</h3>
-                <span className="text-[10px] text-emerald-700 dark:text-emerald-300">Evechain connection supported</span>
+      {items.length ? <div className="provider-catalog-grid">
+        {visibleItems.map(item => (
+          <article key={item.id} className="provider-catalog-card">
+            <header className="provider-catalog-card-header">
+              <span className="provider-catalog-logo"><ProviderLogo id={item.providerId} name={item.name} size={26}/></span>
+              <div className="min-w-0">
+                <h3>{item.name}</h3>
+                <p>{item.kind}</p>
               </div>
-              <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">{item.summary}</p>
-              <p className="mt-2 text-xs font-medium leading-5 text-slate-800 dark:text-slate-200">{item.specs}</p>
-              {item.catalogMode === "inventory" ? <p className="mt-2 text-[10px] font-semibold text-slate-600 dark:text-slate-300">Connects to inspect existing VPS inventory</p> : item.catalogMode === "notebooks" ? <p className="mt-2 text-[10px] font-semibold text-slate-600 dark:text-slate-300">Notebook compute · not a VPS</p> : item.catalogMode === "sandboxes" && item.providerId === "github-codespaces" ? <p className="mt-2 text-[10px] font-semibold text-slate-600 dark:text-slate-300">Codespaces · temporary · 12-hour maximum</p> : item.catalogMode === "sandboxes" ? <p className="mt-2 text-[10px] font-semibold text-slate-600 dark:text-slate-300">Linux VM snapshots · inactivity auto-pause</p> : null}
-              <p className="mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">{item.terms}</p>
-              {item.caveat ? <p className="mt-1 text-[11px] leading-5 text-amber-800 dark:text-amber-200">{item.caveat}</p> : null}
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold">
-                <a href={item.officialUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center gap-1.5 text-blue-700 hover:text-blue-900 dark:text-blue-300">Official site <ExternalLink size={12}/></a>
-                {item.termsUrl ? <a href={item.termsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center gap-1.5 text-slate-500 hover:text-slate-800 dark:text-slate-400">Offer terms <ExternalLink size={12}/></a> : null}
-              </div>
+              {item.tags.slice(0, 1).map(tag => <span key={tag} className={"provider-catalog-tag " + (tagStyle[tag] || "")}>{tag}</span>)}
+            </header>
+            <p className="provider-catalog-summary">{item.summary}</p>
+            <div className="provider-catalog-specs">
+              <span>Available setup</span>
+              <strong>{item.specs}</strong>
             </div>
-          </div>
-          <div className="flex shrink-0 items-center sm:pt-2">
-            <Link href={"/deploy?provider=" + encodeURIComponent(item.providerId) + "#provider-connection"}
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200">
-              Connect to Evechain <ArrowRight size={14}/>
-            </Link>
-          </div>
-          {item.tags.length ? <div className="flex shrink-0 flex-wrap gap-1.5 sm:max-w-48 sm:justify-end">
-            {item.tags.map(tag => <span key={tag} className={"inline-flex min-h-6 items-center rounded-full px-2.5 py-1 text-[9px] font-bold " + (tagStyle[tag] || "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300")}>{tag}</span>)}
-          </div> : null}
-        </article>)}
+            <div className="provider-catalog-capability">
+              {item.catalogMode === "inventory"
+                ? "Existing VPS inventory · no server creation"
+                : item.catalogMode === "notebooks"
+                  ? "Notebook runtime · not a VPS"
+                  : item.catalogMode === "sandboxes" && item.providerId === "github-codespaces"
+                    ? "Temporary Codespaces · 12-hour maximum"
+                    : item.catalogMode === "sandboxes"
+                      ? "Linux sandbox · inactivity auto-pause"
+                      : "Provider account and plan inspection"}
+            </div>
+            {item.caveat ? <p className="provider-catalog-caveat">{item.caveat}</p> : null}
+            <details className="provider-catalog-terms">
+              <summary>Terms and availability</summary>
+              <p>{item.terms}</p>
+            </details>
+            <footer className="provider-catalog-footer">
+              <div>
+                <a href={item.officialUrl} target="_blank" rel="noopener noreferrer">Official site <ExternalLink size={11}/></a>
+                {item.termsUrl ? <a href={item.termsUrl} target="_blank" rel="noopener noreferrer">Offer terms <ExternalLink size={11}/></a> : null}
+              </div>
+              <Link href={"/deploy?provider=" + encodeURIComponent(item.providerId) + "#provider-connection"}>
+                Connect <ArrowRight size={13}/>
+              </Link>
+            </footer>
+          </article>
+        ))}
       </div> : <div className="border-y border-slate-200 py-12 text-center dark:border-slate-700">
         <Search size={21} className="mx-auto text-slate-300"/>
         <p className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-200">No supported providers match this filter</p>
