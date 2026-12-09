@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import EvechainLoader from "./evechain-loader";
+import OperationOverlay from "./operation-overlay";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Mail,
@@ -156,7 +156,25 @@ export default function AccountAccess({ serviceAvailable = false }) {
 
   return (
     <>
-    {busy ? <EvechainLoader fullScreen label={phase !== "enter" ? "Verifying your account…" : mode === "signup" ? "Creating your Evechain account…" : "Signing in to Evechain…"}/> : null}
+    <OperationOverlay
+      status={busy ? "running" : error ? "error" : notice ? "success" : null}
+      title={busy
+        ? phase === "verify" ? "Verifying your phone" : mode === "signup" ? "Creating your Evechain account" : "Signing in"
+        : error ? "Account access failed" : "Verification started"}
+      message={busy
+        ? phase === "verify"
+          ? "Evechain is validating your verification code."
+          : method === "phone"
+            ? "Evechain is creating a secure phone-verification challenge."
+            : mode === "signup"
+              ? "Evechain is securely creating your account."
+              : "Evechain is verifying your account credentials."
+        : error || notice}
+      onDismiss={() => {
+        setError("");
+        setNotice("");
+      }}
+    />
     <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10 text-slate-950 sm:px-6">
       <div className="w-full max-w-[440px]">
         <a href="/" className="mb-8 flex w-fit items-center gap-3" aria-label="Evechain home">
@@ -316,8 +334,6 @@ export default function AccountAccess({ serviceAvailable = false }) {
               </div>
             )}
 
-            {notice && <p className="flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50 px-3 py-3 text-xs leading-5 text-blue-900" role="status"><CheckCircle2 size={15} className="mt-0.5 shrink-0" />{notice}</p>}
-            {error && <p className="rounded-xl border border-rose-100 bg-rose-50 px-3 py-3 text-sm leading-5 text-rose-800" role="alert">{error}</p>}
 
             <button type="submit" disabled={busy || !serviceAvailable} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
               {busy
