@@ -4,8 +4,24 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Activity, ArrowUpRight, BookOpen, Boxes, Cloud, LayoutDashboard,
-  LogOut, Menu, Network, Search, Server, Sparkles, TerminalSquare, X
+  Activity,
+  ArrowRight,
+  BookOpen,
+  Boxes,
+  ChevronDown,
+  Cloud,
+  Command,
+  Gauge,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Search,
+  Server,
+  Settings2,
+  ShieldCheck,
+  Sparkles,
+  TerminalSquare,
+  X
 } from "lucide-react";
 import EvechainLoader from "./evechain-loader";
 
@@ -13,14 +29,14 @@ const groups = [
   {
     label: "Workspace",
     links: [
-      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/deploy", label: "Deploy", icon: Server },
+      { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+      { href: "/deploy", label: "Deploy", icon: Server, primary: true },
       { href: "/deployments", label: "Deployments", icon: Boxes },
-      { href: "/providers", label: "Cloud providers", icon: Cloud }
+      { href: "/providers", label: "Providers", icon: Cloud, count: true }
     ]
   },
   {
-    label: "Operations",
+    label: "Network",
     links: [
       { href: "/status", label: "Network status", icon: Activity },
       { href: "/console", label: "Operator console", icon: TerminalSquare }
@@ -29,38 +45,40 @@ const groups = [
   {
     label: "Resources",
     links: [
-      { href: "/guide", label: "Guides & documentation", icon: BookOpen },
+      { href: "/guide", label: "Documentation", icon: BookOpen },
       { href: "/search", label: "EVE Intelligence", icon: Sparkles }
     ]
   }
 ];
 
-const pageNames = {
-  "/dashboard": "Dashboard",
+const pageNames: Record<string, string> = {
+  "/dashboard": "Overview",
   "/deployments": "Deployments",
   "/deploy": "Deploy",
-  "/providers": "Cloud providers",
+  "/providers": "Providers",
   "/status": "Network status",
   "/console": "Operator console",
-  "/guide": "Guides & documentation",
+  "/guide": "Documentation",
   "/search": "EVE Intelligence",
-  "/settings": "Workspace settings"
+  "/settings": "Settings"
 };
 
-function isActive(pathname, href) {
+function isActive(pathname: string, href: string) {
   return pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/"));
 }
 
 function Brand() {
-  return <span className="flex min-w-0 items-center gap-3">
-    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-950">
-      <img src="/evechain-mark.svg" width="26" height="26" alt="" className="size-6 brightness-0 invert" />
+  return (
+    <span className="eve-brand">
+      <span className="eve-brand-mark">
+        <img src="/evechain-mark.svg" width="25" height="25" alt="" className="brightness-0 invert"/>
+      </span>
+      <span className="eve-brand-type">
+        <strong>Evechain</strong>
+        <small>NODE CONSOLE</small>
+      </span>
     </span>
-    <span className="grid min-w-0 leading-none">
-      <strong className="text-[13px] font-extrabold tracking-[.17em] text-slate-950">EVECHAIN</strong>
-      <small className="mt-1.5 text-[9px] font-semibold tracking-[.19em] text-slate-500">NODE SERVICES</small>
-    </span>
-  </span>;
+  );
 }
 
 export default function SiteHeader({ account }) {
@@ -72,7 +90,7 @@ export default function SiteHeader({ account }) {
   const [connectedProviders, setConnectedProviders] = useState<{id:string;name:string}[]>([]);
   const pageTitle = useMemo(() => {
     const match = Object.entries(pageNames).find(([href]) => isActive(pathname, href));
-    return match?.[1] || "Evechain workspace";
+    return match?.[1] || "Workspace";
   }, [pathname]);
 
   useEffect(() => { setMenuOpen(false); }, [pathname]);
@@ -138,8 +156,6 @@ export default function SiteHeader({ account }) {
     };
   }, []);
 
-
-
   useEffect(() => {
     const onKey = event => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -177,91 +193,116 @@ export default function SiteHeader({ account }) {
     }
   }
 
-  return <>
-    {signingOut ? <EvechainLoader fullScreen label="Signing you out…"/> : null}
-    <button
-      type="button"
-      aria-label="Close navigation"
-      tabIndex={menuOpen ? 0 : -1}
-      className={"app-sidebar-backdrop " + (menuOpen ? "is-open" : "")}
-      onClick={() => setMenuOpen(false)}
-    />
-    <aside id="workspace-sidebar" className={"app-sidebar " + (menuOpen ? "is-open" : "")} aria-label="Evechain workspace sidebar">
-      <div className="app-sidebar-brand">
-        <Link href="/dashboard" aria-label="Evechain dashboard" onClick={() => setMenuOpen(false)}><Brand /></Link>
-        <button type="button" onClick={() => setMenuOpen(false)} className="app-mobile-close" aria-label="Close navigation"><X size={18}/></button>
-      </div>
+  const initials = (account?.displayName || "E").trim().charAt(0).toUpperCase();
+  const accountLabel = account?.displayName || "Evechain member";
+  const accountDetail = account?.email || account?.phoneE164 || "Signed-in account";
 
-      <div className="app-sidebar-scroll">
-        {groups.map(group => <section key={group.label} className="app-nav-group" aria-label={group.label}>
-          <p className="app-nav-label">{group.label}</p>
-          <nav className="app-nav-list">
-            {group.links.map(item => {
-              const Icon = item.icon;
-              const active = isActive(pathname, item.href);
-              return <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMenuOpen(false)}
-                aria-current={active ? "page" : undefined}
-                className={"app-nav-link " + (active ? "is-active" : "")}
-              >
-                <Icon size={17} strokeWidth={1.9} />
-                <span>{item.label}</span>
-              </Link>;
-            })}
-          </nav>
-        </section>)}
-      </div>
+  return (
+    <>
+      {signingOut ? <EvechainLoader fullScreen label="Signing you out…"/> : null}
+      <button
+        type="button"
+        aria-label="Close navigation"
+        tabIndex={menuOpen ? 0 : -1}
+        className={"app-sidebar-backdrop eve-sidebar-backdrop " + (menuOpen ? "is-open" : "")}
+        onClick={() => setMenuOpen(false)}
+      />
 
-      <div className="app-sidebar-bottom">
-        <Link href="/providers" onClick={() => setMenuOpen(false)} className="mb-3 block rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 transition hover:border-slate-300">
-          <span className="flex items-center justify-between gap-2">
-            <span className="flex min-w-0 items-center gap-2 text-xs font-semibold text-slate-800"><Cloud size={15} className="shrink-0 text-slate-500"/> Provider connections</span>
-            <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold tabular-nums text-slate-600">{connectedProviders.length}</span>
-          </span>
-          <span className="mt-1 block truncate text-[10px] text-slate-500">
-            {connectedProviders.length ? connectedProviders.map(provider => provider.name).join(" · ") : "Connect a cloud account"}
-          </span>
-        </Link>
-        <Link href="/settings" onClick={() => setMenuOpen(false)} className="app-settings-link">Workspace settings</Link>
-        <div className="app-account-row">
-          <span className="app-account-avatar" aria-hidden="true">{(account?.displayName || "E").trim().charAt(0).toUpperCase()}</span>
-          <span className="app-account-copy">
-            <strong>{account?.displayName || "Evechain member"}</strong>
-            <small>{account?.email || account?.phoneE164 || "Signed-in account"}</small>
-          </span>
-          <button type="button" onClick={signOut} disabled={signingOut} aria-label="Sign out" title={signingOut ? "Signing out" : "Sign out"} className="app-signout">
-            <LogOut size={15}/>
+      <aside
+        id="workspace-sidebar"
+        className={"app-sidebar eve-sidebar " + (menuOpen ? "is-open" : "")}
+        aria-label="Evechain workspace sidebar"
+        aria-modal={menuOpen ? true : undefined}
+      >
+        <div className="app-sidebar-brand eve-sidebar-brand">
+          <Link href="/dashboard" aria-label="Evechain overview" onClick={() => setMenuOpen(false)}>
+            <Brand/>
+          </Link>
+          <button type="button" onClick={() => setMenuOpen(false)} className="app-mobile-close eve-mobile-close" aria-label="Close navigation"><X size={18}/></button>
+        </div>
+
+        <div className="eve-sidebar-scroll">
+          <Link href="/deploy" onClick={() => setMenuOpen(false)} className="eve-create-link">
+            <span className="eve-create-icon"><Server size={16}/></span>
+            <span><strong>New deployment</strong><small>Launch an Evechain node</small></span>
+            <ArrowRight size={15} className="eve-create-arrow"/>
+          </Link>
+
+          {groups.map(group => (
+            <section key={group.label} className="app-nav-group eve-nav-group" aria-label={group.label}>
+              <h2 className="app-nav-label eve-nav-label">{group.label}</h2>
+              <nav className="app-nav-list eve-nav-list" aria-label={group.label}>
+                {group.links.map(item => {
+                  const Icon = item.icon;
+                  const active = isActive(pathname, item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMenuOpen(false)}
+                      aria-current={active ? "page" : undefined}
+                      aria-label={item.href === "/providers" ? "Provider connections" : item.label}
+                      className={"app-nav-link eve-nav-link " + (active ? "is-active" : "")}
+                    >
+                      <span className="eve-nav-icon"><Icon size={17} strokeWidth={1.8}/></span>
+                      <span className="eve-nav-text">{item.label}</span>
+                      {item.count ? <span className="eve-nav-count" aria-label={connectedProviders.length + " connected providers"}>{connectedProviders.length}</span> : null}
+                    </Link>
+                  );
+                })}
+              </nav>
+            </section>
+          ))}
+        </div>
+
+        <div className="app-sidebar-bottom eve-sidebar-bottom">
+          <Link href="/settings" onClick={() => setMenuOpen(false)} className={"eve-utility-link " + (isActive(pathname, "/settings") ? "is-active" : "")} aria-current={isActive(pathname, "/settings") ? "page" : undefined}>
+            <Settings2 size={16}/>
+            <span>Workspace settings</span>
+          </Link>
+          <div className="eve-account-row">
+            <span className="app-account-avatar eve-account-avatar" aria-hidden="true">{initials}</span>
+            <span className="app-account-copy eve-account-copy">
+              <strong>{accountLabel}</strong>
+              <small>{accountDetail}</small>
+            </span>
+            <button type="button" onClick={signOut} disabled={signingOut} aria-label="Sign out" title={signingOut ? "Signing out" : "Sign out"} className="app-signout eve-signout">
+              <LogOut size={15}/>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <header className="app-topbar eve-topbar">
+        <div className="eve-topbar-context">
+          <button type="button" onClick={() => setMenuOpen(true)} className="app-mobile-menu eve-mobile-menu" aria-label="Open navigation" aria-expanded={menuOpen} aria-controls="workspace-sidebar">
+            <Menu size={19}/>
           </button>
+          <Link href="/dashboard" className="eve-mobile-brand" aria-label="Evechain overview"><Brand/></Link>
+          <nav className="eve-breadcrumb" aria-label="Breadcrumb">
+            <span>Workspace</span>
+            <span className="eve-breadcrumb-divider">/</span>
+            <strong>{pageTitle}</strong>
+          </nav>
         </div>
-      </div>
-    </aside>
 
-    <header className="app-topbar">
-      <div className="app-topbar-left">
-        <button type="button" onClick={() => setMenuOpen(true)} className="app-mobile-menu" aria-label="Open navigation" aria-expanded={menuOpen} aria-controls="workspace-sidebar">
-          <Menu size={19}/>
-        </button>
-        <div className="app-topbar-title">
-          <span>WORKSPACE</span>
-          <strong>{pageTitle}</strong>
-        </div>
-      </div>
-      <Link href="/search" className="app-global-search" aria-label="Open EVE Intelligence search">
-        <Search size={16}/>
-        <span>Search anything in Evechain…</span>
-        <kbd>⌘ K</kbd>
-      </Link>
-      <div className="app-topbar-account">
-        <span className="app-account-avatar">{(account?.displayName || "E").trim().charAt(0).toUpperCase()}</span>
-        <span className="hidden min-w-0 sm:grid">
-          <strong>{account?.displayName || "Evechain member"}</strong>
-          <small>Account</small>
-        </span>
-        <ArrowUpRight size={14} className="text-slate-400"/>
-      </div>
-    </header>
-    {signOutError ? <div className="app-shell-error" role="alert">{signOutError}</div> : null}
-  </>;
+        <Link href="/search" className="app-global-search eve-global-search" aria-label="Search Evechain (Command or Control K)">
+          <Search size={16}/>
+          <span>Search Evechain</span>
+          <kbd><Command size={10}/> K</kbd>
+        </Link>
+
+        <Link href="/settings" className="eve-topbar-account" aria-label={"Account settings for " + accountLabel}>
+          <span className="app-account-avatar eve-account-avatar">{initials}</span>
+          <span className="eve-topbar-account-copy">
+            <strong>{accountLabel}</strong>
+            <small>Account settings</small>
+          </span>
+          <ChevronDown size={14}/>
+        </Link>
+      </header>
+
+      {signOutError ? <div className="app-shell-error" role="alert">{signOutError}</div> : null}
+    </>
+  );
 }
