@@ -1,6 +1,11 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { deploymentCapabilities, enforceRateLimit } from "../../../lib/deployment-runtime.mjs";
 import { accountSchemaReady, getAccountFromRequest, requireSameOrigin } from "../../../lib/account-auth.mjs";
+import { listProviders, inspectProvider } from "../../../lib/cloud-providers.mjs";
+import {
+  getProviderConnectionCredential,
+  listProviderConnections
+} from "../../../lib/provider-connections.mjs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -80,6 +85,26 @@ async function readEvents(db, deploymentIds) {
   return grouped;
 }
 
+function presentConnectedProviders(connections, providers, capabilities) {
+  const providerMap = new Map(providers.map(provider => [provider.id, provider]));
+  return connections.map(connection => {
+    const provider = providerMap.get(connection.provider);
+    return {
+      id: connection.provider,
+      name: provider?.name || connection.provider,
+      catalogMode: connection.catalogMode || provider?.catalogMode || "plans",
+      accountLabel: connection.accountLabel,
+      connectedAt: connection.connectedAt,
+      updatedAt: connection.updatedAt,
+      verifiedAt: connection.verifiedAt,
+      serverProvisioning: Boolean(provider?.serverProvisioning && capabilities.provisioningEnabled),
+      canRunNode: Boolean(provider?.serverProvisioning && capabilities.provisioningEnabled),
+      isNotebookRuntime: connection.catalogMode === "notebooks" || provider?.catalogMode === "notebooks",
+      manageUrl: "/deploy?provider=" + encodeURIComponent(connection.provider) + "#provider-connection"
+    };
+  });
+}
+
 export async function GET(request) {
   try {
     const { env } = getCloudflareContext();
@@ -88,18 +113,24 @@ export async function GET(request) {
     if (!account) return json({ error: "Sign in to view your deployment history." }, 401);
     await enforceRateLimit(request, env.DB, "deployments-list", 30);
     const limit = safeLimit(new URL(request.url).searchParams.get("limit"));
-    const result = await env.DB.prepare(
-      "SELECT id,provider,status,region,plan,provider_resource_id,public_ipv4,public_ipv6,node_agent_url," +
-      "error_code,error_message,created_at,updated_at,completed_at,deleted_at " +
-      "FROM deployments WHERE account_id=? ORDER BY created_at DESC LIMIT ?"
-    ).bind(account.id, limit).all();
+    const [result, connections, capabilities] = await Promise.all([
+      env.DB.prepare(
+        "SELECT id,provider,status,region,plan,provider_resource_id,public_ipv4,public_ipv6,node_agent_url," +
+        "error_code,error_message,created_at,updated_at,completed_at,deleted_at " +
+        "FROM deployments WHERE account_id=? ORDER BY created_at DESC LIMIT ?"
+      ).bind(account.id, limit).all(),
+      listProviderConnections(env.DB, account.id),
+      deploymentCapabilities(env)
+    ]);
     const rows = result.results || [];
     const grouped = await readEvents(env.DB, rows.map(row => row.id));
     return json({
       deployments: rows.map(row => presentDeployment(row, grouped.get(row.id) || [])),
+      connectedProviders: presentConnectedProviders(connections, listProviders(), capabilities),
       count: rows.length,
+      connectedProviderCount: connections.length,
       limit,
-      capabilities: await deploymentCapabilities(env)
+      capabilities
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Deployment history is unavailable.";
@@ -108,19 +139,133 @@ export async function GET(request) {
   }
 }
 
+async function readRequestBody(request) {
+  const length = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(length) && length > 4096) throw Object.assign(new Error("Request body is too large."), { status: 413 });
+  const text = await request.text();
+  if (text.length > 4096) throw Object.assign(new Error("Request body is too large."), { status: 413 });
+  try { return JSON.parse(text || "{}"); }
+  catch { throw Object.assign(new Error("Request body must be valid JSON."), { status: 400 }); }
+}
+
 export async function POST(request) {
   try {
     requireSameOrigin(request);
-    const {env}=getCloudflareContext();
-    if(!await accountSchemaReady(env.DB)) return json({accepted:false,code:"ACCOUNT_SERVICE_UNAVAILABLE",error:"Account service is not initialized."},503);
-    if(!await getAccountFromRequest(env.DB,request)) return json({accepted:false,code:"AUTHENTICATION_REQUIRED",error:"Sign in to Evechain before requesting a deployment."},401);
-    const state=await deploymentCapabilities(env);
-    if(!state.provisioningEnabled) return json({
-      accepted:false,code:state.code,
-      error:"No server was created and no cloud charges were made. "+state.reason
-    },503);
-    return json({accepted:false,code:"VM_PROVISIONING_NOT_ACCEPTED",error:"Provider VM creation is not enabled in this deployment environment."},503);
-  } catch(error) {
-    return json({accepted:false,code:"DEPLOYMENT_CHECK_FAILED",error:error.message||"Deployment could not be checked."},error.status||503);
+    const { env } = getCloudflareContext();
+    if (!await accountSchemaReady(env.DB)) return json({
+      accepted: false, code: "ACCOUNT_SERVICE_UNAVAILABLE",
+      error: "Account service is not initialized."
+    }, 503);
+
+    const account = await getAccountFromRequest(env.DB, request);
+    if (!account) return json({
+      accepted: false, code: "AUTHENTICATION_REQUIRED",
+      error: "Sign in to Evechain before requesting a deployment."
+    }, 401);
+
+    await enforceRateLimit(request, env.DB, "deployment-preflight", 5);
+    const body = await readRequestBody(request);
+    const providerId = typeof body.provider === "string" ? body.provider : "";
+    const provider = listProviders().find(item => item.id === providerId);
+    if (!provider) return json({
+      accepted: false, code: "PROVIDER_NOT_SUPPORTED",
+      error: "Choose a provider from the Evechain provider directory."
+    }, 400);
+
+    const connections = await listProviderConnections(env.DB, account.id);
+    const connection = connections.find(item => item.provider === providerId);
+    if (!connection) return json({
+      accepted: false,
+      code: "PROVIDER_NOT_CONNECTED",
+      error: "Connect and verify this provider account before requesting a node deployment.",
+      noServerCreated: true,
+      chargesIncurred: false
+    }, 409);
+
+    if (provider.catalogMode === "notebooks" || connection.catalogMode === "notebooks") {
+      return json({
+        accepted: false,
+        code: "PERSISTENT_VM_NOT_SUPPORTED",
+        provider: providerId,
+        providerName: provider.name,
+        error: "This provider supplies temporary notebook compute, not a persistent VPS. Connect a VPS provider to run a continuously available Evechain RPC node.",
+        noServerCreated: true,
+        chargesIncurred: false
+      }, 409);
+    }
+
+    const credentials = await getProviderConnectionCredential(env.DB, env, account.id, providerId);
+    if (!credentials) return json({
+      accepted: false, code: "PROVIDER_CREDENTIAL_MISSING",
+      error: "The saved provider credential is unavailable. Update the provider connection and retry.",
+      noServerCreated: true,
+      chargesIncurred: false
+    }, 409);
+
+    // This is a real read-only call to the provider API. It verifies the saved
+    // authorization at launch time but does not create or modify cloud resources.
+    let providerResult;
+    try {
+      providerResult = await inspectProvider(providerId, credentials);
+    } catch (error) {
+      return json({
+        accepted: false,
+        code: "PROVIDER_AUTHORIZATION_FAILED",
+        provider: providerId,
+        providerName: provider.name,
+        error: error instanceof Error ? error.message : "The saved provider authorization could not be verified.",
+        noServerCreated: true,
+        chargesIncurred: false
+      }, 422);
+    }
+
+    const capabilities = await deploymentCapabilities(env);
+    const checks = [
+      { id: "provider_account", label: "Provider account authorization", ready: true, message: "The saved credential was accepted by " + provider.name + "." },
+      { id: "provider_vm_lifecycle", label: "VM create, inspect and delete adapter", ready: provider.serverProvisioning === true, message: provider.serverProvisioning ? "The provider lifecycle adapter is enabled." : "Evechain does not yet have an accepted VM creation, status and deletion adapter for this provider." },
+      { id: "beta_bootstrap", label: "Canonical Evechain Beta bootstrap", ready: capabilities.betaBootstrapReady === true, message: capabilities.betaBootstrapReady ? "The pinned Beta network package is configured." : "The canonical Beta genesis, commitment, Core and Node Agent revisions, and approved bootstrap peers are not configured in the production Worker." },
+      { id: "deployment_service", label: "Deployment service", ready: capabilities.databaseReady === true, message: capabilities.databaseReady ? "The deployment database is available." : "The deployment database is not ready." }
+    ];
+    const ready = checks.every(check => check.ready) && capabilities.provisioningEnabled === true;
+    if (!ready) {
+      return json({
+        accepted: false,
+        stage: "preflight",
+        code: !capabilities.betaBootstrapReady ? "BETA_BOOTSTRAP_NOT_CONFIGURED" : !provider.serverProvisioning ? "PROVIDER_VM_LIFECYCLE_NOT_IMPLEMENTED" : capabilities.code,
+        provider: providerId,
+        providerName: provider.name,
+        accountLabel: connection.accountLabel,
+        providerVerified: true,
+        regionsAvailable: Array.isArray(providerResult.regions) ? providerResult.regions.length : null,
+        machinePlansAvailable: Array.isArray(providerResult.plans) ? providerResult.plans.length : null,
+        checks,
+        blockers: checks.filter(check => !check.ready).map(check => check.message),
+        error: "Evechain successfully contacted " + provider.name + ", but node installation cannot start until the blocked infrastructure requirements are complete.",
+        noServerCreated: true,
+        chargesIncurred: false
+      }, 409);
+    }
+
+    // A provider is never charged until a separately reviewed create flow
+    // confirms a specific region, machine size and user-approved price.
+    return json({
+      accepted: false,
+      code: "DEPLOYMENT_REVIEW_REQUIRED",
+      provider: providerId,
+      providerName: provider.name,
+      error: "The provider is ready. A machine, region and price confirmation must be selected before a server can be created.",
+      noServerCreated: true,
+      chargesIncurred: false
+    }, 409);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Deployment preflight failed.";
+    const status = error.status || (/Too many requests/i.test(message) ? 429 : 503);
+    return json({
+      accepted: false,
+      code: "DEPLOYMENT_CHECK_FAILED",
+      error: message,
+      noServerCreated: true,
+      chargesIncurred: false
+    }, status);
   }
 }
