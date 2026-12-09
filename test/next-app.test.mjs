@@ -18,7 +18,7 @@ const required = [
   "app/api/account/verify/email/route.js", "app/api/account/verify/phone/route.js", "app/api/account/verify/complete/route.js",
   "app/api/account/telegram/webhook/route.js", "app/api/account/oauth/[provider]/route.js", "app/api/account/oauth/[provider]/callback/route.js",
   "app/api/deployment/capabilities/route.js", "app/api/deployments/route.js", "app/api/deployments/[id]/route.js", "app/api/providers/route.js",
-  "app/api/providers/[provider]/inspect/route.js", "app/api/providers/[provider]/connection/route.js", "app/api/providers/kaggle/session/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/live/route.js",
+  "app/api/providers/[provider]/inspect/route.js", "app/api/providers/[provider]/connection/route.js", "app/api/providers/kaggle/session/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/live/route.js",
   "lib/account-auth.mjs", "lib/provider-connections.mjs", "lib/account-integrations.mjs", "lib/vps-recommendations.mjs", "lib/free-compute-catalog.mjs",
   "lib/cloud-provider-helpers.mjs", "lib/cloud-providers-extra.mjs", "migrations/0002_accounts.sql",
   "migrations/0003_account_identity_verification.sql", "migrations/0004_persistent_provider_connections.sql", "migrations/0005_account_owned_deployments.sql", "public/evechain-mark.svg", "tsconfig.json"
@@ -70,7 +70,7 @@ test("Settings are organized into accessible profile, security, display and priv
   assert.doesNotMatch(settings, /rounded-2xl border-slate-200 bg-white p-5/);
 });
 
-test("the twenty-one-provider compute showcase is progressive and appears in one place", async () => {
+test("the twenty-two-provider compute showcase is progressive and appears in one place", async () => {
   const loader = await fs.readFile(path.join(root, "app/components/evechain-loader.tsx"), "utf8");
   const css = await fs.readFile(path.join(root, "app/globals.css"), "utf8");
   const directory = await fs.readFile(path.join(root, "app/components/free-vps-directory.tsx"), "utf8");
@@ -97,14 +97,15 @@ test("the twenty-one-provider compute showcase is progressive and appears in one
   assert.ok(deployWorkspace.includes("Run a node on "));
   assert.ok(deployWorkspace.includes("noServerCreated"));
   assert.ok(deployWorkspace.includes("chargesIncurred"));
-  assert.ok(dashboard.includes("Browse VPS providers"));
+  assert.ok(dashboard.includes("Connected providers"));
+  assert.ok(dashboard.includes("Run a node"));
   assert.ok(!dashboard.includes("providers.map"));
   assert.ok(wizard.includes("new URLSearchParams(window.location.search)"));
   assert.ok(wizard.includes('credentialFormat === "json"'));
   assert.ok(wizard.includes("JSON credentials"));
   assert.ok(wizard.includes("credentials: credentials.trim()"));
   assert.ok(!wizard.includes("filteredProviders"));
-  for (const id of ["gcore", "cherry", "leaseweb", "hostinger", "kamatera", "contabo", "exoscale", "atlantic", "ovhcloud", "ionos", "aws", "google-cloud", "oracle", "azure", "kaggle"])
+  for (const id of ["gcore", "cherry", "leaseweb", "hostinger", "kamatera", "contabo", "exoscale", "atlantic", "ovhcloud", "ionos", "aws", "google-cloud", "oracle", "azure", "kaggle", "daytona"])
     assert.ok(adapters.includes(id + ":") || adapters.includes('"' + id + '":'), "Missing additional provider adapter " + id);
   const intelligence = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
   assert.ok(intelligence.includes('entry.group === "providers" && entry.integrated === true'));
