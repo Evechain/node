@@ -265,6 +265,8 @@ test("Daytona v0 organization keys and v2 project keys use their matching APIs",
   assert.match(provider, /Authorized Daytona organization/);
   assert.match(provider, /Authorized Daytona v0 organization/);
   assert.match(provider, /rejected this project key on both/);
+  assert.match(provider, /Organization API Key is a different credential/);
+  assert.match(provider, /create a PROJECT API KEY, not an Organization API Key/);
   assert.match(provider, /introspectionUnavailable/);
   assert.match(provider, /Daytona authenticated this project key/);
   assert.match(provider, /read:images/);
