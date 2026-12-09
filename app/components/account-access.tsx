@@ -109,7 +109,7 @@ export default function AccountAccess({ serviceAvailable = false }) {
       setTelegramUrl(data.telegramUrl || "");
       setCode("");
       setPhase("verify");
-      setNotice("Open the Evechain Telegram bot, share your own phone contact, and the bot will send your six-digit code.");
+      setNotice("I've started your phone verification. Open the Evechain Telegram bot and share your own phone contact; I'll send your six-digit code there.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not start phone verification.");
     } finally {
