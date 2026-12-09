@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowRight, CheckCircle2, ExternalLink, Info, LockKeyhole, ShieldCheck } from "lucide-react";
 import { Badge } from "./ui/badge";
@@ -62,6 +62,9 @@ export default function DeployWizard() {
   const [selected, setSelected] = useState<Provider | null>(null);
   const [credentials, setCredentials] = useState("");
   const [daytonaApiVersion, setDaytonaApiVersion] = useState<"auto" | "v0" | "v2">("auto");
+  const [daytonaOAuthFlow, setDaytonaOAuthFlow] = useState<any>(null);
+  const [daytonaOAuthConnecting, setDaytonaOAuthConnecting] = useState(false);
+  const daytonaOAuthCancelled = useRef(false);
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -122,10 +125,81 @@ export default function DeployWizard() {
   function resetConnection() {
     setSelected(null);
     setEditingCredential(false);
+    daytonaOAuthCancelled.current = true;
+    setDaytonaOAuthFlow(null);
+    setDaytonaOAuthConnecting(false);
     setCredentials("");
     setDaytonaApiVersion("auto");
     setResult(null);
     setError("");
+  }
+
+  async function connectDaytonaDirectly() {
+    if (!selected || selected.id !== "daytona" || daytonaOAuthConnecting) return;
+    daytonaOAuthCancelled.current = false;
+    setDaytonaOAuthConnecting(true);
+    setDaytonaOAuthFlow(null);
+    setError("");
+    try {
+      const startResponse = await fetch("/api/providers/daytona/oauth/start", {
+        method: "POST",
+        headers: { accept: "application/json" },
+        cache: "no-store"
+      });
+      const start = await startResponse.json().catch(() => ({}));
+      if (!startResponse.ok) throw new Error(start.error || "Daytona sign-in could not be started.");
+      setDaytonaOAuthFlow(start);
+
+      const deadline = Date.now() + Number(start.expiresIn || 600) * 1000;
+      let intervalSeconds = Math.max(5, Number(start.intervalSeconds) || 5);
+      while (Date.now() < deadline && !daytonaOAuthCancelled.current) {
+        await new Promise(resolve => window.setTimeout(resolve, intervalSeconds * 1000));
+        if (daytonaOAuthCancelled.current) return;
+        const pollResponse = await fetch("/api/providers/daytona/oauth/poll", {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({ flowId: start.flowId }),
+          cache: "no-store"
+        });
+        const poll = await pollResponse.json().catch(() => ({}));
+        if (!pollResponse.ok) throw new Error(poll.error || "Daytona sign-in could not be completed.");
+        if (poll.status === "pending") {
+          intervalSeconds = Math.max(5, Number(poll.intervalSeconds) || intervalSeconds);
+          continue;
+        }
+        if (poll.status !== "connected" || !poll.result) {
+          throw new Error("Daytona returned an incomplete authorization result. Start again.");
+        }
+        setResult(poll.result);
+        setDaytonaApiVersion("v2");
+        setEditingCredential(false);
+        setCredentials("");
+        setDaytonaOAuthFlow(null);
+        setSelected(previous => previous ? {
+          ...previous,
+          connected: true,
+          connection: poll.result.connection || null
+        } : previous);
+        window.dispatchEvent(new Event("evechain-provider-connections-changed"));
+        return;
+      }
+      if (!daytonaOAuthCancelled.current) {
+        throw new Error("The Daytona sign-in code expired before approval. Start the connection again.");
+      }
+    } catch (cause) {
+      if (!daytonaOAuthCancelled.current) {
+        setError(cause instanceof Error ? cause.message : "Daytona sign-in failed.");
+      }
+      setDaytonaOAuthFlow(null);
+    } finally {
+      setDaytonaOAuthConnecting(false);
+    }
+  }
+
+  function cancelDaytonaDirectConnection() {
+    daytonaOAuthCancelled.current = true;
+    setDaytonaOAuthFlow(null);
+    setDaytonaOAuthConnecting(false);
   }
 
   async function verify(event: FormEvent<HTMLFormElement>) {
@@ -258,6 +332,45 @@ export default function DeployWizard() {
                 </div>
               </div>
 
+              {selected.id === "daytona" ? (
+                <div className="mb-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-950">Connect directly to Daytona</p>
+                      <p className="mt-1 text-xs leading-5 text-slate-600">Sign in to Daytona in your browser. Evechain will securely create and store a restricted project connection for this workspace.</p>
+                    </div>
+                    <Button
+                      type="button"
+                      disabled={daytonaOAuthConnecting || loading}
+                      onClick={() => void connectDaytonaDirectly()}
+                    >
+                      {daytonaOAuthFlow ? "Waiting for approval…" : daytonaOAuthConnecting ? "Starting sign-in…" : "Connect with Daytona"}
+                    </Button>
+                  </div>
+                  {daytonaOAuthFlow ? (
+                    <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4" aria-live="polite">
+                      <p className="text-xs font-semibold text-slate-900">Approve this connection in Daytona</p>
+                      <a
+                        href={daytonaOAuthFlow.verificationUriComplete || daytonaOAuthFlow.verificationUri}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-2 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-blue-700 underline underline-offset-4"
+                      >
+                        Open Daytona authorization <ExternalLink size={14}/>
+                      </a>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">One-time code</p>
+                          <p className="mt-1 font-mono text-xl font-semibold tracking-[0.16em] text-slate-950">{daytonaOAuthFlow.userCode}</p>
+                        </div>
+                        <Button type="button" variant="secondary" size="sm" onClick={cancelDaytonaDirectConnection}>Cancel</Button>
+                      </div>
+                      <p className="mt-3 text-[11px] leading-5 text-slate-500">Keep this page open. Evechain checks for approval and connects your selected Daytona project automatically. The code expires in about {Math.ceil(Number(daytonaOAuthFlow.expiresIn || 600) / 60)} minutes.</p>
+                    </div>
+                  ) : null}
+                  <p className="mt-3 text-[11px] leading-5 text-slate-500">This uses Daytona's official OAuth device authorization. Your Daytona password is never entered into Evechain.</p>
+                </div>
+              ) : null}
               <form className="grid gap-4" onSubmit={verify}>
                 {selected.id === "daytona" ? (
                   <div className="grid gap-2">
@@ -281,7 +394,7 @@ export default function DeployWizard() {
                   </div>
                 ) : null}
                 <div className="grid gap-2">
-                  <label htmlFor="provider-credentials" className="text-xs font-semibold text-slate-700">{selected.credentialFormat === "json" ? "JSON credentials" : "API token"}</label>
+                  <label htmlFor="provider-credentials" className="text-xs font-semibold text-slate-700">{selected.id === "daytona" ? "Alternative: connect with a project API key" : selected.credentialFormat === "json" ? "JSON credentials" : "API token"}</label>
                   {selected.credentialFormat === "json" ? <textarea
                     id="provider-credentials"
                     rows={7}
