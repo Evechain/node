@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import OperationOverlay from "./operation-overlay";
 import {
-  AlertTriangle, CheckCircle2, ExternalLink, HardDrive, LoaderCircle,
+  AlertTriangle, ExternalLink, HardDrive, LoaderCircle,
   Pause, Play, Plus, RefreshCw, Server, Square, Trash2
 } from "lucide-react";
 
@@ -169,9 +170,34 @@ export default function DaytonaSandboxManager({
   const selectedSnapshot = snapshots.find(item => item.id === selectedSnapshotId) || snapshots[0];
   const availableRegions = selectedSnapshot?.regions || [];
   const selectedRegion = availableRegions.find(item => item.id === targetRegion) || availableRegions[0];
+  const busyAction = busy.split(":")[0];
+  const operationTitle = busyAction === "refresh"
+    ? "Refreshing compute inventory"
+    : busyAction === "create"
+      ? apiVersion === "v2" ? "Creating Linux sandbox" : "Creating Linux VM"
+      : ({
+          sandboxStatus: "Checking compute status",
+          startSandbox: "Starting Linux compute",
+          resumeSandbox: "Resuming Linux compute",
+          pauseSandbox: "Pausing Linux compute",
+          stopSandbox: "Stopping Linux compute",
+          deleteSandbox: "Deleting Linux compute"
+        } as Record<string, string>)[busyAction] || "Updating Daytona compute";
 
   return (
-    <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5" aria-labelledby="daytona-sandboxes-title">
+    <>
+      <OperationOverlay
+        status={busy ? "running" : error ? "error" : notice ? "success" : null}
+        title={busy ? operationTitle : error ? "Daytona operation failed" : "Daytona operation complete"}
+        message={busy
+          ? "Evechain is carrying out this request with your connected Daytona project."
+          : error || notice}
+        onDismiss={() => {
+          setError("");
+          setNotice("");
+        }}
+      />
+      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5" aria-labelledby="daytona-sandboxes-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[.15em] text-blue-700">Daytona compute</p>
@@ -296,8 +322,7 @@ export default function DaytonaSandboxManager({
         </div>}
       </div>
 
-      {error ? <p className="mt-4 text-xs leading-5 text-rose-700" role="alert">{error}</p> : null}
-      {notice ? <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-emerald-800" role="status"><CheckCircle2 size={14} className="mt-0.5 shrink-0"/>{notice}</p> : null}
     </section>
+    </>
   );
 }
