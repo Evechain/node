@@ -296,6 +296,7 @@ test("Daytona is a connected persistent Linux VM provider with explicit usage ac
   assert.match(manager, /Create persistent Linux VM/);
   assert.match(manager, /one-time \$200 compute credit/);
   assert.match(manager, /60-minute inactivity auto-pause/);
+  assert.match(manager, /Paused\/stopped VMs are not billed for vCPU or RAM, but reserved disk remains billable/);
   assert.match(manager, /pauseSandbox/);
   assert.match(manager, /resumeSandbox/);
   assert.match(manager, /deleteSandbox/);
