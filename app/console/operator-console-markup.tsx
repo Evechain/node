@@ -391,6 +391,18 @@ export default function OperatorConsoleMarkup(){
     </section>
   </div>
 
-  <div id="toast" className="toast" role="status" aria-live="polite"></div>
+  <div id="toast" className="toast" role="status" aria-live="polite" aria-atomic="true">
+    <span id="toast-icon" className="toast-icon" aria-hidden="true"></span>
+    <div className="toast-body">
+      <strong id="toast-label" className="toast-label">NOTICE</strong>
+      <p id="toast-message" className="toast-message"></p>
+    </div>
+    <button id="toast-copy" className="toast-action hidden" type="button" aria-label="Copy error details" title="Copy error details">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="6" width="9" height="11" rx="1.5"/><path d="M13 6V4.8A1.8 1.8 0 0 0 11.2 3H5.8A1.8 1.8 0 0 0 4 4.8v8.4A1.8 1.8 0 0 0 5.8 15H7"/></svg>
+    </button>
+    <button id="toast-close" className="toast-action" type="button" aria-label="Dismiss notification" title="Dismiss">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+    </button>
+  </div>
 </div>;
 }
