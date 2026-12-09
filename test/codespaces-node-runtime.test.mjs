@@ -14,8 +14,16 @@ const migration = await read("migrations/0011_codespaces_node_jobs.sql");
 test("Codespaces installs only the Evechain runtime controller before the user deploys", () => {
   assert.match(devcontainer.image, /javascript-node:1-22/);
   assert.deepEqual(devcontainer.forwardPorts, [8787, 8080, 9000]);
-  assert.equal(devcontainer.postCreateCommand, "bash scripts/bootstrap-codespaces-node.sh install");
-  assert.equal(devcontainer.postStartCommand, "bash scripts/bootstrap-codespaces-node.sh start");
+  assert.match(devcontainer.postCreateCommand, /bootstrap-codespaces-node\.sh install/);
+  assert.match(devcontainer.postCreateCommand, /\|\| echo/);
+  assert.match(devcontainer.postStartCommand, /bootstrap-codespaces-node\.sh start/);
+  assert.match(devcontainer.postStartCommand, /\|\| echo/);
+  assert.match(devcontainer.postAttachCommand, /bootstrap-codespaces-node\.sh start/);
+  assert.match(devcontainer.postAttachCommand, /\|\| echo/);
+  assert.match(bootstrap, /deployment_agent_alive\(\)/);
+  assert.match(bootstrap, /watchdog_alive\(\)/);
+  assert.match(bootstrap, /Deployment agent is not running\. Restarting it automatically/);
+  assert.match(bootstrap, /Deployment agent exited during startup/);
 
   const installCase = bootstrap.split("case \"$ACTION\" in")[1].split("  start)")[0];
   assert.match(installCase, /start_agent/);
@@ -37,7 +45,7 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(deploymentAgent, /\/api\/providers\/github-codespaces\/agent/);
   assert.match(deploymentAgent, /CODESPACE_NAME/);
   assert.match(deploymentAgent, /GITHUB_USER/);
-  assert.match(deploymentAgent, /action: "poll"/);
+  assert.match(deploymentAgent, /request\("poll"\)/);
   assert.match(deploymentAgent, /bootstrap-codespaces-node\.sh/);
   assert.match(deploymentAgent, /NodeManager/);
   assert.match(deploymentAgent, /connected_peers/);
