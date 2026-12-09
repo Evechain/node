@@ -81,12 +81,12 @@ jobs:
 
   deploy-production:
     name: Deploy production Worker
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     needs: [validate, container-deploy, cloudflare-worker]
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ACCOUNT_ID: "6453cbcbcf07f497921785a013e0c091"
     steps:
       - name: Checkout
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
@@ -105,4 +105,4 @@ jobs:
         run: npm run deploy
       - name: Skip deployment when Cloudflare credentials are not configured
         if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
-        run: echo "::notice::Production deployment skipped. Configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets to enable automatic Worker deployment after CI."
+        run: echo "::notice::Production deployment skipped. Add the CLOUDFLARE_API_TOKEN repository secret, then run this workflow manually on main to deploy the Worker."
