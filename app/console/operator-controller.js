@@ -63,13 +63,64 @@ async function api(path, options = {}) {
   return payload;
 }
 
-function toast(message) {
+function hideToast() {
   const el = $('#toast');
-  el.textContent = message;
-  el.classList.add('show');
+  if (!el) return;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 3800);
+  el.classList.remove('show', 'running', 'error', 'success');
 }
+
+function toast(message, variant = 'success') {
+  const el = $('#toast');
+  if (!el) return;
+  clearTimeout(toastTimer);
+  el.classList.remove('running', 'error', 'success');
+  el.classList.add('show', variant);
+  el.setAttribute('role', variant === 'error' ? 'alert' : 'status');
+  $('#toast-label').textContent = variant === 'running'
+    ? 'PROCESS RUNNING'
+    : variant === 'error'
+      ? 'ACTION REQUIRED'
+      : 'COMPLETED';
+  $('#toast-message').textContent = String(message || '');
+  $('#toast-icon').innerHTML = variant === 'running'
+    ? '<svg viewBox="0 0 20 20"><path d="M16.5 10a6.5 6.5 0 1 1-2-4.7"/><path d="M16.5 3.5v4h-4"/></svg>'
+    : variant === 'error'
+      ? '<svg viewBox="0 0 20 20"><path d="M10 2.5 18 17H2L10 2.5Z"/><path d="M10 7v4M10 14h.1"/></svg>'
+      : '<svg viewBox="0 0 20 20"><path d="m4 10.5 4 4 8-9"/></svg>';
+  const copy = $('#toast-copy');
+  copy.classList.toggle('hidden', variant !== 'error');
+  copy.innerHTML = '<svg viewBox="0 0 20 20"><rect x="7" y="6" width="9" height="11" rx="1.5"/><path d="M13 6V4.8A1.8 1.8 0 0 0 11.2 3H5.8A1.8 1.8 0 0 0 4 4.8v8.4A1.8 1.8 0 0 0 5.8 15H7"/></svg>';
+  copy.title = 'Copy error details';
+  if (variant === 'success') {
+    toastTimer = setTimeout(hideToast, 3800);
+  }
+}
+
+function showProcess(message) {
+  toast(message, 'running');
+}
+
+$('#toast-close').addEventListener('click', hideToast);
+$('#toast-copy').addEventListener('click', async () => {
+  const message = $('#toast-message').textContent || '';
+  if (!message) return;
+  const button = $('#toast-copy');
+  try {
+    await navigator.clipboard.writeText(message);
+    button.innerHTML = '<svg viewBox="0 0 20 20"><path d="m4 10.5 4 4 8-9"/></svg>';
+    button.title = 'Copied';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      if ($('#toast').classList.contains('error')) {
+        button.innerHTML = '<svg viewBox="0 0 20 20"><rect x="7" y="6" width="9" height="11" rx="1.5"/><path d="M13 6V4.8A1.8 1.8 0 0 0 11.2 3H5.8A1.8 1.8 0 0 0 4 4.8v8.4A1.8 1.8 0 0 0 5.8 15H7"/></svg>';
+        button.title = 'Copy error details';
+      }
+    }, 1600);
+  } catch {
+    button.title = 'Clipboard access is unavailable';
+  }
+});
 
 function hideStartPanels() {
   ['deploy-panel', 'connect-panel', 'provider-connect-panel'].forEach(id => $('#' + id).classList.add('hidden'));
