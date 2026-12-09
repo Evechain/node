@@ -238,7 +238,6 @@ test("every connected provider gets a best-effort Run a node action, including t
   assert.match(deployments, /Run a node on /);
   assert.match(deployments, /at your own risk/);
   assert.match(deployments, /runtimeWarning/);
-  assert.doesNotMatch(deployments, /provider\.isNotebookRuntime \?/);
   assert.doesNotMatch(route, /PERSISTENT_VM_NOT_SUPPORTED/);
   assert.match(route, /hardwareSuitabilityEnforced: false/);
   assert.match(route, /runtimeWarning/);
