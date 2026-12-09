@@ -492,14 +492,11 @@ export default function DeploymentCenter() {
     ? [failedPreflight[1].code, failedPreflight[1].error, ...(failedPreflight[1].blockers || [])].filter(Boolean).join("\n")
     : "";
   const overlayHasError = Boolean(selectedError || failedPreflight || error || historyError);
-  const overlayStatus = overlayHasError ? "error" : refreshing || activePreflight ? "running" : null;
+  const overlayStatus = activePreflight ? "running" : overlayHasError ? "error" : refreshing ? "running" : null;
   const overlayTitle = selectedError?.title
-    || (failedPreflight ? (failedPreflightProvider?.name || "Provider") + " check needs attention" : error ? "Deployment readiness unavailable" : historyError ? "Deployment history unavailable" : activePreflight ? "Checking provider readiness" : "Refreshing deployments");
+    || (activePreflight ? "Checking provider readiness" : failedPreflight ? (failedPreflightProvider?.name || "Provider") + " check needs attention" : error ? "Deployment readiness unavailable" : historyError ? "Deployment history unavailable" : "Refreshing deployments");
   const overlayMessage = selectedError?.message
-    || failedPreflightMessage
-    || error
-    || historyError
-    || (activePreflight ? activePreflight[1].error || "Evechain is checking this provider's launch requirements." : "Refreshing deployment history and live readiness.");
+    || (activePreflight ? activePreflight[1].error || "Evechain is checking this provider's launch requirements." : failedPreflightMessage || error || historyError || "Refreshing deployment history and live readiness.");
 
   function openDeployments(filter: StatusFilter = "all") {
     setStatusFilter(filter);
