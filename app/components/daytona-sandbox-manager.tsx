@@ -218,7 +218,7 @@ export default function DaytonaSandboxManager({
         </div>
       </div>
       {snapshots.length === 0 ? <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-3 text-[11px] leading-5 text-amber-900">
-        Daytona is not reporting an active Linux VM snapshot available to this organization. Check the <a className="font-semibold underline" href="https://app.daytona.io" target="_blank" rel="noreferrer">Daytona dashboard</a> for Linux VM snapshot availability and the organization's Linux VM quota in each region. Evechain will not retry with an unavailable snapshot or guess a region.
+        Daytona is not reporting an active Linux VM snapshot in a region where this organization has Linux VM sandbox-class quota. Check the <a className="font-semibold underline" href="https://app.daytona.io" target="_blank" rel="noreferrer">Daytona dashboard</a> under Snapshots and Limits. Linux VM quota is separate from container quota; Evechain will not retry with an unavailable snapshot or guess a region.
       </div> : null}
       <label className="mt-3 flex items-start gap-2 text-[11px] leading-5 text-slate-600">
         <input type="checkbox" checked={acknowledgeUsage} onChange={event => setAcknowledgeUsage(event.target.checked)} disabled={Boolean(busy)} className="mt-1 size-4 rounded border-slate-300"/>
