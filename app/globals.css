@@ -1527,3 +1527,168 @@ html.dark .eve-nav-subtext { color: #8494a9; }
 @media (max-width: 767px) {
   .eve-global-search { display: none !important; }
 }
+
+
+/* EVE Intelligence bottom sheet and ambient thinking visual */
+.eve-operation-backdrop {
+  animation: eve-backdrop-arrive 220ms ease-out both;
+}
+.eve-operation-sheet {
+  height: min(76dvh, 760px);
+  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)));
+  transform: translateY(0);
+  transform-origin: bottom center;
+  will-change: transform, height;
+  transition: height 320ms cubic-bezier(.2,.8,.2,1), transform 280ms cubic-bezier(.2,.8,.2,1);
+  animation: eve-sheet-arrive 340ms cubic-bezier(.2,.85,.25,1) both;
+}
+.eve-operation-sheet-expanded {
+  height: 94dvh;
+}
+.eve-operation-sheet-collapsed {
+  height: min(76dvh, 760px);
+}
+.eve-operation-sheet-dragging {
+  animation: none !important;
+  transition: none !important;
+  will-change: transform;
+}
+.eve-operation-grabber-hit {
+  cursor: grab;
+  -webkit-tap-highlight-color: transparent;
+}
+.eve-operation-grabber-hit:active { cursor: grabbing; }
+.eve-operation-grabber-hit:hover .eve-operation-grabber { background: #94a3b8; }
+.eve-operation-content {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.eve-intelligence-visual {
+  position: relative;
+  display: grid;
+  width: 176px;
+  height: 146px;
+  flex: 0 0 auto;
+  place-items: center;
+  isolation: isolate;
+}
+.eve-intelligence-aura {
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(59 130 246 / 25%) 0%, rgb(37 99 235 / 12%) 48%, transparent 74%);
+  filter: blur(5px);
+  animation: eve-aura-breathe 3.2s ease-in-out infinite;
+}
+.eve-intelligence-orbit {
+  position: absolute;
+  border: 1px solid rgb(59 130 246 / 25%);
+  border-radius: 50%;
+  box-shadow: inset 0 0 14px rgb(59 130 246 / 4%), 0 0 14px rgb(59 130 246 / 5%);
+}
+.eve-intelligence-orbit-one {
+  width: 148px;
+  height: 70px;
+  transform: rotate(-29deg);
+  animation: eve-orbit-one 7s linear infinite;
+}
+.eve-intelligence-orbit-two {
+  width: 148px;
+  height: 70px;
+  transform: rotate(42deg);
+  animation: eve-orbit-two 9s linear infinite;
+}
+.eve-intelligence-orbit-three {
+  width: 106px;
+  height: 106px;
+  border-color: rgb(96 165 250 / 18%);
+  border-style: dashed;
+  animation: eve-orbit-three 18s linear infinite;
+}
+.eve-intelligence-core {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  color: #fff;
+  background: radial-gradient(circle at 30% 22%, #355f91 0%, #172b45 58%, #0b1422 100%);
+  border: 1px solid rgb(147 197 253 / 60%);
+  border-radius: 21px;
+  box-shadow: 0 0 0 8px rgb(59 130 246 / 6%), 0 9px 35px rgb(37 99 235 / 22%), inset 0 1px rgb(255 255 255 / 20%);
+  animation: eve-core-breathe 2.8s ease-in-out infinite;
+}
+.eve-intelligence-core svg { filter: drop-shadow(0 0 8px rgb(147 197 253 / 36%)); }
+.eve-intelligence-node {
+  position: absolute;
+  z-index: 3;
+  width: 7px;
+  height: 7px;
+  border: 1px solid rgb(191 219 254 / 85%);
+  border-radius: 50%;
+  background: #60a5fa;
+  box-shadow: 0 0 12px rgb(59 130 246 / 72%);
+}
+.eve-intelligence-node-one { top: 25px; left: 31px; animation: eve-node-pulse 2.1s ease-in-out infinite; }
+.eve-intelligence-node-two { right: 23px; top: 53px; width: 5px; height: 5px; animation: eve-node-pulse 2.6s ease-in-out .35s infinite; }
+.eve-intelligence-node-three { bottom: 24px; left: 49px; width: 4px; height: 4px; animation: eve-node-pulse 2.3s ease-in-out .7s infinite; }
+.eve-error-field {
+  box-shadow: 0 2px 5px rgb(15 23 42 / 3%), 0 12px 34px rgb(15 23 42 / 4%);
+}
+.eve-error-text {
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+@keyframes eve-backdrop-arrive {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes eve-sheet-arrive {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes eve-aura-breathe {
+  0%, 100% { opacity: .62; transform: scale(.88); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+@keyframes eve-orbit-one {
+  0% { transform: rotate(-29deg); }
+  100% { transform: rotate(331deg); }
+}
+@keyframes eve-orbit-two {
+  0% { transform: rotate(42deg); }
+  100% { transform: rotate(-318deg); }
+}
+@keyframes eve-orbit-three {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes eve-core-breathe {
+  0%, 100% { box-shadow: 0 0 0 7px rgb(59 130 246 / 5%), 0 9px 28px rgb(37 99 235 / 18%), inset 0 1px rgb(255 255 255 / 20%); }
+  50% { box-shadow: 0 0 0 12px rgb(59 130 246 / 9%), 0 12px 42px rgb(37 99 235 / 30%), inset 0 1px rgb(255 255 255 / 25%); }
+}
+@keyframes eve-node-pulse {
+  0%, 100% { opacity: .45; transform: scale(.72); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+@media (max-width: 640px) {
+  .eve-operation-sheet { height: min(78dvh, 760px); border-radius: 26px 26px 0 0; }
+  .eve-operation-sheet-collapsed { height: min(78dvh, 760px); }
+  .eve-operation-sheet-expanded { height: 94dvh; }
+  .eve-intelligence-visual { width: 152px; height: 126px; }
+  .eve-intelligence-orbit-one, .eve-intelligence-orbit-two { width: 132px; height: 62px; }
+  .eve-intelligence-orbit-three { width: 94px; height: 94px; }
+  .eve-intelligence-core { width: 58px; height: 58px; border-radius: 19px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eve-operation-backdrop, .eve-operation-sheet, .eve-intelligence-aura,
+  .eve-intelligence-orbit, .eve-intelligence-core, .eve-intelligence-node {
+    animation: none !important;
+    transition: none !important;
+  }
+}
