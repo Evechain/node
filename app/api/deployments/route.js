@@ -224,7 +224,8 @@ export async function POST(request) {
       { id: "provider_account", label: "Provider account authorization", ready: true, message: "The saved credential was accepted by " + provider.name + "." },
       { id: "provider_vm_lifecycle", label: "VM create, inspect and delete adapter", ready: provider.serverProvisioning === true, message: provider.serverProvisioning ? "The provider lifecycle adapter is enabled." : "Evechain does not yet have an accepted VM creation, status and deletion adapter for this provider." },
       { id: "beta_bootstrap", label: "Canonical Evechain Beta bootstrap", ready: capabilities.betaBootstrapReady === true, message: capabilities.betaBootstrapReady ? "The pinned Beta network package is configured." : "The canonical Beta genesis, commitment, Core and Node Agent revisions, and approved bootstrap peers are not configured in the production Worker." },
-      { id: "deployment_service", label: "Deployment service", ready: capabilities.databaseReady === true, message: capabilities.databaseReady ? "The deployment database is available." : "The deployment database is not ready." }
+      { id: "deployment_service", label: "Deployment service", ready: capabilities.databaseReady === true, message: capabilities.databaseReady ? "The deployment database is available." : "The deployment database is not ready." },
+      { id: "deployment_controller", label: "Node provisioning controller", ready: capabilities.provisioningEnabled === true, message: capabilities.provisioningEnabled ? "The verified deployment controller is enabled." : "The production deployment controller is still fail-closed until the provider create pipeline passes end-to-end acceptance." }
     ];
     const ready = checks.every(check => check.ready) && capabilities.provisioningEnabled === true;
     if (!ready) {
