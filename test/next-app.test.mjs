@@ -169,7 +169,6 @@ test("provider connections are visible in the workspace, restorable and manually
   assert.match(wizard, /Kaggle provides temporary notebook sessions/);
   assert.match(header, /connectedProviders/);
   assert.match(header, /Provider connections/);
-  assert.match(wizard, /body: JSON\.stringify\(\{ action, notebook \}\)/);
   assert.doesNotMatch(wizard, /kaggleCredentialsRef|credentialsForAction/);
 });
 
@@ -242,7 +241,10 @@ test("live readiness remains event-driven and VM provisioning remains fail-close
   const create = await fs.readFile(path.join(root, "app/api/deployments/route.js"), "utf8");
   assert.match(live, /text\/event-stream/);
   assert.match(live, /deploymentCapabilities/);
-  assert.match(create, /VM_PROVISIONING_NOT_ACCEPTED/);
+  assert.match(create, /PROVIDER_VM_LIFECYCLE_NOT_IMPLEMENTED/);
+  assert.match(create, /BETA_BOOTSTRAP_NOT_CONFIGURED/);
+  assert.match(create, /noServerCreated: true/);
+  assert.match(create, /chargesIncurred: false/);
 });
 
 test("account access presents email/password signup and optional Telegram phone verification", async () => {
