@@ -20,7 +20,7 @@ import {
   TerminalSquare,
   X
 } from "lucide-react";
-import EvechainLoader from "./evechain-loader";
+import OperationOverlay from "./operation-overlay";
 
 const groups = [
   {
@@ -229,7 +229,12 @@ export default function SiteHeader({ account }) {
 
   return (
     <>
-      {signingOut ? <EvechainLoader fullScreen label="Signing you out…"/> : null}
+      <OperationOverlay
+        status={signingOut ? "running" : signOutError ? "error" : null}
+        title={signingOut ? "Signing out" : "Could not sign out"}
+        message={signingOut ? "Evechain is securely ending this browser session." : signOutError}
+        onDismiss={() => setSignOutError("")}
+      />
       <button
         type="button"
         aria-label="Close navigation"
@@ -337,7 +342,6 @@ export default function SiteHeader({ account }) {
         </Link>
       </header>
 
-      {signOutError ? <div className="app-shell-error" role="alert">{signOutError}</div> : null}
     </>
   );
 }
