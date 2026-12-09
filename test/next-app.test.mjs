@@ -485,7 +485,7 @@ test("Eve Intelligence is a persistent multi-provider chat with account-scoped m
   assert.doesNotMatch(ai, /grok|cohere/i);
   assert.doesNotMatch(chat, /New chat|Eve Intelligence connected|Recent Eve conversations|RECENT/);
   assert.match(chat, /sessionLocked/);
-  assert.match(chat, /conversationId: null/);
+  assert.match(chat, /conversationId: sessionId/);
   assert.match(chat, /Close search session/);
   assert.match(chat, /api\/intelligence\/sessions/);
   assert.match(sidebar, /Session history/);
