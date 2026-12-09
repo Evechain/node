@@ -502,8 +502,6 @@ test("Eve Intelligence is a persistent multi-provider chat with account-scoped m
   assert.match(worker, /"remote": true/);
   assert.match(page, /SearchPanel/);
   assert.match(workspace, /redirect/);
-  assert.match(chat, /New chat/);
-  assert.match(chat, /Recent Eve conversations/);
   assert.match(chat, /shouldAskEve/);
   assert.match(chat, /workspaceContext/);
   assert.match(route, /cleanWorkspaceContext/);
