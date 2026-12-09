@@ -51,13 +51,17 @@ export default function DaytonaSandboxManager({
   initialSnapshots = [],
   apiVersion = "v0",
   sandboxCatalogError = null,
-  imageCatalogError = null
+  imageCatalogError = null,
+  canCreateSandbox,
+  canDeleteSandbox
 }: {
   initialSandboxes?: DaytonaSandbox[];
   initialSnapshots?: DaytonaSnapshot[];
   apiVersion?: "v0" | "v2";
   sandboxCatalogError?: string | null;
   imageCatalogError?: string | null;
+  canCreateSandbox?: boolean | null;
+  canDeleteSandbox?: boolean | null;
 }) {
   const [sandboxes, setSandboxes] = useState<DaytonaSandbox[]>(initialSandboxes);
   const [snapshots, setSnapshots] = useState<DaytonaSnapshot[]>(initialSnapshots);
@@ -253,7 +257,7 @@ export default function DaytonaSandboxManager({
                 ? "No ready Linux image is currently available in the connected Daytona project."
                 : "No active Linux VM snapshot is currently available in your Daytona organization's listed regions."}
           </p>
-          <button type="button" disabled={Boolean(busy) || !acknowledgeUsage || !selectedSnapshot || !selectedRegion} onClick={() => void act("createSandbox")} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="button" disabled={Boolean(busy) || !acknowledgeUsage || !selectedSnapshot || !selectedRegion || canCreateSandbox === false} onClick={() => void act("createSandbox")} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
             {busy === "create" ? <LoaderCircle size={14} className="animate-spin"/> : <Plus size={14}/>}
             {busy === "create"
               ? apiVersion === "v2" ? "Creating Linux sandbox…" : "Creating Linux VM…"
@@ -312,7 +316,7 @@ export default function DaytonaSandboxManager({
                   ) : (
                     <button type="button" onClick={() => void act(paused ? "resumeSandbox" : "startSandbox", sandbox)} disabled={Boolean(busy) || starting} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-[10px] font-semibold text-slate-700 disabled:opacity-50"><Play size={11}/> {paused ? "Resume" : stopped ? "Start" : "Start"}</button>
                   )}
-                  <button type="button" onClick={() => void act("deleteSandbox", sandbox)} disabled={Boolean(busy)} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-rose-200 px-2.5 text-[10px] font-semibold text-rose-700 disabled:opacity-50"><Trash2 size={11}/> Delete</button>
+                  <button type="button" onClick={() => void act("deleteSandbox", sandbox)} disabled={Boolean(busy) || canDeleteSandbox === false} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-rose-200 px-2.5 text-[10px] font-semibold text-rose-700 disabled:opacity-50"><Trash2 size={11}/> Delete</button>
                 </div>
               </div>
             </article>;
