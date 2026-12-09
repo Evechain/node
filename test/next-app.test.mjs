@@ -9,7 +9,7 @@ const required = [
   "app/layout.tsx", "app/globals.css", "app/page.tsx", "app/dashboard/page.tsx", "app/deployments/page.tsx",
   "app/deploy/page.tsx", "app/providers/page.tsx", "app/guide/page.tsx", "app/status/page.tsx", "app/search/page.tsx", "app/settings/page.tsx",
   "app/console/page.tsx", "app/console/operator-console.tsx", "app/console/operator-console-markup.tsx",
-  "app/loading.tsx", "app/components/evechain-loader.tsx", "app/components/free-vps-directory.tsx",
+  "app/loading.tsx", "app/components/evechain-loader.tsx", "app/components/daytona-sandbox-manager.tsx", "app/components/free-vps-directory.tsx",
   "app/components/site-header.tsx", "app/components/site-footer.tsx", "app/components/account-access.tsx",
   "app/components/provider-logo.tsx", "app/components/deploy-wizard.tsx", "app/components/provider-connections-panel.tsx", "app/components/service-status.tsx",
   "app/components/dashboard-panel.tsx", "app/components/deployment-center.tsx", "app/components/search-panel.tsx",
@@ -18,7 +18,7 @@ const required = [
   "app/api/account/verify/email/route.js", "app/api/account/verify/phone/route.js", "app/api/account/verify/complete/route.js",
   "app/api/account/telegram/webhook/route.js", "app/api/account/oauth/[provider]/route.js", "app/api/account/oauth/[provider]/callback/route.js",
   "app/api/deployment/capabilities/route.js", "app/api/deployments/route.js", "app/api/deployments/[id]/route.js", "app/api/providers/route.js",
-  "app/api/providers/[provider]/inspect/route.js", "app/api/providers/[provider]/connection/route.js", "app/api/providers/kaggle/session/route.js", "app/api/live/route.js",
+  "app/api/providers/[provider]/inspect/route.js", "app/api/providers/[provider]/connection/route.js", "app/api/providers/kaggle/session/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/live/route.js",
   "lib/account-auth.mjs", "lib/provider-connections.mjs", "lib/account-integrations.mjs", "lib/vps-recommendations.mjs", "lib/free-compute-catalog.mjs",
   "lib/cloud-provider-helpers.mjs", "lib/cloud-providers-extra.mjs", "migrations/0002_accounts.sql",
   "migrations/0003_account_identity_verification.sql", "migrations/0004_persistent_provider_connections.sql", "migrations/0005_account_owned_deployments.sql", "public/evechain-mark.svg", "tsconfig.json"
@@ -243,6 +243,27 @@ test("every connected provider gets a best-effort Run a node action, including t
   assert.match(route, /hardwareSuitabilityEnforced: false/);
   assert.match(route, /runtimeWarning/);
   assert.match(route, /bestEffort: true/);
+});
+
+test("Daytona is a connected persistent sandbox provider with explicit usage acknowledgement", async () => {
+  const provider = await fs.readFile(path.join(root, "lib/cloud-providers-extra.mjs"), "utf8");
+  const route = await fs.readFile(path.join(root, "app/api/providers/daytona/sandboxes/route.js"), "utf8");
+  const manager = await fs.readFile(path.join(root, "app/components/daytona-sandbox-manager.tsx"), "utf8");
+  const catalogue = await fs.readFile(path.join(root, "lib/free-compute-catalog.mjs"), "utf8");
+  assert.match(provider, /daytona: \{/);
+  assert.match(provider, /https:\/\/api\.daytona\.com/);
+  assert.match(provider, /daytona-vm-medium/);
+  assert.match(provider, /async deleteSandbox/);
+  assert.match(route, /getProviderConnectionCredential/);
+  assert.match(route, /requireSameOrigin\(request\)/);
+  assert.match(route, /acknowledgeUsageBilling !== true/);
+  assert.match(route, /confirmDelete !== true/);
+  assert.match(manager, /Create persistent sandbox/);
+  assert.match(manager, /one-time \$200 compute credit/);
+  assert.match(manager, /one-hour Starter limit/);
+  assert.match(manager, /stopSandbox/);
+  assert.match(manager, /deleteSandbox/);
+  assert.match(catalogue, /providerId: "daytona"/);
 });
 
 test("live readiness remains event-driven and VM provisioning remains fail-closed", async () => {
