@@ -223,8 +223,8 @@ watchdog() {
       sleep 2
       start_agent || true
     fi
-    if [ -z "$(printenv GITHUB_USER || true)" ] ||
-       [ ! -s "$JOB_AGENT_PID" ] || ! kill -0 "$(cat "$JOB_AGENT_PID" 2>/dev/null || printf '0')" 2>/dev/null; then
+    if [ -n "$(printenv GITHUB_USER || true)" ] &&
+       { [ ! -s "$JOB_AGENT_PID" ] || ! kill -0 "$(cat "$JOB_AGENT_PID" 2>/dev/null || printf '0')" 2>/dev/null; }; then
       start_deployment_agent || true
     fi
     sleep 15
