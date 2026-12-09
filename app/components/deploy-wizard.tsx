@@ -192,9 +192,9 @@ export default function DeployWizard() {
             ? selected?.connected && !editingCredential ? "Disconnecting provider" : "Verifying provider connection"
             : "Provider connection failed"}
         message={catalogLoading
-          ? "Evechain is loading your connected provider accounts and checking which provider can be managed."
+          ? "I'm loading your connected provider accounts and checking which provider you can manage."
           : loading
-            ? "Evechain is securely checking the provider account and updating the saved connection."
+            ? "I'm securely checking the provider account and updating your saved connection."
             : error}
         onDismiss={() => setError("")}
       />
