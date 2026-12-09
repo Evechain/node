@@ -329,9 +329,9 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
         status={creatingDeployment || checkingProvider ? "running" : launchError || launchResultError || error ? "error" : null}
         title={creatingDeployment ? "Creating your node server" : checkingProvider ? "Checking provider readiness" : launchError || launchResultError ? "Provider check needs attention" : "Live data unavailable"}
         message={creatingDeployment
-          ? "Evechain has sent the server request to your connected provider and is waiting for its response."
+          ? "I've sent the server request to your connected provider and I'm waiting for its response."
           : checkingProvider
-            ? "Checking account access, available regions, machine plans and node launch requirements."
+            ? "I'm checking account access, available regions, machine plans and node launch requirements."
             : launchError || launchResultError || error}
         onDismiss={() => {
           if (launchError) setLaunchError("");
