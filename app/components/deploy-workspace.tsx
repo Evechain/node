@@ -16,7 +16,6 @@ import {
   RefreshCw,
   Server,
   ShieldCheck,
-  XCircle,
   Zap
 } from "lucide-react";
 import ProviderLogo from "./provider-logo";
@@ -321,7 +320,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   <button type="button" onClick={() => void checkLaunch(provider)} disabled={checkingProvider !== null} className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-700 px-3 text-[10px] font-semibold text-white transition hover:bg-blue-800 disabled:cursor-wait disabled:opacity-60">
                     {checkingProvider === provider.id ? <LoaderCircle size={12} className="animate-spin"/> : <Zap size={12}/>}
-                    {checkingProvider === provider.id ? "Checking provider…" : "Check launch readiness"}
+                    {checkingProvider === provider.id ? "Contacting " + provider.name + "…" : "Run a node on " + provider.name}
                   </button>
                   <Link href={"/deploy?provider=" + encodeURIComponent(provider.id) + "#provider-connection"} aria-label={"Manage " + provider.name + " connection"} className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
                     <ExternalLink size={13}/>
