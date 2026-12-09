@@ -7,6 +7,7 @@ let nodeSnapshot = null;
 let lastRefreshError = "";
 let lastRenderedNodeError = "";
 let operationPending = false;
+let toastPreviousOverflow = null;
 let networkReady = false;
 let networkBootstrap = null;
 let agentConnectAttempted = false;
@@ -71,6 +72,30 @@ function hideToast() {
   if (!el) return;
   clearTimeout(toastTimer);
   el.classList.remove('show', 'running', 'error', 'success');
+  el.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = toastPreviousOverflow ?? '';
+  toastPreviousOverflow = null;
+}
+
+function narrateForEve(message, variant) {
+  const text = String(message || '').trim();
+  if (!text) return variant === 'error'
+    ? "I couldn't complete this operation."
+    : variant === 'success'
+      ? "I've completed this operation."
+      : "I'm working on this for you.";
+
+  if (variant === 'running') {
+    if (/^(i'm|i am|i've|i have)\\b/i.test(text)) return text;
+    if (/^[A-Za-z]+ing\\b/.test(text)) return "I'm " + text.charAt(0).toLowerCase() + text.slice(1);
+    return "I'm working on this for you. " + text;
+  }
+  if (variant === 'error') {
+    return /^(i couldn't|i cannot|i can't|i'm sorry)\\b/i.test(text)
+      ? text
+      : "I couldn't complete this operation. Here's what happened: " + text;
+  }
+  return /^(i've|i have)\\b/i.test(text) ? text : "I've completed this for you. " + text;
 }
 
 function toast(message, variant = 'success') {
@@ -78,15 +103,24 @@ function toast(message, variant = 'success') {
   if (!el) return;
   clearTimeout(toastTimer);
   if (variant !== 'running') operationPending = false;
+  if (toastPreviousOverflow === null) toastPreviousOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  el.setAttribute('aria-hidden', 'false');
   el.classList.remove('running', 'error', 'success');
   el.classList.add('show', variant);
-  el.setAttribute('role', variant === 'error' ? 'alert' : 'status');
-  $('#toast-label').textContent = variant === 'running'
-    ? 'PROCESS RUNNING'
+
+  $('#toast-label').textContent = 'EVE INTELLIGENCE';
+  $('#toast-heading').textContent = variant === 'running'
+    ? "I'm working on this for you."
     : variant === 'error'
-      ? 'ACTION REQUIRED'
-      : 'COMPLETED';
-  $('#toast-message').textContent = String(message || '');
+      ? "I couldn't complete this operation."
+      : "I've completed this for you.";
+  $('#toast-state').textContent = variant === 'running'
+    ? 'WORKING'
+    : variant === 'error'
+      ? 'NEEDS ATTENTION'
+      : 'DONE';
+  $('#toast-message').textContent = narrateForEve(message, variant);
   $('#toast-icon').innerHTML = variant === 'running'
     ? '<svg viewBox="0 0 20 20"><path d="M16.5 10a6.5 6.5 0 1 1-2-4.7"/><path d="M16.5 3.5v4h-4"/></svg>'
     : variant === 'error'
@@ -108,7 +142,11 @@ function showProcess(message) {
 
 $('#toast-close').addEventListener('click', hideToast);
 $('#toast-copy').addEventListener('click', async () => {
-  const message = $('#toast-message').textContent || '';
+  const message = [
+    $('#toast-label').textContent,
+    $('#toast-heading').textContent,
+    $('#toast-message').textContent
+  ].filter(Boolean).join('\\n\\n');
   if (!message) return;
   const button = $('#toast-copy');
   try {
