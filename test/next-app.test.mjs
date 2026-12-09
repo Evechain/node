@@ -339,7 +339,9 @@ test("live readiness stays event-driven while real VM provisioning remains separ
   assert.match(create, /chargesIncurred: false/);
   assert.match(runtime, /nodeActivationEnabled/);
   assert.match(runtime, /betaBootstrapReady/);
-  assert.doesNotMatch(create, /PROVIDER_VM_LIFECYCLE_NOT_IMPLEMENTED/);
+  assert.match(create, /PROVIDER_VM_LIFECYCLE_NOT_IMPLEMENTED/);
+  assert.match(create, /provider\.serverProvisioning/);
+  assert.doesNotMatch(runtime, /vmProvisioningEnabled = false/);
 });
 
 test("account access presents email/password signup and optional Telegram phone verification", async () => {
