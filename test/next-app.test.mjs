@@ -164,6 +164,9 @@ test("provider connections are visible in the workspace, restorable and manually
   assert.match(connection, /deleteProviderConnection/);
   assert.match(panel, /Disconnect/);
   assert.match(wizard, /Update credentials/);
+  assert.match(wizard, /Run a node on \{selected\.name\}/);
+  assert.match(wizard, /selected\.id !== "kaggle"/);
+  assert.match(wizard, /Kaggle provides temporary notebook sessions/);
   assert.match(header, /connectedProviders/);
   assert.match(header, /Provider connections/);
   assert.match(wizard, /body: JSON\.stringify\(\{ action, notebook \}\)/);
