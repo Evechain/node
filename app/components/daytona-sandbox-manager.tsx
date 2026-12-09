@@ -63,7 +63,7 @@ export default function DaytonaSandboxManager({ initialSandboxes = [], defaultIm
     }
   }
 
-  async function act(action: "createSandbox" | "sandboxStatus" | "startSandbox" | "stopSandbox" | "deleteSandbox", sandbox?: DaytonaSandbox) {
+  async function act(action: "createSandbox" | "sandboxStatus" | "startSandbox" | "resumeSandbox" | "stopSandbox" | "deleteSandbox", sandbox?: DaytonaSandbox) {
     if (action === "createSandbox" && !acknowledgeUsage) {
       setError("Confirm the Daytona credit and billing terms before creating compute.");
       return;
@@ -166,7 +166,8 @@ export default function DaytonaSandboxManager({ initialSandboxes = [], defaultIm
           {sandboxes.map(sandbox => {
             const state = sandboxState(sandbox.status);
             const running = ["running", "started"].includes(state);
-            const starting = ["starting", "pending", "creating", "stopping"].includes(state);
+            const starting = ["starting", "pending", "queued", "creating", "stopping", "pausing", "resuming"].includes(state);
+            const paused = state === "paused";
             return <article key={sandbox.id} className="py-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-start gap-3">
@@ -185,7 +186,7 @@ export default function DaytonaSandboxManager({ initialSandboxes = [], defaultIm
                 </div>
                 <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                   <button type="button" onClick={() => void act("sandboxStatus", sandbox)} disabled={Boolean(busy)} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-[10px] font-semibold text-slate-700 disabled:opacity-50">Check</button>
-                  {running ? <button type="button" onClick={() => void act("stopSandbox", sandbox)} disabled={Boolean(busy)} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-[10px] font-semibold text-slate-700 disabled:opacity-50"><Pause size={11}/> Stop</button> : <button type="button" onClick={() => void act("startSandbox", sandbox)} disabled={Boolean(busy) || starting} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-[10px] font-semibold text-slate-700 disabled:opacity-50"><Play size={11}/> Start</button>}
+                  {running ? <button type="button" onClick={() => void act("stopSandbox", sandbox)} disabled={Boolean(busy)} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-[10px] font-semibold text-slate-700 disabled:opacity-50"><Pause size={11}/> Stop</button> : <button type="button" onClick={() => void act(paused ? "resumeSandbox" : "startSandbox", sandbox)} disabled={Boolean(busy) || starting} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-[10px] font-semibold text-slate-700 disabled:opacity-50"><Play size={11}/> {paused ? "Resume" : "Start"}</button>}
                   <button type="button" onClick={() => void act("deleteSandbox", sandbox)} disabled={Boolean(busy)} className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-rose-200 px-2.5 text-[10px] font-semibold text-rose-700 disabled:opacity-50"><Trash2 size={11}/> Delete</button>
                 </div>
               </div>
