@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -32,6 +32,11 @@ export default function OperationOverlay({
   const [dismissedKey, setDismissedKey] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
   const key = [status, title, message].join("|");
+
+  useEffect(() => {
+    setDismissedKey("");
+    setCopiedKey("");
+  }, [key]);
 
   if (!status || dismissedKey === key) return null;
 
