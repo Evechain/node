@@ -17,11 +17,11 @@ const required = [
   "app/api/account/register/route.js", "app/api/account/login/route.js", "app/api/account/session/route.js",
   "app/api/account/verify/email/route.js", "app/api/account/verify/phone/route.js", "app/api/account/verify/complete/route.js",
   "app/api/account/telegram/webhook/route.js", "app/api/account/oauth/[provider]/route.js", "app/api/account/oauth/[provider]/callback/route.js",
-  "app/api/deployment/capabilities/route.js", "app/api/deployments/route.js", "app/api/providers/route.js",
+  "app/api/deployment/capabilities/route.js", "app/api/deployments/route.js", "app/api/deployments/[id]/route.js", "app/api/providers/route.js",
   "app/api/providers/[provider]/inspect/route.js", "app/api/providers/[provider]/connection/route.js", "app/api/providers/kaggle/session/route.js", "app/api/live/route.js",
   "lib/account-auth.mjs", "lib/provider-connections.mjs", "lib/account-integrations.mjs", "lib/vps-recommendations.mjs", "lib/free-compute-catalog.mjs",
   "lib/cloud-provider-helpers.mjs", "lib/cloud-providers-extra.mjs", "migrations/0002_accounts.sql",
-  "migrations/0003_account_identity_verification.sql", "migrations/0004_persistent_provider_connections.sql", "public/evechain-mark.svg", "tsconfig.json"
+  "migrations/0003_account_identity_verification.sql", "migrations/0004_persistent_provider_connections.sql", "migrations/0005_account_owned_deployments.sql", "public/evechain-mark.svg", "tsconfig.json"
 ];
 
 test("Next.js app, account gate, operational dashboard and workspace routes are present", async () => {
@@ -181,6 +181,25 @@ test("Evechain account sessions renew while active and retain a bounded absolute
   assert.match(auth, /absolute_expires_at/);
   assert.match(migration, /absolute_expires_at/);
   assert.match(sessionRoute, /getAccountSessionFromRequest/);
+});
+
+test("deployment history is private to the owning Evechain account", async () => {
+  const listRoute = await fs.readFile(path.join(root, "app/api/deployments/route.js"), "utf8");
+  const detailRoute = await fs.readFile(path.join(root, "app/api/deployments/[id]/route.js"), "utf8");
+  const migration = await fs.readFile(path.join(root, "migrations/0005_account_owned_deployments.sql"), "utf8");
+  const panel = await fs.readFile(path.join(root, "app/components/deployment-center.tsx"), "utf8");
+  assert.match(listRoute, /export async function GET/);
+  assert.match(listRoute, /getAccountFromRequest/);
+  assert.match(listRoute, /WHERE account_id=\?/);
+  assert.match(listRoute, /progressFor/);
+  assert.match(detailRoute, /WHERE id=\? AND account_id=\?/);
+  assert.match(detailRoute, /deployment_events/);
+  assert.match(migration, /ADD COLUMN account_id TEXT/);
+  assert.match(migration, /deployments_account_created/);
+  assert.match(panel, /Compiling Evechain Core/);
+  assert.match(panel, /Setting up your RPC node/);
+  assert.match(panel, /This node is live/);
+  assert.match(panel, /fetch\("\/api\/deployments\?limit=20"/);
 });
 
 test("live readiness remains event-driven and VM provisioning remains fail-closed", async () => {
