@@ -65,7 +65,7 @@ type LaunchResult = Record<string, any> & {
 
 function providerKind(provider: Provider) {
   if (provider.catalogMode === "notebooks") return "Notebook";
-  if (provider.catalogMode === "sandboxes") return "Sandbox";
+  if (provider.catalogMode === "sandboxes") return provider.id === "github-codespaces" ? "Codespaces" : "Sandbox";
   if (provider.catalogMode === "inventory") return "Existing VPS";
   return "Cloud";
 }
