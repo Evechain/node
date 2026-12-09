@@ -91,7 +91,8 @@ test("EVE operation feedback uses a draggable intelligence sheet and embedded di
   assert.doesNotMatch(providerConnections, /status=\{busy \|\| loading/);
   assert.match(wizard, /EveIntelligenceInsight/);
   assert.match(wizard, /providerCheckIssue/);
-  assert.match(wizard, /inspection: result \?/);
+  assert.match(wizard, /stage: providerCheckIssue \? "failed" : "setup"/);
+  assert.doesNotMatch(wizard, /inspection: result \?/);
 
   assert.match(styles, /@keyframes eve-sheet-arrive/);
   assert.match(styles, /@keyframes eve-spinner-orbit/);
