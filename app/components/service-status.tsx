@@ -16,7 +16,6 @@ function ReadinessRow({ label, description, value, ready, pending = false, icon:
       </div>
       <Badge tone={tone} className="gap-2 sm:ml-4"><span className="size-1.5 rounded-full bg-current" />{value}</Badge>
     </div>
-    </>
   );
 }
 
