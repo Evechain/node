@@ -39,7 +39,7 @@ async function getDaytonaAccount(request) {
 
 export async function GET(request) {
   try {
-    const { env, account, credentials } = await getDaytonaAccount(request);
+    const { env, credentials } = await getDaytonaAccount(request);
     await enforceRateLimit(request, env.DB, "daytona-sandbox-list", 20);
     const result = await inspectProvider("daytona", credentials);
     return json({
