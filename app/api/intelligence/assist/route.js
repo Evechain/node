@@ -180,23 +180,24 @@ export async function POST(request) {
         error: "Eve Intelligence is temporarily unavailable. The original operation result is unchanged."
       }, { status: 503, headers: { "Cache-Control": "no-store" } });
     }
-    if (setupCacheKey) {
-      await saveEveGuidance(env.DB, {
-        cacheKey: setupCacheKey,
-        providerId: provider.id,
-        version: "provider-setup-v2",
-        answer: result.answer,
-        model: result.model || result.provider || null,
-        ttlMs: EVE_GUIDANCE_CACHE_TTL_MS
-      });
-    }
+    const saved = setupCacheKey
+      ? await saveEveGuidance(env.DB, {
+          cacheKey: setupCacheKey,
+          providerId: provider.id,
+          version: "provider-setup-v2",
+          answer: result.answer,
+          model: result.model || result.provider || null,
+          ttlMs: EVE_GUIDANCE_CACHE_TTL_MS
+        })
+      : false;
     return Response.json({
       ok: true,
       answer: result.answer,
       provider: result.provider,
       fallback: result.fallback,
       cached: false,
-      savedAt: setupCacheKey ? Date.now() : null
+      saved,
+      savedAt: setupCacheKey && saved ? Date.now() : null
     }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
   } catch (error) {
     const status = Number(error?.status) || 503;

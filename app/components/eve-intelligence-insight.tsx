@@ -27,6 +27,7 @@ export default function EveIntelligenceInsight({
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
   const [cached, setCached] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const requestKey = JSON.stringify({
     kind, title, message, page,
@@ -39,6 +40,7 @@ export default function EveIntelligenceInsight({
     setAnswer("");
     setUnavailable(false);
     setCached(false);
+    setSaved(false);
     setLoading(true);
 
     fetch("/api/intelligence/assist", {
@@ -56,6 +58,7 @@ export default function EveIntelligenceInsight({
         if (active) {
           setAnswer(data.answer);
           setCached(data.cached === true);
+          setSaved(data.saved === true || data.cached === true);
         }
       })
       .catch(error => {
@@ -80,14 +83,14 @@ export default function EveIntelligenceInsight({
           <p>EVE INTELLIGENCE</p>
           <span>{kind === "provider_setup" ? "Connection guidance" : kind === "provider_check" ? "Connection diagnosis" : kind === "error" ? "What happened and what to do" : "What this confirms"}</span>
         </div>
-        <span className="ml-auto inline-flex items-center gap-1.5 text-[9px] font-semibold text-slate-400">{cached ? "SAVED GUIDE" : "LIVE"}</span>
+        <span className="ml-auto inline-flex items-center gap-1.5 text-[9px] font-semibold text-slate-400">{cached ? "SAVED GUIDE" : saved ? "SAVED FOR NEXT TIME" : "LIVE"}</span>
         <Sparkles size={14} className="shrink-0 text-slate-400" aria-hidden="true"/>
       </div>
       {loading ? (
         <p className="eve-intelligence-insight-loading"><LoaderCircle size={13} className="animate-spin"/> Checking this against your Evechain workspace…</p>
       ) : answer ? (
         <div className="eve-intelligence-insight-answer">
-          {cached ? <p className="eve-intelligence-insight-cache-note">Saved connection guide · reused without another AI request</p> : null}
+          {cached ? <p className="eve-intelligence-insight-cache-note">Saved connection guide · reused without another AI request</p> : saved ? <p className="eve-intelligence-insight-cache-note">Guide saved · future visits will reuse it without another AI request</p> : null}
           <EveMarkdown content={answer}/>
         </div>
       ) : (
