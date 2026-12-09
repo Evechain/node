@@ -31,7 +31,7 @@ test("Daytona verifies project keys, lists Linux sandboxes and creates persisten
     const target = String(url);
     const method = options.method || "GET";
     calls.push({ url: target, method, options });
-    assert.equal(options.headers?.authorization, "Bearer dtn_testProjectApiKey123456789");
+    assert.equal(options.headers?.authorization, "Bearer daytona_project_key_without_prefix_123456789");
     if (target.endsWith("/sandboxes/search?limit=1")) return Response.json({ items: [] });
     if (target.endsWith("/sandboxes/search?limit=50")) {
       return Response.json({ items: [{
@@ -88,7 +88,7 @@ test("Daytona verifies project keys, lists Linux sandboxes and creates persisten
   };
 
   try {
-    const token = "dtn_testProjectApiKey123456789";
+    const token = "daytona_project_key_without_prefix_123456789";
     const provider = listProviders().find(item => item.id === "daytona");
     assert.equal(provider.catalogMode, "sandboxes");
     assert.equal(provider.credentialFormat, "token");
