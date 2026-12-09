@@ -50,7 +50,8 @@ export async function POST(request) {
     if (!await accountSchemaReady(env.DB)) {
       return Response.json({ error: "Account service is unavailable." }, { status: 503 });
     }
-    if (!await getAccountFromRequest(env.DB, request)) {
+    const account = await getAccountFromRequest(env.DB, request);
+    if (!account) {
       return Response.json({ error: "Sign in to Evechain to use Kaggle Compute." }, { status: 401 });
     }
     await enforceRateLimit(request, env.DB, "kaggle-session", 12);
