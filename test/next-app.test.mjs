@@ -183,6 +183,9 @@ test("provider connections are visible in the workspace, restorable and manually
   assert.match(header, /aria-current/);
   assert.match(header, /aria-label="Breadcrumb"/);
   assert.match(header, /role={menuOpen \? "dialog" : undefined}/);
+  assert.ok(header.includes("keepFocusInside"));
+  assert.ok(header.includes("getClientRects"));
+  assert.ok(header.includes("previousFocus?.focus"));
   const navigationCss = await fs.readFile(path.join(root, "app/globals.css"), "utf8");
   assert.match(navigationCss, /\.eve-nav-link\.is-active/);
   assert.match(navigationCss, /\.eve-create-link/);
