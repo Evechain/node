@@ -113,7 +113,7 @@ export default function FreeVpsDirectory() {
               </div>
               <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">{item.summary}</p>
               <p className="mt-2 text-xs font-medium leading-5 text-slate-800 dark:text-slate-200">{item.specs}</p>
-              {item.catalogMode === "inventory" ? <p className="mt-2 text-[10px] font-semibold text-slate-600 dark:text-slate-300">Connects to inspect existing VPS inventory</p> : item.catalogMode === "notebooks" ? <p className="mt-2 text-[10px] font-semibold text-slate-600 dark:text-slate-300">Notebook compute · not a VPS</p> : item.catalogMode === "sandboxes" ? <p className="mt-2 text-[10px] font-semibold text-slate-600 dark:text-slate-300">Linux VM snapshots · 60-minute inactivity auto-pause</p> : null}
+              {item.catalogMode === "inventory" ? <p className="mt-2 text-[10px] font-semibold text-slate-600 dark:text-slate-300">Connects to inspect existing VPS inventory</p> : item.catalogMode === "notebooks" ? <p className="mt-2 text-[10px] font-semibold text-slate-600 dark:text-slate-300">Notebook compute · not a VPS</p> : item.catalogMode === "sandboxes" && item.providerId === "github-codespaces" ? <p className="mt-2 text-[10px] font-semibold text-slate-600 dark:text-slate-300">Codespaces · temporary · 12-hour maximum</p> : item.catalogMode === "sandboxes" ? <p className="mt-2 text-[10px] font-semibold text-slate-600 dark:text-slate-300">Linux VM snapshots · inactivity auto-pause</p> : null}
               <p className="mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">{item.terms}</p>
               {item.caveat ? <p className="mt-1 text-[11px] leading-5 text-amber-800 dark:text-amber-200">{item.caveat}</p> : null}
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-semibold">
@@ -147,7 +147,7 @@ export default function FreeVpsDirectory() {
       </div> : null}
 
       <p className="mt-7 border-t border-slate-200 pt-5 text-xs leading-6 text-slate-500 dark:border-slate-700">
-        Free-tier tags identify provider-published allowances, not a guarantee that every compute workload is free. Google Cloud and Oracle Cloud free compute requires payment verification; trial credits can expire. Some connected adapters show existing server inventory rather than public plan availability. Verified provider credentials are encrypted in your Evechain account vault. Daytona sandboxes are created only after a separate billing acknowledgement; its Starter credit is one-time and sessions are limited to one hour. Evechain does not yet automatically install or bootstrap a full node in these compute services.
+        Free-tier tags identify provider-published allowances, not a guarantee that every compute workload is free. Google Cloud and Oracle Cloud free compute requires payment verification; trial credits can expire. Some connected adapters show existing server inventory rather than public plan availability. Verified provider credentials are encrypted in your Evechain account vault. Daytona sandboxes require a separate billing acknowledgement. GitHub Codespaces are temporary development compute with a 12-hour maximum active lifetime; GitHub bills usage to the connected account. These integrations manage their provider resources but do not automatically bootstrap a persistent Evechain node.
       </p>
     </section>
   );
