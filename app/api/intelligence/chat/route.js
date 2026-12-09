@@ -1,0 +1,230 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { accountSchemaReady, getAccountFromRequest, requireSameOrigin } from "../../../../lib/account-auth.mjs";
+import { buildEveSystemPrompt } from "../../../../lib/eve-persona.mjs";
+import { getEveAiStatus, runEveAI } from "../../../../lib/eve-ai.mjs";
+import { getKnowledgeAnswer } from "../../../../lib/eve-knowledge.mjs";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const MAX_BODY_BYTES = 12_288;
+const MAX_MESSAGE_LENGTH = 4_000;
+const HISTORY_LIMIT = 18;
+
+async function aiSchemaReady(db) {
+  try {
+    const result = await db.prepare(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name IN (" +
+      "'eve_ai_conversations','eve_ai_messages','eve_ai_memories','eve_ai_provider_usage','eve_ai_provider_state')"
+    ).all();
+    const names = new Set((result.results || []).map(row => row.name));
+    return ["eve_ai_conversations","eve_ai_messages","eve_ai_memories","eve_ai_provider_usage","eve_ai_provider_state"].every(name => names.has(name));
+  } catch {
+    return false;
+  }
+}
+
+function cleanText(value, maximum = MAX_MESSAGE_LENGTH) {
+  return String(value || "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").trim().slice(0, maximum);
+}
+
+async function getMessages(db, accountId, conversationId, limit = 50) {
+  const result = await db.prepare(
+    "SELECT id, role, content, provider, model, created_at FROM eve_ai_messages " +
+    "WHERE account_id=? AND conversation_id=? ORDER BY created_at DESC LIMIT ?"
+  ).bind(accountId, conversationId, limit).all();
+  return (result.results || []).reverse().map(row => ({
+    id: row.id, role: row.role, content: row.content,
+    provider: row.provider || null, model: row.model || null, createdAt: Number(row.created_at)
+  }));
+}
+
+async function saveMessage(db, { id, conversationId, accountId, role, content, provider = null, model = null, now = Date.now() }) {
+  await db.prepare(
+    "INSERT INTO eve_ai_messages(id,conversation_id,account_id,role,content,provider,model,created_at) VALUES(?,?,?,?,?,?,?,?)"
+  ).bind(id, conversationId, accountId, role, content, provider, model, now).run();
+}
+
+function localFallback(message, knowledge) {
+  if (knowledge) return knowledge.title + "\n\n" + knowledge.body + "\n\n" +
+    knowledge.sections.map(section => section.heading + "\n" + section.body).join("\n\n");
+  return "I’m still Eve, but all configured AI engines are currently unavailable or have reached their limits. I haven’t made up an answer. You can still use Workspace search for Evechain pages, provider information and the local documentation while an AI provider becomes available again.";
+}
+
+export async function GET(request) {
+  try {
+    const { env } = getCloudflareContext();
+    if (!await accountSchemaReady(env.DB)) {
+      return Response.json({ error: "The Evechain account service is unavailable." }, { status: 503 });
+    }
+    const account = await getAccountFromRequest(env.DB, request);
+    if (!account) return Response.json({ error: "Sign in to Evechain to use Eve Intelligence." }, { status: 401 });
+    if (!await aiSchemaReady(env.DB)) {
+      return Response.json({ error: "Eve Intelligence storage is not ready. Apply migration 0009_eve_ai.sql." }, { status: 503 });
+    }
+
+    const url = new URL(request.url);
+    const conversationId = String(url.searchParams.get("conversation") || "").trim();
+    const providerStatuses = getEveAiStatus(env);
+    const memoriesResult = await env.DB.prepare(
+      "SELECT id,content,created_at FROM eve_ai_memories WHERE account_id=? ORDER BY created_at DESC LIMIT 30"
+    ).bind(account.id).all();
+    const memories = (memoriesResult.results || []).map(row => ({
+      id: row.id, content: row.content, createdAt: Number(row.created_at)
+    }));
+
+    if (conversationId) {
+      const conversation = await env.DB.prepare(
+        "SELECT id,title,created_at,updated_at FROM eve_ai_conversations WHERE id=? AND account_id=? LIMIT 1"
+      ).bind(conversationId, account.id).first();
+      if (!conversation) return Response.json({ error: "That conversation was not found." }, { status: 404 });
+      return Response.json({
+        conversation: { id: conversation.id, title: conversation.title, createdAt: conversation.created_at, updatedAt: conversation.updated_at },
+        messages: await getMessages(env.DB, account.id, conversationId),
+        memories, providers: providerStatuses
+      }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    const conversationsResult = await env.DB.prepare(
+      "SELECT id,title,created_at,updated_at FROM eve_ai_conversations WHERE account_id=? ORDER BY updated_at DESC LIMIT 20"
+    ).bind(account.id).all();
+    return Response.json({
+      conversations: (conversationsResult.results || []).map(row => ({
+        id: row.id, title: row.title, createdAt: Number(row.created_at), updatedAt: Number(row.updated_at)
+      })),
+      memories, providers: providerStatuses
+    }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return Response.json({ error: "Eve Intelligence could not load your account conversation." }, { status: 503 });
+  }
+}
+
+export async function POST(request) {
+  try {
+    requireSameOrigin(request);
+    const contentLength = Number(request.headers.get("content-length") || 0);
+    if (contentLength > MAX_BODY_BYTES) return Response.json({ error: "Message is too large." }, { status: 413 });
+
+    const { env } = getCloudflareContext();
+    if (!await accountSchemaReady(env.DB)) {
+      return Response.json({ error: "The Evechain account service is unavailable." }, { status: 503 });
+    }
+    const account = await getAccountFromRequest(env.DB, request);
+    if (!account) return Response.json({ error: "Sign in to Evechain to use Eve Intelligence." }, { status: 401 });
+    if (!await aiSchemaReady(env.DB)) {
+      return Response.json({ error: "Eve Intelligence storage is not ready. Apply migration 0009_eve_ai.sql." }, { status: 503 });
+    }
+
+    let body;
+    try {
+      const raw = await request.text();
+      if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return Response.json({ error: "Message is too large." }, { status: 413 });
+      body = JSON.parse(raw);
+    } catch {
+      return Response.json({ error: "The message could not be read." }, { status: 400 });
+    }
+
+    const message = cleanText(body?.message);
+    if (message.length < 1 || message.length > MAX_MESSAGE_LENGTH) {
+      return Response.json({ error: "Enter a message between 1 and 4,000 characters." }, { status: 400 });
+    }
+
+    const rate = await env.DB.prepare(
+      "SELECT COUNT(*) AS count FROM eve_ai_messages WHERE account_id=? AND role='user' AND created_at>?"
+    ).bind(account.id, Date.now() - 60_000).first();
+    if (Number(rate?.count || 0) >= 12) {
+      return Response.json({ error: "You have sent several messages in a short period. Please try again shortly." }, { status: 429 });
+    }
+
+    const now = Date.now();
+    let conversationId = cleanText(body?.conversationId, 80);
+    let conversation = conversationId
+      ? await env.DB.prepare("SELECT id,title FROM eve_ai_conversations WHERE id=? AND account_id=? LIMIT 1")
+          .bind(conversationId, account.id).first()
+      : null;
+    if (conversationId && !conversation) {
+      return Response.json({ error: "That conversation is no longer available. Start a new chat." }, { status: 404 });
+    }
+    if (!conversation) {
+      conversationId = crypto.randomUUID();
+      const title = message.slice(0, 64) || "New conversation";
+      await env.DB.prepare(
+        "INSERT INTO eve_ai_conversations(id,account_id,title,created_at,updated_at) VALUES(?,?,?,?,?)"
+      ).bind(conversationId, account.id, title, now, now).run();
+      conversation = { id: conversationId, title };
+    }
+
+    await saveMessage(env.DB, { id: crypto.randomUUID(), conversationId, accountId: account.id, role: "user", content: message, now });
+
+    const remember = message.match(/^remember\s*:\s*([\s\S]+)$/i);
+    const forget = message.match(/^forget\s*:\s*([\s\S]+)$/i);
+    let assistantText = "";
+    let provider = "local";
+    let model = "eve-memory";
+    let fallback = false;
+
+    if (remember?.[1]) {
+      const content = cleanText(remember[1], 800);
+      if (content.length < 3) return Response.json({ error: "Add a little more detail after “Remember:”." }, { status: 400 });
+      await env.DB.prepare(
+        "INSERT OR IGNORE INTO eve_ai_memories(id,account_id,content,created_at,updated_at) VALUES(?,?,?,?,?)"
+      ).bind(crypto.randomUUID(), account.id, content, now, now).run();
+      assistantText = "I’ll keep that in mind in future Eve conversations on this account.";
+    } else if (forget?.[1]) {
+      const requested = cleanText(forget[1], 800).toLocaleLowerCase();
+      const saved = await env.DB.prepare("SELECT id,content FROM eve_ai_memories WHERE account_id=?").bind(account.id).all();
+      const matches = (saved.results || []).filter(row =>
+        String(row.content || "").toLocaleLowerCase() === requested ||
+        String(row.content || "").toLocaleLowerCase().includes(requested)
+      );
+      for (const row of matches) {
+        await env.DB.prepare("DELETE FROM eve_ai_memories WHERE id=? AND account_id=?").bind(row.id, account.id).run();
+      }
+      assistantText = matches.length
+        ? "I’ve removed the matching saved preference from Eve’s account memory."
+        : "I couldn’t find a saved memory matching that description. Nothing was changed.";
+    } else {
+      const [memoryRows, historyRows] = await Promise.all([
+        env.DB.prepare("SELECT content FROM eve_ai_memories WHERE account_id=? ORDER BY created_at DESC LIMIT 30").bind(account.id).all(),
+        env.DB.prepare(
+          "SELECT role,content FROM eve_ai_messages WHERE account_id=? AND conversation_id=? " +
+          "ORDER BY created_at DESC LIMIT ?"
+        ).bind(account.id, conversationId, HISTORY_LIMIT).all()
+      ]);
+      const memories = (memoryRows.results || []).map(row => row.content);
+      const messages = (historyRows.results || []).reverse().map(row => ({ role: row.role, content: row.content }));
+      const knowledge = getKnowledgeAnswer(message);
+      const systemPrompt = buildEveSystemPrompt({
+        memories,
+        extraContext: knowledge ? knowledge.title + "\n" + knowledge.body : ""
+      });
+      const result = await runEveAI({ env, db: env.DB, systemPrompt, messages });
+      if (result.ok) {
+        assistantText = result.answer;
+        provider = result.provider;
+        model = result.model;
+        fallback = result.fallback;
+      } else {
+        assistantText = localFallback(message, knowledge);
+        fallback = true;
+      }
+    }
+
+    await saveMessage(env.DB, {
+      id: crypto.randomUUID(), conversationId, accountId: account.id,
+      role: "assistant", content: assistantText, provider, model, now: Date.now()
+    });
+    await env.DB.prepare("UPDATE eve_ai_conversations SET updated_at=? WHERE id=? AND account_id=?")
+      .bind(Date.now(), conversationId, account.id).run();
+
+    return Response.json({
+      conversationId, answer: assistantText, provider, model, fallback,
+      providers: getEveAiStatus(env)
+    }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    const status = Number(error?.status) || 503;
+    return Response.json({
+      error: status >= 400 && status < 500 ? error.message : "Eve could not complete this response. Please try again."
+    }, { status: status >= 400 && status < 500 ? status : 503 });
+  }
+}
