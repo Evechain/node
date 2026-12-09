@@ -18,7 +18,7 @@ const required = [
   "app/api/account/verify/email/route.js", "app/api/account/verify/phone/route.js", "app/api/account/verify/complete/route.js",
   "app/api/account/telegram/webhook/route.js", "app/api/account/oauth/[provider]/route.js", "app/api/account/oauth/[provider]/callback/route.js",
   "app/api/deployment/capabilities/route.js", "app/api/deployments/route.js", "app/api/deployments/[id]/route.js", "app/api/providers/route.js",
-  "app/api/providers/[provider]/inspect/route.js", "app/api/providers/[provider]/connection/route.js", "app/api/providers/kaggle/session/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/live/route.js",
+  "app/api/providers/[provider]/inspect/route.js", "app/api/providers/[provider]/connection/route.js", "app/api/providers/kaggle/session/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/live/route.js",
   "lib/account-auth.mjs", "lib/provider-connections.mjs", "lib/account-integrations.mjs", "lib/vps-recommendations.mjs", "lib/free-compute-catalog.mjs",
   "lib/cloud-provider-helpers.mjs", "lib/cloud-providers-extra.mjs", "migrations/0002_accounts.sql",
   "migrations/0003_account_identity_verification.sql", "migrations/0004_persistent_provider_connections.sql", "migrations/0005_account_owned_deployments.sql", "public/evechain-mark.svg", "tsconfig.json"
@@ -185,7 +185,10 @@ test("provider connections are visible in the workspace, restorable and manually
   assert.match(header, /role={menuOpen \? "dialog" : undefined}/);
   assert.ok(header.includes("keepFocusInside"));
   assert.ok(header.includes("getClientRects"));
-  assert.ok(header.includes("previousFocus?.isConnected"));\n  assert.match(header, /ref={sidebarRef}/);\n  assert.match(header, /ref={closeButtonRef}/);\n  assert.match(header, /ref={menuButtonRef}/);
+  assert.ok(header.includes("previousFocus?.isConnected"));
+  assert.match(header, /ref={sidebarRef}/);
+  assert.match(header, /ref={closeButtonRef}/);
+  assert.match(header, /ref={menuButtonRef}/);
   const navigationCss = await fs.readFile(path.join(root, "app/globals.css"), "utf8");
   assert.match(navigationCss, /\.eve-nav-link\.is-active/);
   assert.match(navigationCss, /\.eve-create-link/);
