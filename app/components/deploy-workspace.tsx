@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
-  AlertCircle,
   ArrowRight,
   ArrowUpRight,
   CheckCircle2,
@@ -19,6 +18,7 @@ import {
 } from "lucide-react";
 import ProviderLogo from "./provider-logo";
 import DeployWizard from "./deploy-wizard";
+import OperationOverlay from "./operation-overlay";
 
 type Provider = {
   id: string;
@@ -321,7 +321,21 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
   ];
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] min-w-0 px-4 pb-8 pt-4 sm:px-7 sm:pt-7 lg:px-10">
+    <>
+      <OperationOverlay
+        status={creatingDeployment || checkingProvider ? "running" : launchError || error ? "error" : null}
+        title={creatingDeployment ? "Creating your node server" : checkingProvider ? "Checking provider readiness" : launchError ? "Node operation failed" : "Live data unavailable"}
+        message={creatingDeployment
+          ? "Evechain has sent the server request to your connected provider and is waiting for its response."
+          : checkingProvider
+            ? "Checking account access, available regions, machine plans and node launch requirements."
+            : launchError || error}
+        onDismiss={() => {
+          if (launchError) setLaunchError("");
+          else if (error) setError("");
+        }}
+      />
+      <div className="mx-auto w-full max-w-[1440px] min-w-0 px-4 pb-8 pt-4 sm:px-7 sm:pt-7 lg:px-10">
       <header className="relative mb-5 overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800 px-5 py-6 text-white shadow-lg shadow-slate-950/10 sm:mb-6 sm:px-8 sm:py-8">
         <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-blue-500/20 blur-3xl" aria-hidden="true"/>
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
@@ -350,14 +364,6 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
           </div>
         </div>
       </header>
-
-      {error ? (
-        <div className="mb-5 flex min-w-0 items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200" role="alert">
-          <AlertCircle size={16} className="mt-0.5 shrink-0"/>
-          <div className="min-w-0 flex-1"><p className="font-semibold">Live data unavailable</p><p className="mt-1 break-words">{error}</p></div>
-          <button type="button" onClick={() => void loadWorkspace(true)} className="min-h-8 shrink-0 px-1 font-semibold underline underline-offset-2">Retry</button>
-        </div>
-      ) : null}
 
       <section className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Deployment overview">
         {metrics.map(item => {
@@ -510,10 +516,6 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
         </aside>
       </div>
 
-      {launchError ? (
-        <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200" role="alert">{launchError}</div>
-      ) : null}
-
       {launchResult ? (
         <section className="mt-4 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5" aria-live="polite">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -633,6 +635,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
         <span>{updatedAt ? "Updated " + timeLabel(updatedAt) : "Waiting for live data"}</span>
         <span className="inline-flex items-center gap-1.5"><Activity size={11}/> Auto-refresh · 20s</span>
       </footer>
-    </div>
+      </div>
+    </>
   );
 }
