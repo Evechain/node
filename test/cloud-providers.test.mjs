@@ -327,6 +327,28 @@ test("Daytona v2 project keys authenticate against the v2 API and create Linux s
   }
 });
 
+test("Daytona refuses masked project-key prefixes before making an API request", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return Response.json({ message: "should not be requested" }, { status: 500 });
+  };
+  try {
+    await assert.rejects(
+      inspectProvider("daytona", "dtn_abcd123456789012345678..."),
+      error => {
+        assert.match(error.message, /masked Daytona key-list prefix/);
+        assert.match(error.message, /one-time Project API Key creation dialog/);
+        return true;
+      }
+    );
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Daytona v2 falls back to the sandbox API when current-key introspection rejects the request", async () => {
   const originalFetch = globalThis.fetch;
   const token = "dtn_test_key_introspection_unauthorized_but_sandbox_ok";
@@ -371,7 +393,7 @@ test("Daytona v2 falls back to the sandbox API when current-key introspection re
     assert.equal(result.account.sandboxAccess, true);
     assert.equal(result.snapshots.length, 1);
     assert.equal(result.snapshots[0].snapshot, "ubuntu:24.04");
-    assert.ok(calls.filter(call => call.path === "/api-keys/current").length >= 2);
+    assert.equal(calls.filter(call => call.path === "/api-keys/current").length, 1);
     assert.ok(calls.some(call => call.path === "/sandboxes/search"));
   } finally {
     globalThis.fetch = originalFetch;
@@ -431,6 +453,11 @@ test("Daytona v2 reports credentials rejected by both introspection and sandbox 
         assert.equal(error.status, 401);
         assert.match(error.message, /rejected this project key on both \/api-keys\/current and \/sandboxes\/search/);
         assert.match(error.message, /not a permission-scope failure/);
+        assert.match(error.message, /Evechain request diagnostics: HTTPS host api\\.daytona\\.com/);
+        assert.match(error.message, /Authorization Bearer header attached/);
+        assert.match(error.message, /credential type v2-project/);
+        assert.match(error.message, /prefix check passed/);
+        assert.match(error.message, /ellipsis\\/mask not detected/);
         return true;
       }
     );
