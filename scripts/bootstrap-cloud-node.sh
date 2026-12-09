@@ -76,21 +76,22 @@ install -d -m 0755 /opt/evechain
 install -d -o evechain -g evechain -m 0700 /var/lib/evechain-node-console
 install -d -m 0750 /etc/evechain/beta
 
-curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
-export PATH="/root/.cargo/bin:$PATH"
-rustup component add rustfmt
+sudo -u evechain env HOME=/var/lib/evechain /bin/bash -lc \
+  "curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable && /var/lib/evechain/.cargo/bin/rustup component add rustfmt"
 
 post_status building_core "Fetching pinned Evechain Core and building the production node binary."
 git clone --filter=blob:none https://github.com/Evechain/core.git /opt/evechain/core
 git -C /opt/evechain/core checkout --detach "$CORE_COMMIT"
 git clone --filter=blob:none https://github.com/Evechain/node.git /opt/evechain/node
 git -C /opt/evechain/node checkout --detach "$NODE_AGENT_COMMIT"
+chown -R evechain:evechain /opt/evechain/core /opt/evechain/node
 
-cd /opt/evechain/node
-EVECHAIN_CORE_PATH=/opt/evechain/core node scripts/build-core.mjs
+sudo -u evechain env \
+  HOME=/var/lib/evechain \
+  PATH="/var/lib/evechain/.cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  EVECHAIN_CORE_PATH=/opt/evechain/core \
+  /usr/bin/node /opt/evechain/node/scripts/build-core.mjs
 test -x /opt/evechain/core/target/release/evechain-node
-chown -R root:root /opt/evechain/core /opt/evechain/node
-chmod -R a+rX /opt/evechain/core /opt/evechain/node
 
 post_status installing_node_agent "Installing the secured Evechain Node Agent and TLS reverse proxy."
 PUBLIC_IPV4="$(curl -4 --silent --show-error --fail --max-time 15 https://api.ipify.org || true)"
@@ -141,6 +142,7 @@ User=evechain
 Group=evechain
 WorkingDirectory=/opt/evechain/node
 Environment=NODE_ENV=production
+Environment=GIT_OPTIONAL_LOCKS=0
 EnvironmentFile=/etc/evechain/node-console.env
 Environment=EVECHAIN_CORE_PATH=/opt/evechain/core
 Environment=EVECHAIN_NODE_DATA_DIR=/var/lib/evechain-node-console
@@ -222,6 +224,10 @@ if [[ -n "$BETA_NETWORK_ID" && -f /etc/evechain/beta/genesis.json ]]; then
     EVECHAIN_NODE_PUBLIC_HOST="$PUBLIC_IPV4" \
     EVECHAIN_NODE_PUBLIC_API_URL="https://$PUBLIC_IPV4:9443" \
     EVECHAIN_DEPLOYMENT_ID="$DEPLOYMENT_ID" \
+    EVECHAIN_BETA_NETWORK_ID="$BETA_NETWORK_ID" \
+    EVECHAIN_BETA_GENESIS_FILE=/etc/evechain/beta/genesis.json \
+    EVECHAIN_BETA_GENESIS_COMMITMENT="$BETA_GENESIS_COMMITMENT" \
+    EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE=/etc/evechain/beta/bootstrap-peers.json \
     /usr/bin/node /opt/evechain/node/scripts/bootstrap-beta-node.mjs
   post_status waiting_for_sync "The non-signing Beta node has started. Waiting for its live network health and synchronization."
   sleep 8
