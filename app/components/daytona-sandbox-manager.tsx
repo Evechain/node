@@ -47,10 +47,14 @@ function sandboxState(status: string) {
 
 export default function DaytonaSandboxManager({
   initialSandboxes = [],
-  initialSnapshots = []
+  initialSnapshots = [],
+  apiVersion = "v0",
+  imageCatalogError = null
 }: {
   initialSandboxes?: DaytonaSandbox[];
   initialSnapshots?: DaytonaSnapshot[];
+  apiVersion?: "v0" | "v2";
+  imageCatalogError?: string | null;
 }) {
   const [sandboxes, setSandboxes] = useState<DaytonaSandbox[]>(initialSandboxes);
   const [snapshots, setSnapshots] = useState<DaytonaSnapshot[]>(initialSnapshots);
@@ -166,7 +170,7 @@ export default function DaytonaSandboxManager({
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[.15em] text-blue-700">Daytona compute</p>
           <h4 id="daytona-sandboxes-title" className="mt-1 text-base font-semibold text-slate-950">Persistent Linux VMs</h4>
-          <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600">Create an actual Linux VM from Daytona's published VM snapshots for shell access, dependency installation, repository builds and development workloads.</p>
+          <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600">{apiVersion === "v2" ? "Create a persistent Linux sandbox from a ready Daytona v2 image for shell access, dependency installation, repository builds and development workloads." : "Create an actual Linux VM from Daytona's published VM snapshots for shell access, dependency installation, repository builds and development workloads."}</p>
         </div>
         <a href="https://app.daytona.com" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-blue-700">Daytona dashboard <ExternalLink size={12}/></a>
       </div>
@@ -178,7 +182,7 @@ export default function DaytonaSandboxManager({
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1.5">
-          <span className="text-xs font-semibold text-slate-800">Available Linux VM snapshot</span>
+          <span className="text-xs font-semibold text-slate-800">{apiVersion === "v2" ? "Available Linux boot image" : "Available Linux VM snapshot"}</span>
           <select
             value={selectedSnapshotId}
             onChange={event => {
@@ -191,10 +195,10 @@ export default function DaytonaSandboxManager({
           >
             {snapshots.map(item => <option key={item.id} value={item.id}>{item.name} · {item.snapshot}</option>)}
           </select>
-          {selectedSnapshot ? <span className="text-[10px] text-slate-500">{selectedSnapshot.cpu ?? "—"} vCPU · {selectedSnapshot.memoryGb ?? "—"} GiB RAM · {selectedSnapshot.diskGb ?? "—"} GiB disk</span> : null}
+          {selectedSnapshot ? <span className="text-[10px] text-slate-500">{apiVersion === "v2" ? "Daytona allocates resources according to your project defaults and available quota." : (selectedSnapshot.cpu ?? "—") + " vCPU · " + (selectedSnapshot.memoryGb ?? "—") + " GiB RAM · " + (selectedSnapshot.diskGb ?? "—") + " GiB disk"}</span> : null}
         </label>
         <label className="grid gap-1.5">
-          <span className="text-xs font-semibold text-slate-800">Region for this snapshot</span>
+          <span className="text-xs font-semibold text-slate-800">{apiVersion === "v2" ? "Region for this image" : "Region for this snapshot"}</span>
           <select
             value={selectedRegion?.id || ""}
             onChange={event => setTargetRegion(event.target.value)}
@@ -209,6 +213,8 @@ export default function DaytonaSandboxManager({
           <p className="text-[10px] leading-5 text-slate-500">
             {snapshots.length
               ? "Evechain will create the selected snapshot in " + (selectedRegion?.name || selectedRegion?.id || "the selected region") + "."
+              : apiVersion === "v2"
+              ? "No ready Linux boot image is currently available in your Daytona project."
               : "No active Linux VM snapshot is currently available in your Daytona organization's listed regions."}
           </p>
           <button type="button" disabled={Boolean(busy) || !acknowledgeUsage || !selectedSnapshot || !selectedRegion} onClick={() => void act("createSandbox")} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
@@ -217,8 +223,11 @@ export default function DaytonaSandboxManager({
           </button>
         </div>
       </div>
+      {imageCatalogError ? <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-3 text-[11px] leading-5 text-amber-900">{imageCatalogError}</div> : null}
       {snapshots.length === 0 ? <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-3 text-[11px] leading-5 text-amber-900">
-        Daytona is not reporting an active Linux VM snapshot in a region where this organization has Linux VM sandbox-class quota. Check the <a className="font-semibold underline" href="https://app.daytona.io" target="_blank" rel="noreferrer">Daytona dashboard</a> under Snapshots and Limits. Linux VM quota is separate from container quota; Evechain will not retry with an unavailable snapshot or guess a region.
+        {apiVersion === "v2"
+          ? <>Daytona v2 did not return a ready Linux image this project can use. In the Daytona project, confirm that a platform Linux image is available and grant this key <strong>read:images</strong>. Check the <a className="font-semibold underline" href="https://app.daytona.com" target="_blank" rel="noreferrer">Daytona dashboard</a>.</>
+          : <>Daytona is not reporting an active Linux VM snapshot in a region where this organization has Linux VM sandbox-class quota. Check the <a className="font-semibold underline" href="https://app.daytona.io" target="_blank" rel="noreferrer">Daytona dashboard</a> under Snapshots and Limits. Linux VM quota is separate from container quota; Evechain will not retry with an unavailable snapshot or guess a region.</>}
       </div> : null}
       <label className="mt-3 flex items-start gap-2 text-[11px] leading-5 text-slate-600">
         <input type="checkbox" checked={acknowledgeUsage} onChange={event => setAcknowledgeUsage(event.target.checked)} disabled={Boolean(busy)} className="mt-1 size-4 rounded border-slate-300"/>
