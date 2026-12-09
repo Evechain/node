@@ -85,7 +85,10 @@ export default function SiteHeader({ account }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
-  const [connectedProviders, setConnectedProviders] = useState<{id:string;name:string}[]>([]);\n  const sidebarRef = useRef<HTMLElement | null>(null);\n  const closeButtonRef = useRef<HTMLButtonElement | null>(null);\n  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [connectedProviders, setConnectedProviders] = useState<{id:string;name:string}[]>([]);
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const pageTitle = useMemo(() => {
     const match = Object.entries(pageNames).find(([href]) => isActive(pathname, href));
     return match?.[1] || "Workspace";
