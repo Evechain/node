@@ -113,7 +113,7 @@ export default function DashboardPanel() {
               <div className="flex flex-wrap items-center gap-3">
                 <Link href={"/deploy?provider=" + encodeURIComponent(provider.id) + "#provider-connection"} className="text-xs font-semibold text-slate-600 hover:text-slate-950">Manage account</Link>
                 <Link href={"/deployments?provider=" + encodeURIComponent(provider.id)} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-slate-950 px-3 text-xs font-semibold text-white hover:bg-slate-800">
-                  {provider.catalogMode === "notebooks" ? "View compute" : "Run a node"} <ArrowRight size={13}/>
+                  Run a node <ArrowRight size={13}/>
                 </Link>
               </div>
             </article>)}
