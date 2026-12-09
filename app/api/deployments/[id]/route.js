@@ -27,9 +27,13 @@ function progressFor(status) {
     verifying_beta_network: 74,
     creating_node_identity: 80,
     configuring_rpc: 87,
+    waiting_for_beta_trust: 82,
     starting_node: 93,
     waiting_for_sync: 97,
-    ready: 100
+    ready: 100,
+    failed: 0,
+    cleanup_required: 0,
+    deleted: 0
   })[status] ?? 0;
 }
 
