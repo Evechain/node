@@ -1183,3 +1183,322 @@ html.dark .eve-intelligence-thinking-hint { color: #718096; }
   .eve-intelligence-submit { transition: none; }
   .eve-intelligence-thinking svg { animation: none !important; }
 }
+
+
+/* Evechain workspace navigation */
+.eve-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 80;
+  display: flex;
+  width: 252px;
+  flex-direction: column;
+  border-right: 1px solid #e5eaf0;
+  background: #fff;
+  box-shadow: 8px 0 30px rgb(15 23 42 / .025);
+  transform: translateX(-105%);
+  transition: transform .22s cubic-bezier(.2,.7,.25,1);
+}
+.eve-sidebar.is-open { transform: translateX(0); }
+.eve-sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  border: 0;
+  background: rgb(12 18 28 / .48);
+  backdrop-filter: blur(4px);
+}
+.eve-sidebar-backdrop.is-open { display: block; }
+.eve-sidebar-brand {
+  min-height: 72px;
+  padding: 0 20px;
+  border-bottom: 1px solid #edf0f3;
+}
+.eve-brand { display: inline-flex; min-width: 0; align-items: center; gap: 10px; }
+.eve-brand-mark {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  border: 1px solid #202c3c;
+  border-radius: 10px;
+  background: #111b29;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .09);
+}
+.eve-brand-mark img { width: 22px; height: 22px; object-fit: contain; }
+.eve-brand-type { display: grid; gap: 4px; line-height: 1; }
+.eve-brand-type strong {
+  color: #172033;
+  font-family: "DM Sans Variable","Inter Variable",sans-serif;
+  font-size: 16px;
+  font-weight: 750;
+  letter-spacing: -.055em;
+}
+.eve-brand-type small { color: #8491a2; font-size: 8px; font-weight: 750; letter-spacing: .13em; }
+.eve-sidebar-scroll { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 18px 13px 18px; }
+.eve-create-link {
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #1b293b;
+  border-radius: 12px;
+  background: #111b29;
+  padding: 0 11px;
+  color: #fff;
+  text-decoration: none;
+  box-shadow: 0 3px 9px rgb(15 23 42 / .09);
+  transition: background .16s ease, border-color .16s ease, transform .16s ease;
+}
+.eve-create-link:hover { border-color: #2e4058; background: #1a293c; outline: none; }
+.eve-create-link:active { transform: translateY(1px); }
+.eve-create-icon { display: grid; width: 32px; height: 32px; flex: 0 0 32px; place-items: center; border: 1px solid rgb(255 255 255 / .13); border-radius: 9px; background: rgb(255 255 255 / .08); color: #dbeafe; }
+.eve-create-link > span:nth-child(2) { display: grid; min-width: 0; flex: 1; gap: 4px; }
+.eve-create-link strong { font-size: 11px; font-weight: 700; letter-spacing: -.01em; }
+.eve-create-link small { color: #aebacc; font-size: 9px; }
+.eve-create-arrow { color: #aebacc; }
+.eve-nav-group { margin-top: 25px; animation: none !important; }
+.eve-nav-label {
+  margin: 0 10px 8px;
+  color: #8793a3;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .105em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+.eve-nav-list { display: grid; gap: 3px; }
+.eve-nav-link {
+  position: relative;
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 0 10px;
+  color: #5f6d7e;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 590;
+  text-decoration: none;
+  transition: color .15s ease, background .15s ease, border-color .15s ease;
+}
+.eve-nav-link:hover { color: #1f2b3b; background: #f4f6f8; outline: none; }
+.eve-nav-link:focus-visible { outline: 3px solid rgb(37 99 235 / .22); outline-offset: 2px; }
+.eve-nav-icon { display: grid; width: 27px; height: 27px; flex: 0 0 27px; place-items: center; color: #788698; }
+.eve-nav-link.is-active {
+  border-color: #dce8f7;
+  background: #edf4fc;
+  color: #173e70;
+  font-weight: 700;
+}
+.eve-nav-link.is-active::before {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: -1px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: #2f72c9;
+  content: "";
+}
+.eve-nav-link.is-active .eve-nav-icon { color: #245b9d; }
+.eve-nav-text { min-width: 0; flex: 1; }
+.eve-nav-count {
+  display: inline-grid;
+  min-width: 21px;
+  height: 20px;
+  place-items: center;
+  border: 1px solid #e3e8ef;
+  border-radius: 6px;
+  background: #fff;
+  padding: 0 5px;
+  color: #64748b;
+  font-size: 9px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.eve-sidebar-bottom { padding: 10px 13px max(14px,env(safe-area-inset-bottom)); border-top: 1px solid #edf0f3; }
+.eve-utility-link {
+  display: flex;
+  min-height: 39px;
+  align-items: center;
+  gap: 10px;
+  border-radius: 9px;
+  padding: 0 11px;
+  color: #687689;
+  font-size: 10px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.eve-utility-link:hover,.eve-utility-link.is-active { color: #1d4e83; background: #f1f5f9; }
+.eve-account-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  margin-top: 9px;
+  border-top: 1px solid #edf0f3;
+  padding: 12px 3px 0;
+}
+.eve-account-avatar {
+  display: grid;
+  width: 33px;
+  height: 33px;
+  flex: 0 0 33px;
+  place-items: center;
+  border: 1px solid #dce5ef;
+  border-radius: 10px;
+  background: #edf3fa;
+  color: #294d76;
+  font-size: 11px;
+  font-weight: 800;
+}
+.eve-account-copy { display: grid; min-width: 0; flex: 1; gap: 4px; }
+.eve-account-copy strong { overflow: hidden; color: #263346; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.eve-account-copy small { overflow: hidden; color: #8793a3; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.eve-signout { width: 31px; height: 31px; flex: 0 0 31px; border: 1px solid transparent; border-radius: 9px; color: #8290a2; }
+.eve-signout:hover { border-color: #fee2e2; color: #b4233b; background: #fff5f5; }
+
+.eve-topbar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 252px;
+  z-index: 60;
+  display: flex;
+  height: 66px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid #e8edf2;
+  background: rgb(255 255 255 / .94);
+  padding: 0 27px;
+  backdrop-filter: blur(18px) saturate(150%);
+}
+.eve-topbar-context { display: flex; min-width: 0; align-items: center; gap: 12px; }
+.eve-breadcrumb { display: flex; min-width: 0; align-items: center; gap: 9px; color: #8793a3; font-size: 10px; }
+.eve-breadcrumb strong { overflow: hidden; color: #253246; font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.eve-breadcrumb-divider { color: #c3cbd5; font-size: 13px; }
+.eve-global-search {
+  display: flex;
+  width: min(390px,40vw);
+  min-width: 190px;
+  min-height: 38px;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #e3e8ee;
+  border-radius: 10px;
+  background: #f8fafb;
+  padding: 0 10px;
+  color: #7d8a9b;
+  font-size: 10px;
+  text-decoration: none;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.eve-global-search:hover { border-color: #cbd5df; background: #fff; outline: none; }
+.eve-global-search:focus-visible { border-color: #8eb3df; box-shadow: 0 0 0 3px rgb(37 99 235 / .1); outline: none; }
+.eve-global-search > span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eve-global-search kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid #e1e6ed;
+  border-radius: 5px;
+  background: #fff;
+  padding: 3px 5px;
+  color: #8491a2;
+  font-family: inherit;
+  font-size: 9px;
+}
+.eve-topbar-account {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 5px 7px;
+  color: #8793a3;
+  text-decoration: none;
+  transition: background .15s ease,border-color .15s ease;
+}
+.eve-topbar-account:hover { border-color: #e7ebf0; background: #f8fafc; }
+.eve-topbar-account-copy { display: grid; min-width: 0; gap: 3px; }
+.eve-topbar-account-copy strong { overflow: hidden; max-width: 150px; color: #263346; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.eve-topbar-account-copy small { color: #8b97a7; font-size: 9px; }
+.eve-mobile-brand,.eve-mobile-menu,.eve-mobile-close { display: none; }
+.app-main-content { min-width: 0; margin-left: 252px; padding-top: 66px; }
+
+html.dark .eve-sidebar { border-color: #273344; background: #101824; box-shadow: 8px 0 32px rgb(0 0 0 / .12); }
+html.dark .eve-sidebar-brand,html.dark .eve-sidebar-bottom,html.dark .eve-account-row { border-color: #273344; }
+html.dark .eve-brand-type strong { color: #f1f5f9; }
+html.dark .eve-brand-type small,.eve-brand-type small { color: #8797ab; }
+html.dark .eve-create-link { border-color: #34445a; background: #192638; }
+html.dark .eve-create-link:hover { background: #22334a; }
+html.dark .eve-create-icon { border-color: #42536a; background: #25364b; }
+html.dark .eve-nav-label { color: #8291a5; }
+html.dark .eve-nav-link { color: #a6b3c4; }
+html.dark .eve-nav-link:hover { color: #f1f5f9; background: #1a2737; }
+html.dark .eve-nav-link.is-active { border-color: #2d4a6a; background: #192d43; color: #c2ddfb; }
+html.dark .eve-nav-link.is-active .eve-nav-icon { color: #a9d0ff; }
+html.dark .eve-nav-count { border-color: #344458; background: #1a2635; color: #c1ccda; }
+html.dark .eve-utility-link { color: #a1afc1; }
+html.dark .eve-utility-link:hover,html.dark .eve-utility-link.is-active { color: #d5e7fb; background: #1b2a3b; }
+html.dark .eve-account-avatar { border-color: #3b4c62; background: #20334a; color: #c7dff9; }
+html.dark .eve-account-copy strong,html.dark .eve-topbar-account-copy strong { color: #e5edf7; }
+html.dark .eve-topbar { border-color: #273344; background: rgb(16 24 36 / .94); }
+html.dark .eve-breadcrumb strong { color: #e3ebf5; }
+html.dark .eve-breadcrumb-divider { color: #526174; }
+html.dark .eve-global-search { border-color: #314055; background: #151f2d; color: #a5b3c5; }
+html.dark .eve-global-search:hover { border-color: #53657c; background: #1a2737; }
+html.dark .eve-global-search kbd { border-color: #394a5f; background: #111925; color: #9caabd; }
+html.dark .eve-topbar-account:hover { border-color: #35465b; background: #182536; }
+
+@media (min-width: 1100px) {
+  .eve-sidebar { transform: none; }
+  .eve-sidebar-backdrop { display: none !important; }
+  .eve-mobile-brand,.eve-mobile-menu,.eve-mobile-close { display: none !important; }
+}
+@media (max-width: 1099px) {
+  .app-main-content { margin-left: 0; }
+  .eve-topbar { left: 0; padding: 0 20px; }
+  .eve-mobile-menu { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border: 1px solid #e3e8ee; border-radius: 9px; background: #fff; color: #4b5a6d; }
+  .eve-mobile-close { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid #e3e8ee; border-radius: 9px; background: transparent; color: #526174; }
+  .eve-mobile-brand { display: inline-flex; min-width: 0; align-items: center; text-decoration: none; }
+  .eve-mobile-brand .eve-brand-mark { width: 32px; height: 32px; flex-basis: 32px; }
+  .eve-mobile-brand .eve-brand-mark img { width: 20px; height: 20px; }
+  .eve-mobile-brand .eve-brand-type strong { font-size: 14px; }
+  .eve-mobile-brand .eve-brand-type small { font-size: 7px; }
+  .eve-breadcrumb { display: none; }
+  .eve-sidebar { width: min(310px,88vw); transform: translateX(-105%); }
+  .eve-sidebar.is-open { transform: translateX(0); box-shadow: 20px 0 58px rgb(15 23 42 / .16); }
+  .eve-sidebar-backdrop.is-open { display: block; }
+  html.dark .eve-mobile-menu,html.dark .eve-mobile-close { border-color: #39495e; background: #151f2d; color: #d2dce8; }
+}
+@media (max-width: 639px) {
+  .eve-topbar { height: 62px; gap: 9px; padding: 0 12px; }
+  .app-main-content { padding-top: 62px; }
+  .eve-topbar-context { gap: 8px; }
+  .eve-global-search { width: 38px; min-width: 38px; height: 37px; min-height: 37px; justify-content: center; padding: 0; }
+  .eve-global-search > span,.eve-global-search kbd { display: none; }
+  .eve-global-search svg { width: 17px; height: 17px; }
+  .eve-topbar-account { gap: 0; padding: 2px; }
+  .eve-topbar-account-copy,.eve-topbar-account > svg:last-child { display: none; }
+  .eve-topbar-account .eve-account-avatar { width: 31px; height: 31px; flex-basis: 31px; }
+  .eve-sidebar-brand { min-height: 66px; padding: 0 17px; }
+  .eve-sidebar-scroll { padding-top: 14px; }
+}
+@media (max-width: 370px) {
+  .eve-mobile-brand .eve-brand-type small { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eve-sidebar,.eve-sidebar-backdrop,.eve-nav-link,.eve-create-link,.eve-global-search,.eve-topbar-account {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+html.reduce-motion .eve-sidebar,html.reduce-motion .eve-sidebar-backdrop { animation: none !important; transition: none !important; }
