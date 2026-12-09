@@ -302,13 +302,13 @@ export default function DeployWizard() {
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
             <div className="flex items-center gap-2"><Info size={17} className="text-blue-700"/><h3 className="text-sm font-semibold text-slate-950">Before you continue</h3></div>
-            <p className="mt-3 text-xs leading-6 text-slate-600">Create a credential with read-only account, region and server-catalogue permissions. Do not share your main account password or keys with anyone.</p>
+            <p className="mt-3 text-xs leading-6 text-slate-600">{selected?.id === "daytona" ? "Create a restricted project API key with read:sandboxes, write:sandboxes, delete:sandboxes and read:images. These permissions let Evechain list, create, resume, stop and delete sandboxes and select a published Linux image in this Daytona project." : "Create a credential with only the minimum account, region and server-catalogue permissions this provider requires. Do not share your main account password or keys with anyone."}</p>
             <Link href="/guide" className="mt-4 inline-flex min-h-9 items-center gap-2 text-xs font-semibold text-blue-700 hover:text-blue-900">Read the setup guide <ExternalLink size={13}/></Link>
           </section>
 
           {!canProvision ? <div className="flex items-start gap-3 rounded-xl bg-amber-50 p-4" role="status">
             <AlertCircle size={17} className="mt-0.5 shrink-0 text-amber-700"/>
-            <p className="text-xs leading-6 text-amber-900">{selected?.id === "kaggle" ? "Kaggle notebook sessions can be started from the controls above, but they are temporary hosted runtimes—not persistent Evechain VPS nodes." : "Account connection is available, but Evechain VM creation and automatic node bootstrap are not enabled yet. No server or provider charge is created by this check."}</p>
+            <p className="text-xs leading-6 text-amber-900">{selected?.id === "daytona" ? "Daytona sandbox creation and lifecycle management are available above. This creates a persistent Linux sandbox in your Daytona project; it does not yet install Evechain Core or complete the canonical Beta node bootstrap." : selected?.id === "kaggle" ? "Kaggle is connected as temporary notebook compute. Evechain no longer uses it as a persistent node host." : "Account connection is available, but Evechain VM creation and automatic node bootstrap are not enabled yet. No server or provider charge is created by this check."}</p>
           </div> : null}
         </aside>
       </div>
