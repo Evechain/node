@@ -23,72 +23,63 @@ test("provider directory exposes twenty-two credential-backed cloud and sandbox 
   assert.ok(providers.every(provider => provider.documentationUrl?.startsWith("https://")));
 });
 
-test("Daytona verifies project keys, lists Linux sandboxes and creates persistent sandboxes with the v2 API", async () => {
+test("Daytona uses documented v2 Linux VM snapshots and sandbox lifecycle endpoints", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
-  let state = "running";
+  let state = "started";
   globalThis.fetch = async (url, options = {}) => {
     const target = String(url);
     const method = options.method || "GET";
     calls.push({ url: target, method, options });
-    assert.equal(options.headers?.authorization, "Bearer daytona_project_key_without_prefix_123456789");
-    if (target.endsWith("/sandboxes/search?limit=1")) return Response.json({ items: [] });
-    if (target.endsWith("/sandboxes/search?limit=50")) {
-      return Response.json({ items: [{
-        id: "sbx_daytona_1234", name: "evechain-build", status: state,
-        image: "ubuntu-22.04", sandbox_class: "linux",
-        region: "us-east", resources: { cpu: 1, cpu_max: 1, memory: 4, memory_max: 4, disk: 10, disk_max: 10 }
-      }] });
+    assert.equal(target.startsWith("https://app.daytona.io/api/"), true);
+    assert.equal(options.headers?.authorization, "Bearer daytona_org_api_key_123456789");
+    if (target.endsWith("/sandbox") && method === "GET") {
+      return Response.json([{
+        id: "sbx_daytona_1234", name: "evechain-build", state,
+        snapshot: "daytona-vm-medium",
+        resources: { cpu: 2, memory: 4, disk: 8 }
+      }]);
     }
-    if (target.endsWith("/images?platform=true&limit=100")) {
-      return Response.json({ items: [{
-        id: "img_ubuntu_2204", name: "ubuntu-22.04", status: "ready",
-        default: true, platform: true, class: "linux"
-      }] });
-    }
-    if (target.endsWith("/sandboxes") && method === "POST") {
+    if (target.endsWith("/sandbox") && method === "POST") {
       const body = JSON.parse(options.body);
-      assert.equal(body.image, "ubuntu-22.04");
-      assert.equal(body.name, "evechain-build");
-      assert.equal(body.persistent, true);
-      assert.deepEqual(body.resources, {
-        cpu: 1, cpu_max: 1, memory: 4, memory_max: 4, disk: 10, disk_max: 10
+      assert.deepEqual(body, {
+        snapshot: "daytona-vm-medium",
+        autoPauseInterval: 60
       });
-      assert.deepEqual(body.lifecycle_policy, { timeout_seconds: 3600, on_timeout: "pause" });
-      assert.equal(body.wait_seconds, 60);
-      state = "running";
+      state = "started";
       return Response.json({
-        id: "sbx_daytona_1234", name: body.name, status: "running",
-        image: body.image, sandbox_class: "linux", resources: body.resources
+        id: "sbx_daytona_1234", name: "evechain-build", state,
+        snapshot: body.snapshot,
+        resources: { cpu: 2, memory: 4, disk: 8 }
       }, { status: 201 });
     }
-    if (target.endsWith("/sandboxes/sbx_daytona_1234/start") && method === "POST") {
-      state = "running";
+    if (target.endsWith("/sandbox/sbx_daytona_1234/start") && method === "POST") {
+      state = "started";
       return Response.json({});
     }
-    if (target.endsWith("/sandboxes/sbx_daytona_1234/resume") && method === "POST") {
-      state = "running";
+    if (target.endsWith("/sandbox/sbx_daytona_1234/pause") && method === "POST") {
+      state = "paused";
       return Response.json({});
     }
-    if (target.endsWith("/sandboxes/sbx_daytona_1234/stop") && method === "POST") {
+    if (target.endsWith("/sandbox/sbx_daytona_1234/stop") && method === "POST") {
       state = "stopped";
       return Response.json({});
     }
-    if (target.endsWith("/sandboxes/sbx_daytona_1234") && method === "GET") {
+    if (target.endsWith("/sandbox/sbx_daytona_1234") && method === "GET") {
       return Response.json({
-        id: "sbx_daytona_1234", name: "evechain-build", status: state,
-        image: "ubuntu-22.04", sandbox_class: "linux",
-        resources: { cpu: 1, cpu_max: 1, memory: 4, memory_max: 4, disk: 10, disk_max: 10 }
+        id: "sbx_daytona_1234", name: "evechain-build", state,
+        snapshot: "daytona-vm-medium",
+        resources: { cpu: 2, memory: 4, disk: 8 }
       });
     }
-    if (target.endsWith("/sandboxes/sbx_daytona_1234") && method === "DELETE") {
+    if (target.endsWith("/sandbox/sbx_daytona_1234") && method === "DELETE") {
       return Response.json({ id: "sbx_daytona_1234", deleted: true });
     }
     return Response.json({ error: "unexpected request" }, { status: 404 });
   };
 
   try {
-    const token = "daytona_project_key_without_prefix_123456789";
+    const token = "daytona_org_api_key_123456789";
     const provider = listProviders().find(item => item.id === "daytona");
     assert.equal(provider.catalogMode, "sandboxes");
     assert.equal(provider.credentialFormat, "token");
@@ -100,29 +91,29 @@ test("Daytona verifies project keys, lists Linux sandboxes and creates persisten
     assert.equal(inspected.sandboxes.length, 1);
     assert.equal(inspected.sandboxes[0].id, "sbx_daytona_1234");
     assert.equal(inspected.sandboxes[0].vcpus, 2);
-    assert.equal(inspected.defaultImage.id, "img_ubuntu_2204");
+    assert.equal(inspected.snapshots.find(item => item.id === "medium").snapshot, "daytona-vm-medium");
 
-    const created = await runProviderSessionAction("daytona", token, "createSandbox", {
-      size: "medium", name: "evechain-build"
-    });
+    const created = await runProviderSessionAction("daytona", token, "createSandbox", { size: "medium" });
     assert.equal(created.accepted, true);
-    assert.equal(created.sandbox.status, "running");
+    assert.equal(created.sandbox.status, "started");
     assert.equal(created.persistent, true);
-    assert.equal(created.image.id, "img_ubuntu_2204");
+    assert.equal(created.snapshot, "daytona-vm-medium");
+    assert.equal(created.autoPauseInterval, 60);
 
     const checked = await runProviderSessionAction("daytona", token, "sandboxStatus", "sbx_daytona_1234");
-    assert.equal(checked.status, "running");
+    assert.equal(checked.status, "started");
+    const paused = await runProviderSessionAction("daytona", token, "pauseSandbox", "sbx_daytona_1234");
+    assert.equal(paused.status, "paused");
+    const resumed = await runProviderSessionAction("daytona", token, "resumeSandbox", "sbx_daytona_1234");
+    assert.equal(resumed.status, "started");
     const stopped = await runProviderSessionAction("daytona", token, "stopSandbox", "sbx_daytona_1234");
     assert.equal(stopped.status, "stopped");
-    state = "paused";
-    const resumed = await runProviderSessionAction("daytona", token, "resumeSandbox", "sbx_daytona_1234");
-    assert.equal(resumed.status, "running");
-    state = "stopped";
     const started = await runProviderSessionAction("daytona", token, "startSandbox", "sbx_daytona_1234");
-    assert.equal(started.status, "running");
+    assert.equal(started.status, "started");
     const deleted = await runProviderSessionAction("daytona", token, "deleteSandbox", "sbx_daytona_1234");
     assert.equal(deleted.deleted, true);
     assert.ok(calls.some(call => call.method === "DELETE"));
+    assert.ok(calls.some(call => call.url.endsWith("/sandbox") && call.method === "POST"));
   } finally {
     globalThis.fetch = originalFetch;
   }
