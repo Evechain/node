@@ -419,7 +419,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                   </p>
                   {(provider.catalogMode === "notebooks" || provider.catalogMode === "sandboxes") ? (
                     <p className="mt-2 text-[10px] text-amber-700 dark:text-amber-300">
-                      {provider.catalogMode === "notebooks" ? "Temporary compute" : "Provider usage charges may apply"}
+                      {provider.catalogMode === "notebooks" ? "Notebook runtime · not a VPS" : "Sandbox runtime · no public P2P VPS"}
                     </p>
                   ) : null}
                   <div className="mt-3 grid grid-cols-[minmax(0,1fr)_40px] gap-2">
