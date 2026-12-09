@@ -14,6 +14,7 @@ const officialDomains: Record<string, string> = {
   "railway": "railway.com",
   "aws": "aws.amazon.com",
   "kaggle": "kaggle.com",
+  "daytona": "daytona.com",
   "google-cloud": "cloud.google.com",
   "oracle": "oracle.com",
   "azure": "azure.microsoft.com",
