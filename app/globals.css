@@ -1502,3 +1502,28 @@ html.dark .eve-topbar-account:hover { border-color: #35465b; background: #182536
   }
 }
 html.reduce-motion .eve-sidebar,html.reduce-motion .eve-sidebar-backdrop { animation: none !important; transition: none !important; }
+
+
+/* Search is surfaced through the labelled EVE Intelligence destination on phones. */
+.eve-nav-text {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+}
+.eve-nav-link.has-subtitle { min-height: 48px; }
+.eve-nav-subtext {
+  overflow: hidden;
+  color: #8793a3;
+  font-size: 8px;
+  font-weight: 560;
+  letter-spacing: .025em;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html.dark .eve-nav-subtext { color: #8494a9; }
+
+@media (max-width: 767px) {
+  .eve-global-search { display: none !important; }
+}
