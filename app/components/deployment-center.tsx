@@ -38,13 +38,17 @@ type Deployment = {
 };
 
 const NODE_STEPS = [
+  { id: "validating_request", label: "Validating deployment", description: "Checking provider, region, machine size and deployment requirements" },
   { id: "authorizing_provider", label: "Connecting to provider", description: "Checking the saved provider authorization and deployment permissions" },
   { id: "creating_server", label: "Creating your server", description: "Requesting the selected VM in your provider account" },
+  { id: "server_created", label: "Server created", description: "Confirming the provider resource ID and reachable server address" },
   { id: "bootstrapping_os", label: "Preparing the server", description: "Updating the operating system and installing required packages" },
   { id: "installing_dependencies", label: "Installing dependencies", description: "Installing the compiler, runtime and system libraries" },
   { id: "building_core", label: "Compiling Evechain Core", description: "Building the pinned Core revision and checking its required commands" },
   { id: "installing_node_agent", label: "Installing Evechain Node Agent", description: "Installing the node service and secure management agent" },
-  { id: "configuring_rpc", label: "Setting up your RPC node", description: "Applying the verified Beta network, RPC and P2P configuration" },
+  { id: "verifying_beta_network", label: "Verifying Beta network", description: "Checking the canonical genesis, network ID, commitment and approved peers" },
+  { id: "creating_node_identity", label: "Creating node identity", description: "Creating a non-signing node identity and persistent ledger directory" },
+  { id: "configuring_rpc", label: "Setting up your RPC node", description: "Applying the verified RPC endpoint, TLS and P2P configuration" },
   { id: "starting_node", label: "Starting your node", description: "Starting the non-signing Beta Full Node service" },
   { id: "waiting_for_sync", label: "Connecting and synchronizing", description: "Checking real peers, network identity and ledger synchronization" }
 ];
