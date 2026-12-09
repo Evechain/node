@@ -95,11 +95,15 @@ export async function POST(request) {
     }
 
     const now = Date.now();
+    await env.DB.prepare(
+      "UPDATE evechain_codespaces_node_jobs SET status='failed',stage='queue_expired',message=?,updated_at=? " +
+      "WHERE account_id=? AND status='queued' AND expires_at<=?"
+    ).bind("The Codespace agent did not receive this deployment request before it expired. Start the Codespace and deploy again.", now, account.id, now).run();
     const existing = await env.DB.prepare(
       "SELECT job_id,codespace_name,status,stage,message,created_at,updated_at " +
       "FROM evechain_codespaces_node_jobs WHERE account_id=? AND status IN ('queued','running') " +
-      "AND expires_at>? ORDER BY created_at DESC LIMIT 1"
-    ).bind(account.id, now).first();
+      "ORDER BY created_at DESC LIMIT 1"
+    ).bind(account.id).first();
     if (existing) {
       if (existing.codespace_name !== name) {
         return json({
