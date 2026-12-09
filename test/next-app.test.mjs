@@ -252,6 +252,8 @@ test("OAuth redirect handlers tolerate missing or non-array cookie values", asyn
 test("Kaggle session actions use the saved account credential and remain account protected", async () => {
   const route = await fs.readFile(path.join(root, "app/api/providers/kaggle/session/route.js"), "utf8");
   assert.match(route, /getAccountFromRequest/);
+  assert.match(route, /const account = await getAccountFromRequest\(env\.DB, request\)/);
+  assert.match(route, /if \(!account\)/);
   assert.match(route, /accountSchemaReady/);
   assert.match(route, /enforceRateLimit/);
   assert.match(route, /getProviderConnectionCredential\(env\.DB, env, account\.id, "kaggle"\)/);
