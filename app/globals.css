@@ -2749,3 +2749,129 @@ html.dark .eve-error-text { color: #d1d8e0 !important; }
 .dark .eve-markdown-guide-steps > li { border-color: #2c3b4b; }
 .dark .eve-markdown-guide-step-number { color: #91a2b4; }
 .dark .eve-markdown-guide-step-detail { color: #aab9c8; }
+
+
+/* Eve Intelligence answer controls and interactive connection checklist. */
+.eve-intelligence-insight-answer-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem;
+  margin: .1rem 0 .8rem;
+  padding-bottom: .65rem;
+  border-bottom: 1px solid #edf0f3;
+}
+.eve-intelligence-insight-answer-tools button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .38rem;
+  min-height: 2rem;
+  padding: 0 .65rem;
+  border: 1px solid #e2e7ec;
+  border-radius: .55rem;
+  background: transparent;
+  color: #5d6d7d;
+  font-size: .66rem;
+  font-weight: 650;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.eve-intelligence-insight-answer-tools button:hover {
+  border-color: #cbd5df;
+  background: #f7f9fb;
+  color: #23394f;
+}
+.eve-intelligence-insight-tools-hint {
+  margin-left: auto;
+  color: #929daa;
+  font-size: .59rem;
+}
+.eve-intelligence-insight-speech-note {
+  margin: -.35rem 0 .65rem;
+  color: #8793a0;
+  font-size: .64rem;
+}
+.eve-markdown-guide-progress {
+  margin: .15rem 0 .6rem;
+}
+.eve-markdown-guide-progress-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: .4rem;
+  color: #7b8997;
+  font-size: .62rem;
+}
+.eve-markdown-guide-progress-copy strong {
+  color: #43566a;
+  font-size: .62rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.eve-markdown-guide-progress-track {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e9edf1;
+}
+.eve-markdown-guide-progress-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #526b84;
+  transition: width .2s ease;
+}
+.eve-markdown-guide-step-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: .55rem;
+}
+.eve-markdown-guide-step-heading > span { min-width: 0; }
+.eve-markdown-guide-step-toggle {
+  display: grid;
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: 0 0 1.15rem;
+  place-items: center;
+  margin-top: .08rem;
+  border: 1px solid #cbd5df;
+  border-radius: .32rem;
+  background: transparent;
+  color: #fff;
+  transition: background .15s ease, border-color .15s ease;
+}
+.eve-markdown-guide-step-toggle > span {
+  width: .36rem;
+  height: .36rem;
+  border-radius: 50%;
+  background: #cbd5df;
+}
+.eve-markdown-guide-step-heading.is-complete .eve-markdown-guide-step-toggle {
+  border-color: #526b84;
+  background: #526b84;
+}
+.eve-markdown-guide-step-heading.is-complete > span {
+  color: #82909d;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.dark .eve-intelligence-insight-answer-tools { border-color: #2c3b4b; }
+.dark .eve-intelligence-insight-answer-tools button { border-color: #39495a; color: #bac8d6; }
+.dark .eve-intelligence-insight-answer-tools button:hover { border-color: #52677c; background: #1b2a3a; color: #e0e8f0; }
+.dark .eve-intelligence-insight-tools-hint,
+.dark .eve-intelligence-insight-speech-note { color: #91a2b4; }
+.dark .eve-markdown-guide-progress-copy { color: #9aabba; }
+.dark .eve-markdown-guide-progress-copy strong { color: #d3dfea; }
+.dark .eve-markdown-guide-progress-track { background: #2b3b4c; }
+.dark .eve-markdown-guide-progress-track > span { background: #a6b9ca; }
+.dark .eve-markdown-guide-step-toggle { border-color: #53677b; }
+.dark .eve-markdown-guide-step-toggle > span { background: #53677b; }
+.dark .eve-markdown-guide-step-heading.is-complete .eve-markdown-guide-step-toggle {
+  border-color: #a6b9ca;
+  background: #a6b9ca;
+  color: #1b2a3a;
+}
+@media (max-width: 520px) {
+  .eve-intelligence-insight-tools-hint { width: 100%; margin: .1rem 0 0; }
+}
