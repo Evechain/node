@@ -40,7 +40,7 @@ test("keeps only safe local workspace routes and valid HTTPS research sources", 
     }
   });
   const formatted = formatWorkspaceContext(context);
-  assert.match(formatted, //deploy/);
+  assert.match(formatted, /\/deploy/);
   assert.doesNotMatch(formatted, /outside.invalid|javascript:/);
   assert.doesNotMatch(formatted, /Unsafe note/);
 });
