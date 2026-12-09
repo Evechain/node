@@ -57,7 +57,7 @@ function publicJob(row) {
 }
 
 async function getJob(env, accountId, requestedName) {
-  const columns = "job_id,codespace_name,status,stage,message,created_at,updated_at,expires_at,agent_last_seen_at,wake_attempts,last_wake_at";
+  const columns = "job_id,account_id,codespace_name,status,stage,message,created_at,updated_at,expires_at,agent_last_seen_at,wake_attempts,last_wake_at";
   return requestedName
     ? env.DB.prepare(
         "SELECT " + columns + " FROM evechain_codespaces_node_jobs WHERE account_id=? AND codespace_name=? ORDER BY created_at DESC LIMIT 1"
@@ -91,7 +91,40 @@ async function recoverQueuedAgent(env, credential, row) {
   const attempts = Number(row.wake_attempts || 0);
   if (now - createdAt < AGENT_START_GRACE_MS) return row;
   if (lastSeen > 0 && now - lastSeen < 30_000) return row;
-  if (lastWake > 0 && now - lastWake < AGENT_WAKE_INTERVAL_MS) return row;
+
+  let current;
+  try {
+    current = await getGitHubCodespace(credential, row.codespace_name);
+  } catch {
+    if (lastWake > 0 && now - lastWake < AGENT_WAKE_INTERVAL_MS) return row;
+    current = null;
+  }
+  if (!current) {
+    if (lastWake > 0 && now - lastWake < AGENT_WAKE_INTERVAL_MS) return row;
+  } else {
+    const state = String(current.status || "").toLowerCase();
+    // A stop/start recovery is a two-step operation. Complete the start as soon
+    // as GitHub reports Shutdown, without waiting for another retry interval.
+    if (state === "shutdown") {
+      try {
+        await actOnGitHubCodespace(credential, "startSandbox", row.codespace_name);
+        await env.DB.prepare(
+          "UPDATE evechain_codespaces_node_jobs SET stage='starting_codespace',message=?,updated_at=? WHERE job_id=? AND status='queued'"
+        ).bind(
+          "Evechain has resumed the selected Codespace. Its startup hook will launch the deployment agent automatically.",
+          Date.now(), row.job_id
+        ).run();
+      } catch (error) {
+        const detail = String(error instanceof Error ? error.message : "GitHub did not accept the start request.").slice(0, 220);
+        await env.DB.prepare(
+          "UPDATE evechain_codespaces_node_jobs SET stage='agent_wake_retry',message=?,updated_at=? WHERE job_id=? AND status='queued'"
+        ).bind("Evechain could not resume the selected Codespace: " + detail + ". It will retry automatically.", Date.now(), row.job_id).run();
+      }
+      return getJob(env, row.account_id, row.codespace_name);
+    }
+    if (["starting", "creating", "queued", "stopping"].includes(state)) return row;
+    if (lastWake > 0 && now - lastWake < AGENT_WAKE_INTERVAL_MS) return row;
+  }
 
   if (attempts >= AGENT_WAKE_LIMIT) {
     if (lastWake > 0 && now - lastWake >= AGENT_WAKE_INTERVAL_MS) {
@@ -99,7 +132,7 @@ async function recoverQueuedAgent(env, credential, row) {
         "UPDATE evechain_codespaces_node_jobs SET status='failed',stage='agent_not_started',message=?,updated_at=? " +
         "WHERE job_id=? AND status='queued' AND wake_attempts>=?"
       ).bind(
-        "GitHub accepted the workspace wake requests, but the Evechain startup agent did not check in. Evechain stopped retrying to avoid repeatedly interrupting the Codespace. Check GitHub Codespaces availability and submit a fresh deployment request.",
+        "GitHub accepted repeated workspace recovery requests, but the Evechain startup agent did not check in. Evechain stopped retrying to avoid an endless restart loop. Check the Codespaces connection and submit a fresh request.",
         now, row.job_id, AGENT_WAKE_LIMIT
       ).run();
       return getJob(env, row.account_id, row.codespace_name);
@@ -128,19 +161,8 @@ async function recoverQueuedAgent(env, credential, row) {
   }
 
   try {
-    const current = await getGitHubCodespace(credential, row.codespace_name);
-    if (!current) throw new Error("GitHub did not return the selected Codespace.");
-    const state = String(current.status || "").toLowerCase();
-
-    if (state === "shutdown") {
-      await actOnGitHubCodespace(credential, "startSandbox", row.codespace_name);
-      await env.DB.prepare(
-        "UPDATE evechain_codespaces_node_jobs SET stage='starting_codespace',message=?,updated_at=? WHERE job_id=? AND status='queued'"
-      ).bind(
-        "Evechain has resumed the selected GitHub Codespace. Its startup hook will launch the deployment agent automatically.",
-        Date.now(), row.job_id
-      ).run();
-    } else if (state === "available") {
+    const state = String(current?.status || "").toLowerCase();
+    if (state === "available") {
       await actOnGitHubCodespace(credential, "stopSandbox", row.codespace_name);
       await env.DB.prepare(
         "UPDATE evechain_codespaces_node_jobs SET stage='recovering_agent',message=?,updated_at=? WHERE job_id=? AND status='queued'"
@@ -148,13 +170,8 @@ async function recoverQueuedAgent(env, credential, row) {
         "The selected Codespace is running but has not checked in its agent. Evechain is restarting the workspace so its startup hook can relaunch the agent.",
         Date.now(), row.job_id
       ).run();
-    } else if (["starting", "creating", "queued", "stopping"].includes(state)) {
-      await env.DB.prepare(
-        "UPDATE evechain_codespaces_node_jobs SET stage='starting_codespace',message=?,updated_at=? WHERE job_id=? AND status='queued'"
-      ).bind(
-        "GitHub is preparing the selected Codespace. Evechain is waiting for its startup agent to connect.",
-        Date.now(), row.job_id
-      ).run();
+    } else if (!current) {
+      throw new Error("GitHub did not return the selected Codespace.");
     } else {
       throw new Error("GitHub reports the selected Codespace state as " + (state || "unknown") + ".");
     }
