@@ -266,20 +266,19 @@ test("Daytona API key validation delegates key validity to the organization API"
   assert.match(route, /createSandbox/);
 });
 
-test("every connected provider gets a best-effort Run a node action, including temporary compute", async () => {
-  const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
-  const deployments = await fs.readFile(path.join(root, "app/components/deployment-center.tsx"), "utf8");
+test("full-node deployment is limited to real public VM providers and enforces build capacity", async () => {
+  const workspace = await fs.readFile(path.join(root, "app/components/deploy-workspace.tsx"), "utf8");
   const route = await fs.readFile(path.join(root, "app/api/deployments/route.js"), "utf8");
-  assert.match(wizard, /Run a node on \{selected\.name\}/);
-  assert.match(wizard, /Best-effort compute/);
-  assert.doesNotMatch(wizard, /Start your notebook session|Start session|Check status/);
-  assert.match(deployments, /Run a node on /);
-  assert.match(deployments, /Machine suitability is your decision/);
-  assert.match(deployments, /runtimeWarning/);
-  assert.doesNotMatch(route, /PERSISTENT_VM_NOT_SUPPORTED/);
-  assert.match(route, /hardwareSuitabilityEnforced: false/);
-  assert.match(route, /runtimeWarning/);
-  assert.match(route, /bestEffort: true/);
+  const runtime = await fs.readFile(path.join(root, "lib/deployment-runtime.mjs"), "utf8");
+  assert.match(workspace, /provider\.serverProvisioning === true/);
+  assert.match(workspace, /Not a VPS host/);
+  assert.match(route, /if \(!provider\.serverProvisioning\)/);
+  assert.match(route, /PROVIDER_VM_LIFECYCLE_NOT_IMPLEMENTED/);
+  assert.match(route, /MINIMUM_NODE/);
+  assert.match(route, /metrics\.vcpus < MINIMUM_NODE\.vcpus/);
+  assert.match(route, /BILLING_ACKNOWLEDGEMENT_REQUIRED/);
+  assert.match(runtime, /availableVmProviders/);
+  assert.match(runtime, /nodeActivationEnabled/);
 });
 
 test("Daytona is a connected persistent Linux VM provider with explicit usage acknowledgement", async () => {
