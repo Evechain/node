@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   Check,
@@ -31,14 +32,19 @@ export default function OperationOverlay({
 }: OperationOverlayProps) {
   const [dismissedKey, setDismissedKey] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
+  const [portalReady, setPortalReady] = useState(false);
   const key = [status, title, message].join("|");
+
+  useEffect(() => {
+    setPortalReady(true);
+  }, []);
 
   useEffect(() => {
     setDismissedKey("");
     setCopiedKey("");
   }, [key]);
 
-  if (!status || dismissedKey === key) return null;
+  if (!portalReady || !status || dismissedKey === key) return null;
 
   const running = status === "running";
   const failed = status === "error";
@@ -88,8 +94,11 @@ export default function OperationOverlay({
     onDismiss?.();
   }
 
-  return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[120] flex justify-center px-3 sm:bottom-6 sm:right-6 sm:left-auto sm:w-[min(440px,calc(100vw-3rem))] sm:justify-end sm:px-0">
+  return createPortal(
+    <div
+      className="pointer-events-none fixed inset-x-0 top-4 z-[9999] flex justify-center px-3 sm:right-6 sm:left-auto sm:w-[min(440px,calc(100vw-3rem))] sm:justify-end sm:px-0"
+      style={{ top: "max(12px, env(safe-area-inset-top))" }}
+    >
       <section
         role={failed ? "alert" : "status"}
         aria-live={failed ? "assertive" : "polite"}
@@ -155,6 +164,7 @@ export default function OperationOverlay({
           </div>
         ) : null}
       </section>
-    </div>
+    </div>,
+    document.body
   );
 }
