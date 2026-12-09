@@ -71,6 +71,7 @@ export default function DeployWizard() {
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [canProvision, setCanProvision] = useState(false);
   const [editingCredential, setEditingCredential] = useState(false);
+  const canRunNode = Boolean(canProvision && selected?.serverProvisioning);
 
   useEffect(() => {
     let active = true;
@@ -312,14 +313,24 @@ export default function DeployWizard() {
             {selected.connected ? <div className="mx-4 mb-5 rounded-xl border border-slate-200 bg-white p-4 sm:mx-6">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900">Run a node on {selected.name}</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">{canProvision && selected.serverProvisioning ? "Your provider is enabled for deployment. You will review the machine choice and billing confirmation before a server is created." : "Your account is connected, but Evechain has not enabled real VM creation and automatic Beta node bootstrap for this provider yet."}</p>
+                  <p className="text-sm font-semibold text-slate-900">{canRunNode ? "Run a node on " + selected.name : selected.catalogMode === "sandboxes" ? selected.name + " sandbox connection" : selected.catalogMode === "notebooks" ? selected.name + " notebook connection" : selected.name + " provider connection"}</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">{canRunNode
+                    ? "This provider has a real VM lifecycle adapter. Review the machine and billing details before creating a server."
+                    : selected.catalogMode === "sandboxes"
+                      ? "Connected for sandbox management only. This runtime is not a public VPS host and does not provide the inbound P2P networking required by an Evechain node."
+                      : selected.catalogMode === "notebooks"
+                        ? "Connected for notebook sessions only. Temporary notebook runtimes are not persistent public VPS hosts for Evechain nodes."
+                        : "Your account is connected, but this provider does not yet have the real VM lifecycle support required to host an Evechain node."}</p>
                 </div>
-                <Link href={"/deployments?provider=" + encodeURIComponent(selected.id)} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white transition hover:bg-blue-800">
-                  Run a node on {selected.name} <ExternalLink size={13}/>
-                </Link>
+                {canRunNode
+                  ? <Link href={"/deployments?provider=" + encodeURIComponent(selected.id)} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white transition hover:bg-blue-800">
+                      Run a node on {selected.name} <ExternalLink size={13}/>
+                    </Link>
+                  : <Link href="/providers" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+                      Browse VPS hosts <ExternalLink size={13}/>
+                    </Link>}
               </div>
-              {selected.catalogMode === "notebooks" ? <p className="mt-3 border-t border-amber-200 pt-3 text-[11px] leading-5 text-amber-900">Best-effort compute: the provider may stop the session, restrict networking or discard temporary storage. Continuing is your choice and persistent uptime is not guaranteed.</p> : !canProvision ? <p className="mt-3 border-t border-slate-100 pt-3 text-[11px] leading-5 text-amber-800">No server will be created and no charges will be made until provider creation, startup installation, Core verification and Beta network bootstrap have passed acceptance tests.</p> : null}
+              {!canRunNode && selected.catalogMode !== "sandboxes" && selected.catalogMode !== "notebooks" ? <p className="mt-3 border-t border-slate-100 pt-3 text-[11px] leading-5 text-slate-500">No server will be created and no provider charges will be incurred from this connection check.</p> : null}
             </div> : null}
             {selected.connected && selected.id === "kaggle" ? <p className="mx-4 mb-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-600 sm:mx-6">Kaggle provides temporary notebook sessions, not a persistent VPS. You can run or inspect notebook sessions here, but it cannot host a continuously running Evechain RPC node.</p> : null}
             <div hidden={Boolean(selected.connected) && !editingCredential} className="px-4 py-6 sm:px-6">
@@ -511,10 +522,9 @@ export default function DeployWizard() {
 
           {!canProvision ? <div className="flex items-start gap-3 rounded-xl bg-amber-50 p-4" role="status">
             <AlertCircle size={17} className="mt-0.5 shrink-0 text-amber-700"/>
-            <p className="text-xs leading-6 text-amber-900">{selected?.id === "daytona" ? result?.apiVersion === "v2"
-              ? "Daytona Linux sandbox lifecycle management is available above. This creates a persistent project sandbox; it does not yet install Evechain Core or complete the canonical Beta node bootstrap."
-              : "Daytona Linux VM creation and lifecycle management are available above. This creates a persistent Linux VM in your Daytona organization; it does not yet install Evechain Core or complete the canonical Beta node bootstrap."
-              : selected?.id === "kaggle" ? "Kaggle is connected as temporary notebook compute. Evechain no longer uses it as a persistent node host." : "Account connection is available, but Evechain VM creation and automatic node bootstrap are not enabled yet. No server or provider charge is created by this check."}</p>
+            <p className="text-xs leading-6 text-amber-900">{selected?.id === "daytona"
+              ? "Daytona sandbox controls are available above for development workloads. They do not provide the public VPS lifecycle or inbound P2P networking required for an Evechain node. Choose a supported VPS host to deploy Beta."
+              : selected?.id === "kaggle" ? "Kaggle is connected as temporary notebook compute. Evechain does not use notebook sessions as persistent node hosts." : "Account connection is available, but Evechain VM creation and automatic node bootstrap are not enabled yet. No server or provider charge is created by this check."}</p>
           </div> : null}
         </aside>
       </div>
