@@ -59,7 +59,7 @@ test("EVE operation feedback uses a draggable intelligence sheet and embedded di
   assert.doesNotMatch(overlay, /eve-intelligence-orbit|eve-intelligence-visual|toast-progress-fill|Operation in progress/);
   const search = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
   assert.match(search, /<OperationOverlay\s+variant="intelligence"/);
-  assert.match(search, /status=\{webResearchBusy \? "running"/);
+  assert.match(search, /status=\{webResearchBusy \|\| eveBusy \? "running"/);
 
   const pageLoader = await fs.readFile(path.join(root, "app/components/evechain-loader.tsx"), "utf8");
   const routeLoading = await fs.readFile(path.join(root, "app/loading.tsx"), "utf8");
