@@ -175,9 +175,9 @@ export default function SettingsPanel({ account }: { account: AccountSummary }) 
       status={signingOut || exporting ? "running" : message ? messageTone === "error" ? "error" : "success" : null}
       title={signingOut ? "Signing out" : exporting ? "Preparing account export" : messageTone === "error" ? "Settings action failed" : "Settings updated"}
       message={signingOut
-        ? "Evechain is securely ending this browser session."
+        ? "I'm securely ending this browser session."
         : exporting
-          ? "Preparing your account summary for download."
+          ? "I'm preparing your account summary for download."
           : message}
       onDismiss={() => setMessage("")}
     />
