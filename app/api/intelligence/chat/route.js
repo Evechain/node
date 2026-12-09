@@ -210,7 +210,17 @@ export async function POST(request) {
           .bind(conversationId, account.id).first()
       : null;
     if (conversationId && !conversation) {
-      return Response.json({ error: "That conversation is no longer available. Start a new chat." }, { status: 404 });
+      return Response.json({ error: "That conversation is no longer available. Start a new session." }, { status: 404 });
+    }
+    if (conversation) {
+      const existingUserMessage = await env.DB.prepare(
+        "SELECT id FROM eve_ai_messages WHERE account_id=? AND conversation_id=? AND role='user' LIMIT 1"
+      ).bind(account.id, conversationId).first();
+      if (existingUserMessage) {
+        return Response.json({
+          error: "This Eve session is complete. Close it and start a new search."
+        }, { status: 409 });
+      }
     }
     if (!conversation) {
       conversationId = crypto.randomUUID();
