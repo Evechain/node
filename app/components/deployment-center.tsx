@@ -659,7 +659,7 @@ export default function DeploymentCenter() {
                 <p className="mt-1 text-[9px] text-slate-400">Last verified {provider.verifiedAt ? formatDate(new Date(provider.verifiedAt).toISOString()) : "when connected"}</p>
               </div>
             </div>
-            <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[9px] font-semibold text-slate-600">{provider.catalogMode === "notebooks" ? "Notebook runtime" : provider.catalogMode === "sandboxes" ? "Linux sandbox" : provider.catalogMode === "inventory" ? "Resource inventory" : "Machine catalogue"}</span>
+            <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[9px] font-semibold text-slate-600">{provider.catalogMode === "notebooks" ? "Notebook runtime" : provider.id === "github-codespaces" ? "GitHub Codespaces" : provider.catalogMode === "sandboxes" ? "Linux sandbox" : provider.catalogMode === "inventory" ? "Resource inventory" : "Machine catalogue"}</span>
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
