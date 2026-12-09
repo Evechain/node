@@ -73,6 +73,7 @@ function hideToast() {
   clearTimeout(toastTimer);
   el.classList.remove('show', 'running', 'error', 'success');
   el.setAttribute('aria-hidden', 'true');
+  operationPending = false;
   document.body.style.overflow = toastPreviousOverflow ?? '';
   toastPreviousOverflow = null;
 }
