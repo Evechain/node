@@ -14,17 +14,19 @@ function json(payload, status = 200) {
 
 function progressFor(status) {
   return ({
-    validating_request: 5,
-    authorizing_provider: 10,
-    creating_server: 20,
-    server_created: 28,
-    bootstrapping_os: 38,
-    installing_dependencies: 48,
-    building_core: 60,
-    installing_node_agent: 72,
-    configuring_rpc: 82,
-    starting_node: 90,
-    waiting_for_sync: 96,
+    validating_request: 3,
+    authorizing_provider: 8,
+    creating_server: 16,
+    server_created: 23,
+    bootstrapping_os: 30,
+    installing_dependencies: 40,
+    building_core: 50,
+    installing_node_agent: 63,
+    verifying_beta_network: 74,
+    creating_node_identity: 80,
+    configuring_rpc: 87,
+    starting_node: 93,
+    waiting_for_sync: 97,
     ready: 100
   })[status] ?? 0;
 }
