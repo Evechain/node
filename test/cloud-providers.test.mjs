@@ -3,15 +3,17 @@ import assert from "node:assert/strict";
 import { createHash, createHmac, generateKeyPairSync } from "node:crypto";
 import { inspectProvider, listProviders, runProviderSessionAction } from "../lib/cloud-providers.mjs";
 
-test("provider directory exposes twenty-one credential-backed cloud integrations", () => {
+test("provider directory exposes twenty-two credential-backed cloud and sandbox integrations", () => {
   const providers = listProviders();
   const ids = new Set(providers.map(provider => provider.id));
   for (const id of [
     "digitalocean", "hetzner", "vultr", "linode", "upcloud", "scaleway",
     "gcore", "cherry", "leaseweb", "hostinger", "kamatera", "contabo",
-    "exoscale", "atlantic", "ovhcloud", "ionos", "aws", "google-cloud", "oracle", "azure", "kaggle"
+    "exoscale", "atlantic", "ovhcloud", "ionos", "aws", "google-cloud", "oracle", "azure", "kaggle", "daytona"
   ]) assert.ok(ids.has(id), "Missing provider adapter: " + id);
-  assert.equal(providers.length, 21);
+  assert.equal(providers.length, 22);
+  assert.equal(providers.find(provider => provider.id === "daytona").catalogMode, "sandboxes");
+  assert.equal(providers.find(provider => provider.id === "daytona").credentialFormat, "token");
   assert.equal(providers.find(provider => provider.id === "kaggle").catalogMode, "notebooks");
   assert.equal(providers.find(provider => provider.id === "kaggle").credentialFormat, "json");
   assert.ok(providers.every(provider => ["token", "json"].includes(provider.credentialFormat)));
