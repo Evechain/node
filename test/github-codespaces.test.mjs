@@ -161,11 +161,11 @@ class MemoryD1 {
           async first() {
             if (sql.startsWith("SELECT provider FROM evechain_oauth_states")) {
               const row = db.oauth.get(values[0]);
-              return row && row.expires_at > values[1] ? { provider: row.provider } : null;
+              return row && row.expires_at > values[1] ? { provider: row.provider, code_verifier: row.code_verifier } : null;
             }
             if (sql.startsWith("SELECT code_verifier FROM evechain_oauth_states")) {
               const row = db.oauth.get(values[0]);
-              return row && row.provider === "github-codespaces" && row.expires_at > values[1]
+              return row && row.provider === "github" && row.expires_at > values[1]
                 ? { code_verifier: row.code_verifier }
                 : null;
             }
@@ -193,7 +193,7 @@ test("GitHub Codespaces OAuth uses the existing GitHub callback and stores the t
   };
 
   try {
-    const start = await startGitHubCodespacesOAuth(db, new Request("https://node.evechain.org/api/providers/github-codespaces/oauth/start", { method: "POST" }), env);
+    const start = await startGitHubCodespacesOAuth(db, new Request("https://node.evechain.org/api/providers/github-codespaces/oauth/start", { method: "POST" }), env, "evechain-account-1");
     const authorization = new URL(start.authorizationUrl);
     const state = authorization.searchParams.get("state");
     assert.equal(authorization.searchParams.get("redirect_uri"), "https://node.evechain.org/api/account/oauth/github/callback");
