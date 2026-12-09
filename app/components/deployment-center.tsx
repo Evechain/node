@@ -265,7 +265,11 @@ export default function DeploymentCenter() {
   const loadData = useCallback(async (manual = false) => {
     if (requestRunning.current) return;
     requestRunning.current = true;
-    if (manual) setRefreshing(true);
+    if (manual) {
+      setRefreshing(true);
+      setError("");
+      setHistoryError("");
+    }
     try {
       const [capsResponse, historyResponse] = await Promise.all([
         fetch("/api/deployment/capabilities", { cache: "no-store" }),
