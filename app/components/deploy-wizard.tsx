@@ -295,7 +295,7 @@ export default function DeployWizard() {
         <aside className="min-w-0 space-y-6">
           <section className="border-t border-slate-200 pt-5">
             <p className="text-[10px] font-bold uppercase tracking-[.16em] text-slate-500">Billing and ownership</p>
-            <h3 className="mt-2 text-lg font-semibold tracking-tight text-slate-950">{selected?.id === "kaggle" ? "Your Kaggle account stays yours." : selected?.id === "daytona" ? "Your Daytona organization stays yours." : "Your cloud account stays yours."}</h3>
+            <h3 className="mt-2 text-lg font-semibold tracking-tight text-slate-950">{selected?.id === "kaggle" ? "Your Kaggle account stays yours." : selected?.id === "daytona" ? result?.apiVersion === "v2" ? "Your Daytona project stays yours." : "Your Daytona organization stays yours." : "Your cloud account stays yours."}</h3>
             <p className="mt-2 text-sm leading-6 text-slate-600">{selected?.id === "kaggle" ? "Kaggle supplies the notebook runtime under its free usage limits. Availability, accelerators and session duration are controlled by Kaggle; Evechain does not host or resell the runtime." : selected?.id === "daytona" ? "Daytona creates and bills compute inside your project or organization, depending on the API generation of your key. Evechain stores your API key encrypted in your account vault and sends sandbox lifecycle actions to Daytona on your behalf." : "Your provider bills for compute, storage, public IP addresses, bandwidth, backups and applicable taxes. Evechain does not resell your server."}</p>
             <div className="mt-4 flex items-start gap-2 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-700"/> Verified credentials are encrypted in your account vault.</div>
           </section>
@@ -308,7 +308,10 @@ export default function DeployWizard() {
 
           {!canProvision ? <div className="flex items-start gap-3 rounded-xl bg-amber-50 p-4" role="status">
             <AlertCircle size={17} className="mt-0.5 shrink-0 text-amber-700"/>
-            <p className="text-xs leading-6 text-amber-900">{selected?.id === "daytona" ? "Daytona Linux VM creation and lifecycle management are available above. This creates a persistent Linux VM in your Daytona organization; it does not yet install Evechain Core or complete the canonical Beta node bootstrap." : selected?.id === "kaggle" ? "Kaggle is connected as temporary notebook compute. Evechain no longer uses it as a persistent node host." : "Account connection is available, but Evechain VM creation and automatic node bootstrap are not enabled yet. No server or provider charge is created by this check."}</p>
+            <p className="text-xs leading-6 text-amber-900">{selected?.id === "daytona" ? result?.apiVersion === "v2"
+              ? "Daytona Linux sandbox lifecycle management is available above. This creates a persistent project sandbox; it does not yet install Evechain Core or complete the canonical Beta node bootstrap."
+              : "Daytona Linux VM creation and lifecycle management are available above. This creates a persistent Linux VM in your Daytona organization; it does not yet install Evechain Core or complete the canonical Beta node bootstrap."
+              : selected?.id === "kaggle" ? "Kaggle is connected as temporary notebook compute. Evechain no longer uses it as a persistent node host." : "Account connection is available, but Evechain VM creation and automatic node bootstrap are not enabled yet. No server or provider charge is created by this check."}</p>
           </div> : null}
         </aside>
       </div>
