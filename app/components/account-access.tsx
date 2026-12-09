@@ -157,10 +157,10 @@ export default function AccountAccess({ serviceAvailable = false }) {
   return (
     <>
     <OperationOverlay
-      status={busy ? "running" : error ? "error" : notice ? "success" : null}
+      status={busy ? "running" : !serviceAvailable ? "error" : error ? "error" : notice ? "success" : null}
       title={busy
         ? phase === "verify" ? "Verifying your phone" : mode === "signup" ? "Creating your Evechain account" : "Signing in"
-        : error ? "Account access failed" : "Verification started"}
+        : !serviceAvailable ? "Account service unavailable" : error ? "Account access failed" : "Verification started"}
       message={busy
         ? phase === "verify"
           ? "Evechain is validating your verification code."
@@ -169,7 +169,7 @@ export default function AccountAccess({ serviceAvailable = false }) {
             : mode === "signup"
               ? "Evechain is securely creating your account."
               : "Evechain is verifying your account credentials."
-        : error || notice}
+        : !serviceAvailable ? "Account access is temporarily unavailable because the account database is not ready." : error || notice}
       onDismiss={() => {
         setError("");
         setNotice("");
@@ -204,12 +204,6 @@ export default function AccountAccess({ serviceAvailable = false }) {
                 className={"min-h-10 rounded-lg px-3 text-sm font-semibold transition " + (mode === "signup" ? "bg-white text-slate-950 shadow-sm" : "text-slate-500 hover:text-slate-900")}>
                 Sign up
               </button>
-            </div>
-          )}
-
-          {!serviceAvailable && (
-            <div className="mb-5 border-l-2 border-amber-500 bg-amber-50 px-3 py-3 text-xs leading-5 text-amber-900" role="status">
-              Account access is temporarily unavailable because the account database is not ready.
             </div>
           )}
 
