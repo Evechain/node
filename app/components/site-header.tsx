@@ -14,6 +14,7 @@ const groups = [
     label: "Workspace",
     links: [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/deploy", label: "Deploy", icon: Server },
       { href: "/deployments", label: "Deployments", icon: Boxes },
       { href: "/providers", label: "Cloud providers", icon: Cloud }
     ]
@@ -37,7 +38,7 @@ const groups = [
 const pageNames = {
   "/dashboard": "Dashboard",
   "/deployments": "Deployments",
-  "/deploy": "Connect provider",
+  "/deploy": "Deploy",
   "/providers": "Cloud providers",
   "/status": "Network status",
   "/console": "Operator console",
