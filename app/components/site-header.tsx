@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowRight,
@@ -85,7 +85,7 @@ export default function SiteHeader({ account }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
-  const [connectedProviders, setConnectedProviders] = useState<{id:string;name:string}[]>([]);
+  const [connectedProviders, setConnectedProviders] = useState<{id:string;name:string}[]>([]);\n  const sidebarRef = useRef<HTMLElement | null>(null);\n  const closeButtonRef = useRef<HTMLButtonElement | null>(null);\n  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const pageTitle = useMemo(() => {
     const match = Object.entries(pageNames).find(([href]) => isActive(pathname, href));
     return match?.[1] || "Workspace";
@@ -169,9 +169,39 @@ export default function SiteHeader({ account }) {
 
   useEffect(() => {
     if (!menuOpen) return;
-    const previous = document.body.style.overflow;
+    const previousOverflow = document.body.style.overflow;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = previous; };
+    closeButtonRef.current?.focus();
+
+    function keepFocusInside(event: KeyboardEvent) {
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(
+        sidebarRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])') || []
+      ).filter(element => element.offsetParent !== null);
+      if (!focusable.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const focusIsOutside = !sidebarRef.current?.contains(document.activeElement);
+      if (event.shiftKey && (document.activeElement === first || focusIsOutside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || focusIsOutside)) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", keepFocusInside);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", keepFocusInside);
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+      else menuButtonRef.current?.focus({ preventScroll: true });
+    };
   }, [menuOpen]);
 
   async function signOut() {
@@ -217,7 +247,7 @@ export default function SiteHeader({ account }) {
           <Link href="/dashboard" aria-label="Evechain overview" onClick={() => setMenuOpen(false)}>
             <Brand/>
           </Link>
-          <button type="button" onClick={() => setMenuOpen(false)} className="app-mobile-close eve-mobile-close" aria-label="Close navigation"><X size={18}/></button>
+          <button type="button" onClick={() => setMenuOpen(false)} className="app-mobile-close eve-mobile-close" aria-label="Close navigation" ref={closeButtonRef}><X size={18}/></button>
         </div>
 
         <div className="eve-sidebar-scroll">
@@ -274,7 +304,7 @@ export default function SiteHeader({ account }) {
 
       <header className="app-topbar eve-topbar">
         <div className="eve-topbar-context">
-          <button type="button" onClick={() => setMenuOpen(true)} className="app-mobile-menu eve-mobile-menu" aria-label="Open navigation" aria-expanded={menuOpen} aria-controls="workspace-sidebar">
+          <button type="button" onClick={() => setMenuOpen(true)} className="app-mobile-menu eve-mobile-menu" aria-label="Open navigation" ref={menuButtonRef} aria-expanded={menuOpen} aria-controls="workspace-sidebar">
             <Menu size={19}/>
           </button>
           <Link href="/dashboard" className="eve-mobile-brand" aria-label="Evechain overview"><Brand/></Link>
