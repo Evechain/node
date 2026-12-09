@@ -256,8 +256,8 @@ test("connected infrastructure appears in Dashboard and Deployments and runs a r
 test("Daytona v0 organization keys and v2 project keys use their matching APIs", async () => {
   const provider = await fs.readFile(path.join(root, "lib/cloud-providers-extra.mjs"), "utf8");
   const route = await fs.readFile(path.join(root, "app/api/providers/daytona/sandboxes/route.js"), "utf8");
-  assert.match(provider, /https:\\/\\/app\\.daytona\\.io\\/api/);
-  assert.match(provider, /https:\\/\\/api\\.daytona\\.com/);
+  assert.ok(provider.includes("https://app.daytona.io/api"));
+  assert.ok(provider.includes("https://api.daytona.com"));
   assert.match(provider, /isDaytonaV2Key/);
   assert.ok(provider.includes('startsWith("dtn_")'));
   assert.match(provider, /getDaytonaV2CurrentApiKey/);
