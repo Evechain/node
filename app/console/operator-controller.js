@@ -6,6 +6,7 @@ let toastTimer = null;
 let nodeSnapshot = null;
 let lastRefreshError = "";
 let lastRenderedNodeError = "";
+let operationPending = false;
 let networkReady = false;
 let networkBootstrap = null;
 let agentConnectAttempted = false;
@@ -76,6 +77,7 @@ function toast(message, variant = 'success') {
   const el = $('#toast');
   if (!el) return;
   clearTimeout(toastTimer);
+  if (variant !== 'running') operationPending = false;
   el.classList.remove('running', 'error', 'success');
   el.classList.add('show', variant);
   el.setAttribute('role', variant === 'error' ? 'alert' : 'status');
@@ -100,6 +102,7 @@ function toast(message, variant = 'success') {
 }
 
 function showProcess(message) {
+  operationPending = true;
   toast(message, 'running');
 }
 
@@ -242,6 +245,7 @@ function showSetupUnavailable(message) {
 function showApp() {
   $('#login-screen').classList.add('hidden');
   $('#app-shell').classList.remove('hidden');
+  if (operationPending) toast('Node Agent connection verified. The operator workspace is ready.');
   refreshAll();
   clearInterval(refreshTimer);
   refreshTimer = setInterval(refreshAll, 10000);
@@ -524,8 +528,8 @@ $('#logs-refresh').addEventListener('click', loadLogs);
 
 $('#manifest-button').addEventListener('click', async () => {
   const file = $('#manifest-file').files[0];
-  if (!file) return toast('Select a quorum-signed NetworkManifest v2 JSON file.');
-  if (file.size > 2 * 1024 * 1024) return toast('Manifest is larger than 2 MiB.');
+  if (!file) return toast('Select a quorum-signed NetworkManifest v2 JSON file.', 'error');
+  if (file.size > 2 * 1024 * 1024) return toast('Manifest is larger than 2 MiB.', 'error');
   const button = $('#manifest-button');
   button.disabled = true;
   button.textContent = 'Verifying signatures…';
@@ -736,6 +740,7 @@ $('#provider-inspect-form').addEventListener('submit', async event => {
         : 'Account verification works, but VM creation remains locked until Evechain publishes and pins the canonical shared Beta genesis, network ID, commitment, bootstrap peers and exact software commits.');
     $('#provider-inspect-result').classList.remove('hidden');
     $('#provider-api-token').value = '';
+    toast('Provider account verified. Review the available regions and server plans.');
   } catch (error) {
     toast(error.message, 'error');
     $('#provider-api-token').value = '';
