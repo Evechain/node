@@ -323,15 +323,23 @@ test("Daytona is a connected persistent Linux VM provider with explicit usage ac
   assert.match(catalogue, /providerId: "daytona"/);
 });
 
-test("live readiness remains event-driven and VM provisioning remains fail-closed", async () => {
+test("live readiness stays event-driven while real VM provisioning remains separate from Beta activation", async () => {
   const live = await fs.readFile(path.join(root, "app/api/live/route.js"), "utf8");
   const create = await fs.readFile(path.join(root, "app/api/deployments/route.js"), "utf8");
+  const runtime = await fs.readFile(path.join(root, "lib/deployment-runtime.mjs"), "utf8");
   assert.match(live, /text\/event-stream/);
   assert.match(live, /deploymentCapabilities/);
-  assert.match(create, /PROVIDER_VM_LIFECYCLE_NOT_IMPLEMENTED/);
-  assert.match(create, /BETA_BOOTSTRAP_NOT_CONFIGURED/);
+  assert.match(create, /runProviderServerAction/);
+  assert.match(create, /provider\.serverProvisioning/);
+  assert.match(create, /acknowledgeBilling !== true/);
+  assert.match(create, /BILLING_ACKNOWLEDGEMENT_REQUIRED/);
+  assert.match(create, /MINIMUM_NODE/);
+  assert.match(create, /waiting_for_beta_trust/);
   assert.match(create, /noServerCreated: true/);
   assert.match(create, /chargesIncurred: false/);
+  assert.match(runtime, /nodeActivationEnabled/);
+  assert.match(runtime, /betaBootstrapReady/);
+  assert.doesNotMatch(create, /PROVIDER_VM_LIFECYCLE_NOT_IMPLEMENTED/);
 });
 
 test("account access presents email/password signup and optional Telegram phone verification", async () => {
