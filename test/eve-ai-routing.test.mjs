@@ -10,6 +10,7 @@ import { buildEveSystemPrompt, EVE_PERSONA_VERSION } from "../lib/eve-persona.mj
 
 test("Eve keeps the requested Gemini, Grok, Workers AI and Cohere fallback order", () => {
   assert.deepEqual(getEveAiProviderOrder({}), ["gemini", "grok", "cloudflare", "cohere"]);
+  assert.equal(getEveAiStatus({ GEMINI_API_KEY: "test-key" }).find(item => item.id === "gemini").model, "gemini-3.7-flash");
   assert.deepEqual(
     getEveAiProviderOrder({ EVE_AI_PROVIDER_ORDER: "cohere,cloudflare", EVE_AI_PRIMARY_PROVIDER: "gemini" }),
     ["gemini", "cohere", "cloudflare", "grok"]
@@ -46,6 +47,7 @@ test("provider errors distinguish quota exhaustion from transient rate limits an
     "quota_exhausted"
   );
   assert.equal(classifyProviderError(429, { error: { message: "Too many requests" } }).kind, "rate_limited");
+  assert.equal(classifyProviderError(429, { error: { message: "Rate limit exceeded" } }).kind, "rate_limited");
   assert.equal(classifyProviderError(401, { error: { message: "Invalid API key" } }).kind, "credentials_or_permission");
   assert.equal(classifyProviderError(503, { error: { message: "Service temporarily unavailable" } }).kind, "provider_unavailable");
 });
