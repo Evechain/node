@@ -16,3 +16,12 @@ CREATE INDEX IF NOT EXISTS evechain_codespaces_node_jobs_account
 
 CREATE INDEX IF NOT EXISTS evechain_codespaces_node_jobs_agent
   ON evechain_codespaces_node_jobs(codespace_name, status, expires_at);
+
+-- One active deployment job per Evechain account and per Codespace.
+CREATE UNIQUE INDEX IF NOT EXISTS evechain_codespaces_node_jobs_one_per_account
+  ON evechain_codespaces_node_jobs(account_id)
+  WHERE status IN ('queued','running');
+
+CREATE UNIQUE INDEX IF NOT EXISTS evechain_codespaces_node_jobs_one_per_codespace
+  ON evechain_codespaces_node_jobs(codespace_name)
+  WHERE status IN ('queued','running');
