@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ArrowUp, Bot, Plus, Search, Sparkles, UserRound, WifiOff } from "lucide-react";
+import EveMarkdown from "./eve-markdown";
 
 type EveMessage = {
   id: string;
@@ -17,9 +18,6 @@ type Provider = { id: string; label: string; model: string; configured: boolean;
 type Conversation = { id: string; title: string; createdAt: number; updatedAt: number };
 
 const PROVIDER_ORDER = ["gemini", "cloudflare"];
-const PROVIDER_NAMES: Record<string, string> = {
-  gemini: "Gemini", cloudflare: "Cloudflare AI", local: "Eve local"
-};
 
 export default function EveIntelligenceChat() {
   const [messages, setMessages] = useState<EveMessage[]>([]);
@@ -146,28 +144,14 @@ export default function EveIntelligenceChat() {
         <section className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 py-3 dark:border-slate-900">
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
             <span className={"size-2 rounded-full " + (!readyProvider || attentionProvider ? "bg-amber-500" : "bg-emerald-500")} />
-            {readyProvider
-              ? attentionProvider ? "AI fallback active · " + readyProvider.label : "AI configured · " + readyProvider.label
-              : attentionProvider ? attentionProvider.label + " needs attention"
-              : configuredCount ? "AI temporarily unavailable" : "AI providers not configured"}
+            {attentionProvider ? "Eve Intelligence needs attention"
+              : readyProvider ? "Eve Intelligence available"
+              : configuredCount ? "Eve Intelligence temporarily unavailable" : "Eve Intelligence not configured"}
             <span className="text-slate-300 dark:text-slate-700">·</span>
             <span>{configuredCount} of 2 engines configured</span>
             {memories.length > 0 && <span className="text-slate-400">· {memories.length} saved memories</span>}
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {PROVIDER_ORDER.map(id => {
-              const provider = providers.find(item => item.id === id);
-              const detail = provider?.lastErrorCode
-                ? provider.label + " needs attention (" + provider.lastErrorCode + ")"
-                : provider?.available ? provider.label + " configured"
-                : provider?.configured ? provider.label + " temporarily unavailable"
-                : provider?.label + " not configured";
-              return <span key={id} title={detail}
-                className={"rounded-md border px-2 py-1 text-[10px] " + (provider?.available ? "border-slate-300 text-slate-700 dark:border-slate-600 dark:text-slate-200" : "border-slate-100 text-slate-400 dark:border-slate-800")}>
-                {PROVIDER_NAMES[id]}
-              </span>;
-            })}
-          </div>
+          <span className="rounded-md border border-slate-200 px-2 py-1 text-[10px] text-slate-500 dark:border-slate-700">Eve Intelligence</span>
         </section>
 
         <div className="mb-3 flex gap-2 overflow-x-auto pb-1 lg:hidden">
@@ -219,10 +203,12 @@ export default function EveIntelligenceChat() {
                     {message.role === "assistant" ? <Bot size={17}/> : <UserRound size={16}/>}
                   </span>
                   <div className={"min-w-0 max-w-[88%] rounded-2xl px-4 py-3 " + (message.role === "assistant" ? "bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-200" : "bg-slate-950 text-white dark:bg-slate-800")}>
-                    <p className="whitespace-pre-wrap break-words text-sm leading-6">{message.content}</p>
-                    {message.role === "assistant" && message.provider && (
+                    {message.role === "assistant"
+                      ? <EveMarkdown content={message.content}/>
+                      : <p className="whitespace-pre-wrap break-words text-sm leading-6">{message.content}</p>}
+                    {message.role === "assistant" && (
                       <p className="mt-3 border-t border-slate-200/70 pt-2 text-[10px] text-slate-400 dark:border-slate-700">
-                        {PROVIDER_NAMES[message.provider] || message.provider}{message.model ? " · " + message.model : ""}
+                        Eve Intelligence
                       </p>
                     )}
                   </div>

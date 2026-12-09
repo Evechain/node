@@ -9,6 +9,7 @@ import {
   Server, ShieldCheck, SlidersHorizontal, TerminalSquare, X
 } from "lucide-react";
 import OperationOverlay from "./operation-overlay";
+import EveMarkdown from "./eve-markdown";
 import { FREE_COMPUTE_CATALOG } from "../../lib/free-compute-catalog.mjs";
 import { buildIntelligenceSummary } from "../../lib/eve-intelligence-summary.mjs";
 import { shouldAskEve, shouldResearchPublicWeb } from "../../lib/intelligence-routing.mjs";
@@ -531,13 +532,11 @@ export default function SearchPanel() {
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
             <div className="flex min-w-0 items-center gap-2 text-[11px] text-slate-500">
               <span className={"size-2 rounded-full " + (providerStatuses.some(provider => provider.available && provider.configured) ? "bg-emerald-500" : "bg-slate-300")}/>
-              <span>{providerStatuses.some(provider => provider.available && provider.configured) ? "Eve intelligence connected" : "Workspace search available"}</span>
+              <span>{providerStatuses.some(provider => provider.available && provider.configured) ? "Eve Intelligence connected" : "Workspace search available"}</span>
               {savedMemoryCount > 0 && <span>· {savedMemoryCount} saved memories</span>}
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              {providerStatuses.filter(provider => provider.configured).map(provider => (
-                <span key={provider.id} className="rounded-md border border-slate-200 px-2 py-1 text-[10px] text-slate-500 dark:border-slate-700">{provider.label}</span>
-              ))}
+              <span className="rounded-md border border-slate-200 px-2 py-1 text-[10px] font-medium text-slate-500 dark:border-slate-700">Eve Intelligence</span>
             </div>
           </div>
           {conversations.length > 0 && (
@@ -656,10 +655,11 @@ export default function SearchPanel() {
                     {chatMessages.slice(-8).map(message => (
                       <article key={message.id} className={"rounded-xl px-3 py-3 " + (message.role === "assistant" ? "bg-white/80 dark:bg-slate-950/40" : "bg-slate-100/80 dark:bg-slate-800/50")}>
                         <div className="mb-1 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.12em] text-slate-400">
-                          {message.role === "assistant" ? "Eve" : "You"}{message.role === "assistant" && message.provider ? " · " + message.provider : ""}
+                          {message.role === "assistant" ? "Eve Intelligence" : "You"}
                         </div>
-                        <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700 dark:text-slate-200">{message.content}</p>
-                        {message.role === "assistant" && message.model && <p className="mt-2 text-[10px] text-slate-400">{message.model}</p>}
+                        {message.role === "assistant"
+                          ? <EveMarkdown content={message.content}/>
+                          : <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700 dark:text-slate-200">{message.content}</p>}
                       </article>
                     ))}
                   </div>
