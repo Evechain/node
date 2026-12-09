@@ -252,7 +252,9 @@ test("Daytona is a connected persistent sandbox provider with explicit usage ack
   const catalogue = await fs.readFile(path.join(root, "lib/free-compute-catalog.mjs"), "utf8");
   assert.match(provider, /daytona: \{/);
   assert.match(provider, /https:\/\/api\.daytona\.com/);
-  assert.match(provider, /daytona-vm-medium/);
+  assert.match(provider, /persistent: true/);
+  assert.match(provider, /resources: daytonaResources\(size\)/);
+  assert.match(provider, /defaultImage/);
   assert.match(provider, /async deleteSandbox/);
   assert.match(route, /getProviderConnectionCredential/);
   assert.match(route, /requireSameOrigin\(request\)/);
