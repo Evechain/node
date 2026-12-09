@@ -379,6 +379,11 @@ export default function DeploymentCenter() {
   }, [autoRefresh, loadData]);
 
   useEffect(() => {
+    const requestedTab = new URLSearchParams(window.location.search).get("tab");
+    if (requestedTab === "deployments") setActiveTab("deployments");
+  }, []);
+
+  useEffect(() => {
     const requestedProvider = new URLSearchParams(window.location.search).get("provider");
     if (!requestedProvider) return;
     const frame = window.requestAnimationFrame(() => {
@@ -452,7 +457,7 @@ export default function DeploymentCenter() {
     total: deployments.length,
     active: deployments.filter(row => isActive(row.status)).length,
     live: deployments.filter(row => row.status === "ready").length,
-    failed: deployments.filter(row => isFailed(row.status)).length,
+    failed: deployments.filter(row => isFailed(row.status) || isBlocked(row.status)).length,
     deleted: deployments.filter(row => isDeleted(row.status)).length
   }), [deployments]);
 
