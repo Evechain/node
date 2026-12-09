@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 const MAX_PAGE_SIZE = 50;
 const DEFAULT_CORE_COMMIT = "c77bd134df87e6770772377771905f41d591f9d9";
-const DEFAULT_NODE_AGENT_COMMIT = "e25a3a37a851e534214695cb38d491899dfd56f7";
+const DEFAULT_NODE_AGENT_COMMIT = "4f6e51448c50a3806fd519ce9e9cae7dcc1f31f3";
 const MINIMUM_NODE = { vcpus: 4, memoryGb: 8, diskGb: 80 };
 
 function json(payload, status = 200) {
