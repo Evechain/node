@@ -59,6 +59,9 @@ export async function POST(request, { params }) {
     }
 
     const currentStatus = String(row.status || "");
+    if (["failed", "cleanup_required", "deleted"].includes(currentStatus)) {
+      return json({ accepted: true, ignored: true, status: currentStatus });
+    }
     const currentOrder = STATUS_ORDER[currentStatus] || 0;
     const nextOrder = STATUS_ORDER[status] || 0;
     if (status !== "failed" && status !== "cleanup_required" && nextOrder < currentOrder) {
