@@ -200,11 +200,7 @@ remove_used_setup_token() {
     chmod 0600 "$TMP"
     mv "$TMP" "$AGENT_ENV"
     rm -f "$TOKEN_FILE"
-    if agent_alive; then
-      kill "$(cat "$AGENT_PID")" 2>/dev/null || true
-      sleep 2
-    fi
-    log "Administrator is configured. The one-time setup token has been removed from the Agent environment."
+    log "Administrator is configured. The one-time setup token has been removed from persistent Agent settings without interrupting the session."
   fi
 }
 
