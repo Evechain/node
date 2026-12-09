@@ -253,23 +253,26 @@ test("connected infrastructure appears in Dashboard and Deployments and runs a r
   assert.match(deployments, /Preflight only: no VM was created/);
 });
 
-test("Daytona API key validation supports v2 project keys and legacy v0 organization keys", async () => {
+test("Daytona v0 organization keys and v2 project keys use their matching APIs", async () => {
   const provider = await fs.readFile(path.join(root, "lib/cloud-providers-extra.mjs"), "utf8");
   const route = await fs.readFile(path.join(root, "app/api/providers/daytona/sandboxes/route.js"), "utf8");
-  assert.match(provider, /https:\/\/app\.daytona\.io\/api/);
-  assert.match(provider, /Legacy v0 organization API keys remain supported/);
-  assert.ok(provider.includes("https://api.daytona.com"));
+  assert.match(provider, /https:\\/\\/app\\.daytona\\.io\\/api/);
+  assert.match(provider, /https:\\/\\/api\\.daytona\\.com/);
   assert.match(provider, /isDaytonaV2Key/);
-  assert.match(provider, /Daytona v2 returned 401 Unauthorized/);
-  assert.match(provider, /read:images/);
-  assert.match(provider, /Paste the complete Daytona API key exactly as copied/);
   assert.ok(provider.includes('startsWith("dtn_")'));
-  assert.doesNotMatch(provider, /\^dtn_/);
-  assert.match(provider, /Daytona rejected this API key or its organization permissions/);
+  assert.match(provider, /getDaytonaV2CurrentApiKey/);
+  assert.match(provider, /api-keys\\/current/);
+  assert.match(provider, /Authorized Daytona v2 project/);
+  assert.match(provider, /Authorized Daytona v0 organization/);
+  assert.match(provider, /Daytona v2 returned 401 Unauthorized/);
+  assert.match(provider, /Daytona authenticated this project key/);
+  assert.match(provider, /read:images/);
+  assert.match(provider, /write:sandboxes keys can mount organization secrets/);
+  assert.match(route, /apiVersion/);
+  assert.match(route, /imageCatalogError/);
   assert.match(route, /acknowledgeUsageBilling/);
   assert.match(route, /createSandbox/);
 });
-
 test("full-node deployment is limited to real public VM providers and enforces build capacity", async () => {
   const workspace = await fs.readFile(path.join(root, "app/components/deploy-workspace.tsx"), "utf8");
   const route = await fs.readFile(path.join(root, "app/api/deployments/route.js"), "utf8");
