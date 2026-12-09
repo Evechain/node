@@ -97,8 +97,8 @@ async function monitor(job) {
         job.id,
         "ready",
         "node_online_syncing",
-        "The real Evechain node process is running, the Node API health checks respond, and " + peers +
-        " peer connection(s) are active. Ledger synchronization and public P2P reachability continue to be monitored in the Node Console."
+        "The Evechain node process is running, Node API health checks respond, and " + peers +
+        " peer connection(s) are active. This confirms the runtime and peer connectivity; it does not by itself prove full ledger synchronization or externally reachable inbound P2P. Review sync metrics and Codespaces port visibility in the Node Console."
       );
     }
     return;
