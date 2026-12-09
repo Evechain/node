@@ -258,12 +258,12 @@ test("Daytona API key validation supports v2 project keys and legacy v0 organiza
   const route = await fs.readFile(path.join(root, "app/api/providers/daytona/sandboxes/route.js"), "utf8");
   assert.match(provider, /https:\/\/app\.daytona\.io\/api/);
   assert.match(provider, /Legacy v0 organization API keys remain supported/);
-  assert.match(provider, /https:\\/\\/api\\.daytona\\.com/);
+  assert.ok(provider.includes("https://api.daytona.com"));
   assert.match(provider, /isDaytonaV2Key/);
   assert.match(provider, /Daytona v2 returned 401 Unauthorized/);
   assert.match(provider, /read:images/);
   assert.match(provider, /Paste the complete Daytona API key exactly as copied/);
-  assert.match(provider, /startsWith\\("dtn_"\\)/);
+  assert.ok(provider.includes('startsWith("dtn_")'));
   assert.doesNotMatch(provider, /\^dtn_/);
   assert.match(provider, /Daytona rejected this API key or its organization permissions/);
   assert.match(route, /acknowledgeUsageBilling/);
