@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertTriangle,
@@ -39,7 +39,6 @@ export default function OperationOverlay({
   const dragStartY = useRef<number | null>(null);
   const dragPointerId = useRef<number | null>(null);
   const didDrag = useRef(false);
-  const sheetRef = useRef<HTMLElement | null>(null);
   const key = [status, title, message].join("|");
 
   useEffect(() => {
@@ -123,7 +122,7 @@ export default function OperationOverlay({
     }
   }
 
-  function beginDrag(event: React.PointerEvent<HTMLButtonElement>) {
+  function beginDrag(event: PointerEvent<HTMLButtonElement>) {
     if (event.button !== 0 && event.pointerType === "mouse") return;
     dragStartY.current = event.clientY;
     dragPointerId.current = event.pointerId;
@@ -132,14 +131,14 @@ export default function OperationOverlay({
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
-  function moveDrag(event: React.PointerEvent<HTMLButtonElement>) {
+  function moveDrag(event: PointerEvent<HTMLButtonElement>) {
     if (dragPointerId.current !== event.pointerId || dragStartY.current === null) return;
     const delta = event.clientY - dragStartY.current;
     if (Math.abs(delta) > 8) didDrag.current = true;
     setDragOffset(Math.max(0, delta));
   }
 
-  function endDrag(event: React.PointerEvent<HTMLButtonElement>) {
+  function endDrag(event: PointerEvent<HTMLButtonElement>) {
     if (dragPointerId.current !== event.pointerId || dragStartY.current === null) return;
     const delta = event.clientY - dragStartY.current;
     dragStartY.current = null;
@@ -172,7 +171,6 @@ export default function OperationOverlay({
       }}
     >
       <section
-        ref={sheetRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="eve-operation-title"
