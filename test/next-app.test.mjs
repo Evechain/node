@@ -7,20 +7,20 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const required = [
   "app/layout.tsx", "app/globals.css", "app/page.tsx", "app/dashboard/page.tsx", "app/deployments/page.tsx",
-  "app/deploy/page.tsx", "app/providers/page.tsx", "app/guide/page.tsx", "app/status/page.tsx", "app/search/page.tsx", "app/settings/page.tsx",
+  "app/deploy/page.tsx", "app/providers/page.tsx", "app/guide/page.tsx", "app/status/page.tsx", "app/search/page.tsx", "app/search/workspace/page.tsx", "app/settings/page.tsx",
   "app/console/page.tsx", "app/console/operator-console.tsx", "app/console/operator-console-markup.tsx",
   "app/loading.tsx", "app/components/evechain-loader.tsx", "app/components/daytona-sandbox-manager.tsx", "app/components/free-vps-directory.tsx",
   "app/components/site-header.tsx", "app/components/site-footer.tsx", "app/components/account-access.tsx",
   "app/components/provider-logo.tsx", "app/components/deploy-wizard.tsx", "app/components/deploy-workspace.tsx", "app/components/provider-connections-panel.tsx", "app/components/service-status.tsx",
-  "app/components/dashboard-panel.tsx", "app/components/deployment-center.tsx", "app/components/search-panel.tsx",
+  "app/components/dashboard-panel.tsx", "app/components/deployment-center.tsx", "app/components/search-panel.tsx", "app/components/eve-intelligence-chat.tsx",
   "app/components/ui/button.tsx", "app/components/ui/badge.tsx",
   "app/api/account/register/route.js", "app/api/account/login/route.js", "app/api/account/session/route.js",
   "app/api/account/verify/email/route.js", "app/api/account/verify/phone/route.js", "app/api/account/verify/complete/route.js",
   "app/api/account/telegram/webhook/route.js", "app/api/account/oauth/[provider]/route.js", "app/api/account/oauth/[provider]/callback/route.js",
   "app/api/deployment/capabilities/route.js", "app/api/deployments/route.js", "app/api/deployments/[id]/route.js", "app/api/providers/route.js",
-  "app/api/providers/[provider]/inspect/route.js", "app/api/providers/[provider]/connection/route.js", "app/api/providers/kaggle/session/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/live/route.js",
-  "lib/account-auth.mjs", "lib/provider-connections.mjs", "lib/account-integrations.mjs", "lib/vps-recommendations.mjs", "lib/free-compute-catalog.mjs",
-  "lib/cloud-provider-helpers.mjs", "lib/cloud-providers-extra.mjs", "migrations/0002_accounts.sql",
+  "app/api/providers/[provider]/inspect/route.js", "app/api/providers/[provider]/connection/route.js", "app/api/providers/kaggle/session/route.js", "app/api/providers/daytona/sandboxes/route.js", "app/api/live/route.js", "app/api/intelligence/chat/route.js",
+  "lib/account-auth.mjs", "lib/eve-ai.mjs", "lib/eve-persona.mjs", "lib/provider-connections.mjs", "lib/account-integrations.mjs", "lib/vps-recommendations.mjs", "lib/free-compute-catalog.mjs",
+  "lib/cloud-provider-helpers.mjs", "lib/cloud-providers-extra.mjs", "migrations/0002_accounts.sql", "migrations/0009_eve_ai.sql",
   "migrations/0003_account_identity_verification.sql", "migrations/0004_persistent_provider_connections.sql", "migrations/0005_account_owned_deployments.sql", "public/evechain-mark.svg", "tsconfig.json"
 ];
 
@@ -459,4 +459,37 @@ test("Kaggle session actions use the saved account credential and remain account
   assert.match(route, /readLimitedJson\(request, 24576\)/);
   assert.match(route, /Cache-Control.*no-store/);
   assert.match(route, /requireSameOrigin\(request\)/);
+});
+
+
+test("Eve Intelligence is a persistent multi-provider chat with account-scoped memory", async () => {
+  const chat = await fs.readFile(path.join(root, "app/components/eve-intelligence-chat.tsx"), "utf8");
+  const route = await fs.readFile(path.join(root, "app/api/intelligence/chat/route.js"), "utf8");
+  const ai = await fs.readFile(path.join(root, "lib/eve-ai.mjs"), "utf8");
+  const persona = await fs.readFile(path.join(root, "lib/eve-persona.mjs"), "utf8");
+  const migration = await fs.readFile(path.join(root, "migrations/0009_eve_ai.sql"), "utf8");
+  const worker = await fs.readFile(path.join(root, "wrangler.jsonc"), "utf8");
+  const page = await fs.readFile(path.join(root, "app/search/page.tsx"), "utf8");
+  const workspace = await fs.readFile(path.join(root, "app/search/workspace/page.tsx"), "utf8");
+
+  assert.match(route, /requireSameOrigin\(request\)/);
+  assert.match(route, /getAccountFromRequest/);
+  assert.match(route, /buildEveSystemPrompt/);
+  assert.match(route, /runEveAI/);
+  assert.match(route, /eve_ai_memories/);
+  assert.match(route, /Remember/);
+  assert.match(route, /Forget/);
+  assert.match(ai, /DEFAULT_ORDER = \["gemini", "grok", "cloudflare", "cohere"\]/);
+  assert.match(ai, /EVE_GROK_ALLOW_BILLABLE/);
+  assert.match(ai, /EVE_COHERE_PRODUCTION_KEY_CONFIRMED/);
+  assert.match(persona, /persistent AI intelligence of Evechain/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS eve_ai_conversations/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS eve_ai_memories/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS eve_ai_provider_usage/);
+  assert.match(worker, /"binding": "AI"/);
+  assert.match(worker, /"remote": true/);
+  assert.match(page, /EveIntelligenceChat/);
+  assert.match(workspace, /SearchPanel/);
+  assert.match(chat, /Workspace search/);
+  assert.match(chat, /Recent chats/);
 });
