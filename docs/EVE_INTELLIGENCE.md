@@ -11,7 +11,7 @@ The first configured provider that is not in cooldown is tried. Quota and rate-l
 
 ## Cloudflare setup
 
-The Worker uses the native Workers AI binding named `AI`, enabled in `wrangler.jsonc` with remote execution. This binding does not require a model API key.
+The Worker uses the native Workers AI binding named `AI`, configured in `wrangler.jsonc`. The `remote` development flag is kept off so clean CI builds do not need a Cloudflare login; the deployed Worker still receives the native binding. This provider does not require a separate model API key.
 
 Add external provider credentials as **Worker secrets**, never as source-code values or browser-side settings:
 
