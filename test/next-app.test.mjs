@@ -481,7 +481,7 @@ test("Eve Intelligence is a persistent multi-provider chat with account-scoped m
   assert.match(route, /forget/i);
   assert.match(ai, /DEFAULT_ORDER = \["gemini", "cloudflare"\]/);
   assert.doesNotMatch(ai, /grok|cohere/i);
-  assert.match(chat, /Eve intelligence connected/);
+  assert.match(chat, /Eve Intelligence connected/);
   assert.doesNotMatch(chat, /Grok|Cohere/);
   assert.match(persona, /persistent AI intelligence of Evechain/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS eve_ai_conversations/);
