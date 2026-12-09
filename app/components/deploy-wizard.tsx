@@ -115,9 +115,6 @@ export default function DeployWizard() {
   function resetConnection() {
     setSelected(null);
     setEditingCredential(false);
-    setKaggleSessions({});
-    setKaggleBusy({});
-    setKaggleErrors({});
     setCredentials("");
     setResult(null);
     setError("");
@@ -165,8 +162,6 @@ export default function DeployWizard() {
       if (!response.ok) throw new Error(data.error || "Provider disconnect failed.");
       setSelected(previous => previous ? { ...previous, connected: false, connection: null } : previous);
       setResult(null);
-      setKaggleSessions({});
-      setKaggleErrors({});
       window.dispatchEvent(new Event("evechain-provider-connections-changed"));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Provider disconnect failed.");
