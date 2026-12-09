@@ -653,7 +653,7 @@ export default function DeploymentCenter() {
                 <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-950">
                   {provider.name}
                   <span className="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-700"><CheckCircle2 size={11}/> Connected</span>
-                  {provider.isNotebookRuntime ? <span className="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-semibold text-amber-800">Temporary compute</span> : provider.isSandboxRuntime ? <span className="rounded-full bg-blue-50 px-2 py-1 text-[9px] font-semibold text-blue-800">Persistent sandbox</span> : null}
+                  {provider.isNotebookRuntime ? <span className="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-semibold text-amber-800">Temporary compute</span> : provider.isSandboxRuntime ? <span className="rounded-full bg-blue-50 px-2 py-1 text-[9px] font-semibold text-blue-800">{provider.id === "github-codespaces" ? "Codespaces · temporary" : "Sandbox compute"}</span> : null}
                 </p>
                 <p className="mt-1 truncate text-[11px] text-slate-500">{provider.accountLabel || "Provider account verified"}</p>
                 <p className="mt-1 text-[9px] text-slate-400">Last verified {provider.verifiedAt ? formatDate(new Date(provider.verifiedAt).toISOString()) : "when connected"}</p>
@@ -687,6 +687,8 @@ export default function DeploymentCenter() {
           <p className="mt-4 rounded-xl bg-slate-50 px-3 py-3 text-[10px] leading-5 text-slate-600">Machine suitability is your decision. Small machines may fail to build or sync. Provider limits and charges remain your responsibility.</p>
           {provider.isNotebookRuntime ? (
             <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-3 text-[10px] leading-5 text-amber-900">Temporary runtimes may stop unexpectedly, restrict networking or remove local storage. Persistent uptime is not guaranteed.</p>
+          ) : provider.isSandboxRuntime && provider.id === "github-codespaces" ? (
+            <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-3 text-[10px] leading-5 text-amber-900">GitHub Codespaces are temporary development environments. GitHub enforces a 12-hour maximum lifetime and may stop idle sessions. Public port forwarding is not guaranteed inbound P2P connectivity.</p>
           ) : provider.isSandboxRuntime ? (
             <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-3 text-[10px] leading-5 text-amber-900">Daytona sandboxes are for persistent development workloads, not public VPS hosting. They do not provide the VM lifecycle and inbound P2P networking required for an Evechain node. Connect a supported VPS host instead.</p>
           ) : null}
