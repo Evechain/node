@@ -21,20 +21,21 @@ type DaytonaSandbox = {
   updatedAt?: string | null;
 };
 
+type DaytonaRegion = { id: string; name: string };
+
 type DaytonaSnapshot = {
   id: string;
   snapshot: string;
   name: string;
-  vcpus?: number;
-  memoryGb?: number;
-  diskGb?: number;
+  state: string;
+  sandboxClass: string;
+  regionIds: string[];
+  regions: DaytonaRegion[];
+  cpu?: number | null;
+  memoryGb?: number | null;
+  diskGb?: number | null;
+  errorReason?: string | null;
 };
-
-const DEFAULT_SNAPSHOTS: DaytonaSnapshot[] = [
-  { id: "small", snapshot: "daytona-vm-small", name: "Small Linux VM" },
-  { id: "medium", snapshot: "daytona-vm-medium", name: "Medium Linux VM" },
-  { id: "large", snapshot: "daytona-vm-large", name: "Large Linux VM" }
-];
 
 function statusLabel(status: string) {
   return String(status || "unknown").replaceAll("_", " ").replace(/^./, value => value.toUpperCase());
@@ -46,14 +47,15 @@ function sandboxState(status: string) {
 
 export default function DaytonaSandboxManager({
   initialSandboxes = [],
-  initialSnapshots = DEFAULT_SNAPSHOTS
+  initialSnapshots = []
 }: {
   initialSandboxes?: DaytonaSandbox[];
   initialSnapshots?: DaytonaSnapshot[];
 }) {
   const [sandboxes, setSandboxes] = useState<DaytonaSandbox[]>(initialSandboxes);
-  const [snapshots, setSnapshots] = useState<DaytonaSnapshot[]>(initialSnapshots.length ? initialSnapshots : DEFAULT_SNAPSHOTS);
-  const [size, setSize] = useState("medium");
+  const [snapshots, setSnapshots] = useState<DaytonaSnapshot[]>(initialSnapshots);
+  const [selectedSnapshotId, setSelectedSnapshotId] = useState(initialSnapshots[0]?.id || "");
+  const [targetRegion, setTargetRegion] = useState(initialSnapshots[0]?.regions?.[0]?.id || "");
   const [acknowledgeUsage, setAcknowledgeUsage] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -61,7 +63,12 @@ export default function DaytonaSandboxManager({
 
   useEffect(() => {
     setSandboxes(initialSandboxes);
-    setSnapshots(initialSnapshots.length ? initialSnapshots : DEFAULT_SNAPSHOTS);
+    setSnapshots(initialSnapshots);
+    setSelectedSnapshotId(current => initialSnapshots.some(item => item.id === current) ? current : initialSnapshots[0]?.id || "");
+    setTargetRegion(current => {
+      const selected = initialSnapshots.find(item => item.id === selectedSnapshotId) || initialSnapshots[0];
+      return selected?.regions?.some(region => region.id === current) ? current : selected?.regions?.[0]?.id || "";
+    });
   }, [initialSandboxes, initialSnapshots]);
 
   async function refresh() {
@@ -72,9 +79,13 @@ export default function DaytonaSandboxManager({
       const response = await fetch("/api/providers/daytona/sandboxes", { cache: "no-store" });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Daytona sandbox list could not be refreshed.");
+      const nextSnapshots: DaytonaSnapshot[] = Array.isArray(data.snapshots) ? data.snapshots : [];
       setSandboxes(Array.isArray(data.sandboxes) ? data.sandboxes : []);
-      setSnapshots(Array.isArray(data.snapshots) && data.snapshots.length ? data.snapshots : DEFAULT_SNAPSHOTS);
-      setNotice("Daytona Linux VM inventory refreshed.");
+      setSnapshots(nextSnapshots);
+      setSelectedSnapshotId(current => nextSnapshots.some(item => item.id === current) ? current : nextSnapshots[0]?.id || "");
+      const active = nextSnapshots.find(item => item.id === selectedSnapshotId) || nextSnapshots[0];
+      setTargetRegion(current => active?.regions?.some(region => region.id === current) ? current : active?.regions?.[0]?.id || "");
+      setNotice(nextSnapshots.length ? "Daytona VM inventory and regional snapshot availability refreshed." : "Daytona returned no active Linux VM snapshots for the regions available to this organization.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Daytona VM inventory could not be refreshed.");
     } finally {
@@ -105,7 +116,8 @@ export default function DaytonaSandboxManager({
         body: JSON.stringify({
           action,
           sandboxId: sandbox?.id,
-          size,
+          snapshot: action === "createSandbox" ? selectedSnapshot?.snapshot : undefined,
+          target: action === "createSandbox" ? targetRegion : undefined,
           acknowledgeUsageBilling: action === "createSandbox" && acknowledgeUsage,
           confirmDelete: action === "deleteSandbox"
         }),
@@ -144,7 +156,9 @@ export default function DaytonaSandboxManager({
     }
   }
 
-  const selectedSnapshot = snapshots.find(item => item.id === size) || snapshots[0] || DEFAULT_SNAPSHOTS[1];
+  const selectedSnapshot = snapshots.find(item => item.id === selectedSnapshotId) || snapshots[0];
+  const availableRegions = selectedSnapshot?.regions || [];
+  const selectedRegion = availableRegions.find(item => item.id === targetRegion) || availableRegions[0];
 
   return (
     <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5" aria-labelledby="daytona-sandboxes-title">
@@ -162,19 +176,50 @@ export default function DaytonaSandboxManager({
         <p className="mt-1 text-[11px] leading-5 text-amber-900">Daytona advertises $200 in free compute for new accounts and a no-card-required free trial. This is a one-time credit, not a monthly allowance. Evechain sets a 60-minute inactivity auto-pause on each Linux VM: Pause preserves memory and filesystem state, Resume restores it. Stop preserves disk but clears memory. Running VMs are billed for vCPU, RAM and disk; paused/stopped VMs are not billed for vCPU/RAM, but reserved disk remains billable. Attached volumes may be billed separately. Usage after available credits may be billed.</p>
       </div>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1.5">
-          <span className="text-xs font-semibold text-slate-800">Linux VM snapshot</span>
-          <select value={size} onChange={event => setSize(event.target.value)} disabled={Boolean(busy)} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800">
-            {snapshots.map(item => <option key={item.id} value={item.id}>{item.name} — {item.snapshot}</option>)}
+          <span className="text-xs font-semibold text-slate-800">Available Linux VM snapshot</span>
+          <select
+            value={selectedSnapshotId}
+            onChange={event => {
+              const next = snapshots.find(item => item.id === event.target.value);
+              setSelectedSnapshotId(event.target.value);
+              setTargetRegion(next?.regions?.[0]?.id || "");
+            }}
+            disabled={Boolean(busy) || snapshots.length === 0}
+            className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800"
+          >
+            {snapshots.map(item => <option key={item.id} value={item.id}>{item.name} · {item.snapshot}</option>)}
           </select>
+          {selectedSnapshot ? <span className="text-[10px] text-slate-500">{selectedSnapshot.cpu ?? "—"} vCPU · {selectedSnapshot.memoryGb ?? "—"} GiB RAM · {selectedSnapshot.diskGb ?? "—"} GiB disk</span> : null}
         </label>
-        <button type="button" disabled={Boolean(busy) || !acknowledgeUsage || !selectedSnapshot} onClick={() => void act("createSandbox")} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
-          {busy === "create" ? <LoaderCircle size={14} className="animate-spin"/> : <Plus size={14}/>}
-          {busy === "create" ? "Creating Linux VM…" : "Create persistent Linux VM"}
-        </button>
+        <label className="grid gap-1.5">
+          <span className="text-xs font-semibold text-slate-800">Region for this snapshot</span>
+          <select
+            value={selectedRegion?.id || ""}
+            onChange={event => setTargetRegion(event.target.value)}
+            disabled={Boolean(busy) || availableRegions.length === 0}
+            className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800"
+          >
+            {availableRegions.map(region => <option key={region.id} value={region.id}>{region.name} ({region.id})</option>)}
+          </select>
+          <span className="text-[10px] text-slate-500">Only regions Daytona reports for the selected VM snapshot are selectable.</span>
+        </label>
+        <div className="sm:col-span-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[10px] leading-5 text-slate-500">
+            {snapshots.length
+              ? "Evechain will create the selected snapshot in " + (selectedRegion?.name || selectedRegion?.id || "the selected region") + "."
+              : "No active Linux VM snapshot is currently available in your Daytona organization's listed regions."}
+          </p>
+          <button type="button" disabled={Boolean(busy) || !acknowledgeUsage || !selectedSnapshot || !selectedRegion} onClick={() => void act("createSandbox")} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
+            {busy === "create" ? <LoaderCircle size={14} className="animate-spin"/> : <Plus size={14}/>}
+            {busy === "create" ? "Creating Linux VM…" : "Create persistent Linux VM"}
+          </button>
+        </div>
       </div>
-      <p className="mt-2 text-[10px] text-slate-500">Selected snapshot: {selectedSnapshot?.snapshot || "Daytona default VM snapshot"}. Evechain creates this VM inside your Daytona organization.</p>
+      {snapshots.length === 0 ? <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-3 text-[11px] leading-5 text-amber-900">
+        Daytona is not reporting an active Linux VM snapshot available to this organization. Check the <a className="font-semibold underline" href="https://app.daytona.io" target="_blank" rel="noreferrer">Daytona dashboard</a> for Linux VM snapshot availability and the organization's Linux VM quota in each region. Evechain will not retry with an unavailable snapshot or guess a region.
+      </div> : null}
       <label className="mt-3 flex items-start gap-2 text-[11px] leading-5 text-slate-600">
         <input type="checkbox" checked={acknowledgeUsage} onChange={event => setAcknowledgeUsage(event.target.checked)} disabled={Boolean(busy)} className="mt-1 size-4 rounded border-slate-300"/>
         I understand Daytona's credit is one-time, Evechain configures auto-pause after 60 minutes of inactivity, and usage beyond available credits can incur charges in my Daytona organization.
