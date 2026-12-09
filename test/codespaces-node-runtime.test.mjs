@@ -28,7 +28,7 @@ test("Codespaces installs only the Evechain runtime controller before the user d
   assert.match(bootstrap, /build_core/);
   assert.match(bootstrap, /bootstrap-beta-node\.mjs/);
   assert.match(bootstrap, /remove_used_setup_token/);
-  const cleanup = bootstrap.split("remove_used_setup_token() {")[1].split("\\n}")[0];
+  const cleanup = bootstrap.split("remove_used_setup_token() {")[1].split("\n}")[0];
   assert.doesNotMatch(cleanup, /kill|restart/i,
     "removing the one-time setup token must not interrupt a new administrator session");
 });
