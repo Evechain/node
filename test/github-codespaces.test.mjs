@@ -11,6 +11,7 @@ import {
   finishGitHubCodespacesOAuth
 } from "../lib/github-codespaces.mjs";
 import { getProviderConnectionCredential } from "../lib/provider-connections.mjs";
+import { FREE_COMPUTE_CATALOG } from "../lib/free-compute-catalog.mjs";
 
 const TOKEN = "gho_evechain_test_codespaces_token_123456";
 
