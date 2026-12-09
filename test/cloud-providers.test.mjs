@@ -484,6 +484,84 @@ test("Daytona refuses masked project-key prefixes before making an API request",
   }
 });
 
+test("Daytona automatic mode falls back to v0 when a v0-synced dtn project key is rejected by v2", async () => {
+  const originalFetch = globalThis.fetch;
+  const token = "dtn_project_key_with_v0_sync_enabled_123456";
+  const calls = [];
+  globalThis.fetch = async (url, options = {}) => {
+    const parsed = new URL(String(url));
+    const method = options.method || "GET";
+    calls.push({ url: parsed.toString(), method, headers: options.headers || {} });
+
+    if (parsed.origin === "https://api.daytona.com") {
+      assert.equal(options.headers.Authorization, "Bearer " + token);
+      if (parsed.pathname === "/api-keys/current" || parsed.pathname === "/sandboxes/search") {
+        return Response.json({ code: "UNAUTHORIZED", message: "unauthorized" }, { status: 401 });
+      }
+      return Response.json({ message: "unexpected v2 route" }, { status: 404 });
+    }
+
+    assert.equal(parsed.origin, "https://app.daytona.io");
+    assert.equal(parsed.pathname.startsWith("/api/"), true);
+    assert.equal(options.headers.Authorization, "Bearer " + token);
+
+    if (parsed.pathname === "/api/organizations") {
+      return Response.json([{ id: "org-sync-v0", name: "Synced Daytona organization" }]);
+    }
+    if (parsed.pathname === "/api/api-keys/current") {
+      assert.equal(options.headers["X-Daytona-Organization-ID"], "org-sync-v0");
+      return Response.json({
+        name: "V2 project key synced to v0",
+        value: "dtn_*************3456",
+        createdAt: "2026-12-09T00:00:00.000Z",
+        permissions: ["write:sandboxes", "delete:sandboxes"],
+        lastUsedAt: "2026-12-09T09:30:00.000Z",
+        expiresAt: null,
+        userId: "daytona-user-123"
+      });
+    }
+    if (parsed.pathname === "/api/sandbox" && method === "GET") return Response.json([]);
+    if (parsed.pathname === "/api/regions" || parsed.pathname === "/api/shared-regions") {
+      return Response.json([{ id: "eu", name: "Europe" }]);
+    }
+    if (parsed.pathname === "/api/organizations/org-sync-v0/available-sandbox-classes") {
+      return Response.json([{ regionId: "eu", sandboxClass: "linux-vm" }]);
+    }
+    if (parsed.pathname === "/api/snapshots" && parsed.searchParams.get("limit") === "200") {
+      return Response.json({ items: [{
+        id: "snapshot-vm-small",
+        name: "daytona-vm-small",
+        general: true,
+        state: "active",
+        sandboxClass: "linux-vm",
+        regionIds: ["eu"],
+        cpu: 1,
+        mem: 1,
+        disk: 3
+      }] });
+    }
+    return Response.json({ message: "unexpected v0 route " + parsed.pathname }, { status: 404 });
+  };
+
+  try {
+    const result = await inspectProvider("daytona", token);
+    assert.equal(result.apiVersion, "v0");
+    assert.equal(result.account.apiVersion, "v0");
+    assert.equal(result.account.organizationId, "org-sync-v0");
+    assert.equal(result.keyName, "V2 project key synced to v0");
+    assert.equal(result.canCreateSandbox, true);
+    assert.equal(result.canDeleteSandbox, true);
+    assert.ok(calls.some(call => call.url === "https://api.daytona.com/api-keys/current"));
+    assert.ok(calls.some(call => call.url === "https://api.daytona.com/sandboxes/search?limit=100"));
+    assert.ok(calls.some(call => call.url === "https://app.daytona.io/api/api-keys/current"));
+    assert.ok(calls.every(call =>
+      call.url.startsWith("https://api.daytona.com") || call.url.startsWith("https://app.daytona.io/api/")
+    ));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("Daytona v2 falls back to the sandbox API when current-key introspection rejects the request", async () => {
   const originalFetch = globalThis.fetch;
   const token = "dtn_test_key_introspection_unauthorized_but_sandbox_ok";
