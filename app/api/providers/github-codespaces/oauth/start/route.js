@@ -16,7 +16,7 @@ export async function POST(request) {
     const account = await getAccountFromRequest(env.DB, request);
     if (!account) return Response.json({ error: "Sign in to Evechain before connecting GitHub Codespaces." }, { status: 401 });
     await enforceRateLimit(request, env.DB, "github-codespaces-oauth-start", 5);
-    const result = await startGitHubCodespacesOAuth(env.DB, request, env);
+    const result = await startGitHubCodespacesOAuth(env.DB, request, env, account.id);
     return Response.json(
       { authorizationUrl: result.authorizationUrl },
       { headers: { "Cache-Control": "no-store", "Set-Cookie": result.cookie } }
