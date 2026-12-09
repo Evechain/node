@@ -287,8 +287,11 @@ export default function DeployWizard() {
                   Project {result.account?.project || "—"} · Key {result.keyPrefix || "dtn_…"}{result.keySuffix ? "…" + result.keySuffix : ""}
                 </p>
                 <p className="mt-1 break-words text-[10px] leading-5 text-slate-500">
-                  Permissions: {(result.projectPermissions || []).join(", ") || "None reported"}
+                  Permissions: {result.introspectionUnavailable
+                    ? "Metadata endpoint unavailable; Evechain checks each operation directly."
+                    : (result.projectPermissions || []).join(", ") || "None reported"}
                 </p>
+                {result.introspectionWarning ? <p className="mt-2 text-[11px] leading-5 text-amber-800">{result.introspectionWarning}</p> : null}
                 {result.keyExpiresAt ? <p className="mt-1 text-[10px] text-slate-500">Expires {new Date(result.keyExpiresAt).toLocaleString()}</p> : <p className="mt-1 text-[10px] text-slate-500">No expiry reported</p>}
                 {result.sandboxCatalogError ? <p className="mt-2 text-[11px] leading-5 text-amber-800">Sandbox inventory: {result.sandboxCatalogError}</p> : null}
                 {result.imageCatalogError ? <p className="mt-2 text-[11px] leading-5 text-amber-800">Image catalogue: {result.imageCatalogError}</p> : null}
