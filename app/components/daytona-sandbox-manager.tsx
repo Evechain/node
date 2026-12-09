@@ -173,7 +173,7 @@ export default function DaytonaSandboxManager({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[.15em] text-blue-700">Daytona compute</p>
-          <h4 id="daytona-sandboxes-title" className="mt-1 text-base font-semibold text-slate-950">Persistent Linux VMs</h4>
+          <h4 id="daytona-sandboxes-title" className="mt-1 text-base font-semibold text-slate-950">{apiVersion === "v2" ? "Persistent Linux sandboxes" : "Persistent Linux VMs"}</h4>
           <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600">{apiVersion === "v2" ? "Create a persistent Linux sandbox from a ready Daytona v2 image for shell access, dependency installation, repository builds and development workloads." : "Create an actual Linux VM from Daytona's published VM snapshots for shell access, dependency installation, repository builds and development workloads."}</p>
         </div>
         <a href="https://app.daytona.com" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-blue-700">Daytona dashboard <ExternalLink size={12}/></a>
@@ -211,14 +211,12 @@ export default function DaytonaSandboxManager({
           >
             {availableRegions.map(region => <option key={region.id} value={region.id}>{region.name} ({region.id})</option>)}
           </select>
-          <span className="text-[10px] text-slate-500">Only regions Daytona reports for the selected VM snapshot are selectable.</span>
+          <span className="text-[10px] text-slate-500">{apiVersion === "v2" ? "Only regions advertised for this image by Daytona are selectable." : "Only regions Daytona reports for the selected VM snapshot are selectable."}</span>
         </label>
         <div className="sm:col-span-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[10px] leading-5 text-slate-500">
             {snapshots.length
               ? "Evechain will create the selected snapshot in " + (selectedRegion?.name || selectedRegion?.id || "the selected region") + "."
-              : apiVersion === "v2"
-              ? "No ready Linux boot image is currently available in your Daytona project."
               : apiVersion === "v2"
                 ? "No ready Linux image is currently available in the connected Daytona project."
                 : "No active Linux VM snapshot is currently available in your Daytona organization's listed regions."}
