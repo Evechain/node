@@ -55,6 +55,8 @@ type PreflightCheck = { id: string; label: string; ready: boolean; message: stri
 type LaunchFeedback = {
   loading?: boolean;
   providerVerified?: boolean;
+  bestEffort?: boolean;
+  runtimeWarning?: string | null;
   regionsAvailable?: number | null;
   machinePlansAvailable?: number | null;
   error?: string;
@@ -190,6 +192,8 @@ export default function DeploymentCenter() {
         [provider.id]: {
           loading: false,
           providerVerified: Boolean(data.providerVerified),
+          bestEffort: Boolean(data.bestEffort),
+          runtimeWarning: data.runtimeWarning || null,
           regionsAvailable: data.regionsAvailable ?? null,
           machinePlansAvailable: data.machinePlansAvailable ?? null,
           checks: Array.isArray(data.checks) ? data.checks : [],
@@ -311,8 +315,9 @@ export default function DeploymentCenter() {
 
                         {feedback ? (
                           <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4" aria-live="polite">
-                            <p className="text-xs font-semibold text-slate-900">{feedback.loading ? "Checking launch requirements" : feedback.providerVerified ? "Provider contacted successfully" : "Node launch preflight"}</p>
+                            <p className="text-xs font-semibold text-slate-900">{feedback.loading ? "Contacting provider and checking launch path" : feedback.providerVerified ? "Provider contacted successfully" : "Node launch attempt"}</p>
                             {feedback.error ? <p className={"mt-2 text-xs leading-5 " + (feedback.loading ? "text-slate-600" : "text-amber-800")}>{feedback.error}</p> : null}
+                            {feedback.runtimeWarning ? <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-900">{feedback.runtimeWarning}</p> : null}
                             {feedback.regionsAvailable !== undefined && feedback.regionsAvailable !== null ? <p className="mt-1 text-[11px] text-slate-500">Live regions returned: {feedback.regionsAvailable}</p> : null}
                             {feedback.machinePlansAvailable !== undefined && feedback.machinePlansAvailable !== null ? <p className="mt-1 text-[11px] text-slate-500">Machine plans returned: {feedback.machinePlansAvailable}</p> : null}
                             {feedback.checks?.length ? <ul className="mt-3 space-y-2">
