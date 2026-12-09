@@ -19,8 +19,8 @@ test("maps each research note to its actual source number and avoids forwarding 
     }
   });
   const formatted = formatWorkspaceContext(context);
-  assert.match(formatted, /[2] Evidence from the second source/);
-  assert.match(formatted, /[1] Evidence from the first source/);
+  assert.match(formatted, /\[2\] Evidence from the second source/);
+  assert.match(formatted, /\[1\] Evidence from the first source/);
   assert.doesNotMatch(formatted, /An unsupported fragment/);
   assert.doesNotMatch(formatted, /concatenated draft must never reach the model/);
   assert.match(formatted, /Do not quote or dump these excerpts/);
