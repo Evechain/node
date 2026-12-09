@@ -68,7 +68,7 @@ test("EVE Intelligence uses a bottom composer and ranks local workspace and prov
   assert.match(search, /definitionQuestion && knowledgeAnswer/);
   assert.match(search, /eve-intelligence-documentation/);
   assert.match(search, /DOCUMENTATION/);
-  assert.match(search, /Reference documentation for this concept/);
+  assert.match(search, /Project documentation and verified workspace guidance/);
   assert.match(search, /aria-label={definitionQuestion \? "Documentation" : "Search results"}/);
   assert.match(search, /{eveSummary.title}/);
   assert.ok(!search.includes("{intelligenceSummary.title}"));
