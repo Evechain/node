@@ -237,6 +237,7 @@ export default function SearchPanel() {
   const [activeCategory, setActiveCategory] = useState<"All" | Category>("All");
   const inputRef = useRef<HTMLInputElement>(null);
   const researchControllerRef = useRef<AbortController | null>(null);
+  const streamControllerRef = useRef<AbortController | null>(null);
   const [webResearch, setWebResearch] = useState<ResearchResult | null>(null);
   const [webResearchError, setWebResearchError] = useState("");
   const [webResearchBusy, setWebResearchBusy] = useState(false);
@@ -319,6 +320,8 @@ export default function SearchPanel() {
     sessionLockedRef.current = false;
     researchControllerRef.current?.abort();
     researchControllerRef.current = null;
+    streamControllerRef.current?.abort();
+    streamControllerRef.current = null;
     setConversationId("");
     window.history.replaceState(window.history.state, "", window.location.pathname);
     setSessionLocked(false);
@@ -338,13 +341,34 @@ export default function SearchPanel() {
     if (activeQueryRef.current !== question) return;
     setEveBusy(true);
     setEveError("");
+    const controller = new AbortController();
+    streamControllerRef.current?.abort();
+    streamControllerRef.current = controller;
+    const userId = "user-" + Date.now();
+    const assistantId = "assistant-" + Date.now();
+    let assistantText = "";
+    setChatMessages([
+      { id: userId, role: "user", content: question },
+      { id: assistantId, role: "assistant", content: "" }
+    ]);
+
+    const appendToken = (token: string) => {
+      if (!token || activeQueryRef.current !== question) return;
+      assistantText += token;
+      setChatMessages(current => current.map(message =>
+        message.id === assistantId ? { ...message, content: assistantText } : message
+      ));
+    };
+
     try {
       const response = await fetch("/api/intelligence/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
+        signal: controller.signal,
         body: JSON.stringify({
           message: question,
           conversationId: sessionId,
+          stream: true,
           workspaceContext: {
             localMatches: matches.slice(0, 8).map(({ item }) => ({
               title: item.title, category: item.category, description: item.description, href: item.href
@@ -353,20 +377,66 @@ export default function SearchPanel() {
           }
         })
       });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error || "Eve could not complete this response.");
-      notifyHistoryChanged();
-      if (activeQueryRef.current !== question) return;
-      setConversationId(payload.conversationId || "");
-      setChatMessages(current => [
-        ...current,
-        { id: "user-" + Date.now(), role: "user", content: question },
-        { id: "assistant-" + Date.now(), role: "assistant", content: payload.answer || "", provider: payload.provider, model: payload.model }
-      ]);
+      if (!response.ok) {
+        let payload: { error?: string } = {};
+        try { payload = await response.json(); } catch {}
+        throw new Error(payload.error || "Eve could not complete this response.");
+      }
+      if (!response.body) throw new Error("The response stream is unavailable. Please try again.");
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let completed = false;
+      const processEvent = (frame: string) => {
+        const data = frame.split(/\\r?\\n/)
+          .filter(line => line.startsWith("data:"))
+          .map(line => line.slice(5).trimStart())
+          .join("\\n");
+        if (!data) return;
+        let event: { type?: string; text?: string; conversationId?: string; error?: string };
+        try { event = JSON.parse(data); } catch { return; }
+        if (event.type === "start" && event.conversationId) setConversationId(event.conversationId);
+        if (event.type === "token" && typeof event.text === "string") appendToken(event.text);
+        if (event.type === "done") {
+          completed = true;
+          if (event.conversationId) setConversationId(event.conversationId);
+        }
+        if (event.type === "error") throw new Error(event.error || "Eve could not complete this response.");
+      };
+
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let boundary = buffer.search(/\\r?\\n\\r?\\n/);
+          while (boundary >= 0) {
+            const frame = buffer.slice(0, boundary);
+            const separator = buffer.slice(boundary).startsWith("\\r\\n\\r\\n") ? 4 : 2;
+            buffer = buffer.slice(boundary + separator);
+            processEvent(frame);
+            boundary = buffer.search(/\\r?\\n\\r?\\n/);
+          }
+        }
+        buffer += decoder.decode();
+        if (buffer.trim()) processEvent(buffer);
+      } catch (error) {
+        try { await reader.cancel(error); } catch {}
+        throw error;
+      }
+
+      if (activeQueryRef.current === question && assistantText) notifyHistoryChanged();
+      if (!completed && !assistantText && activeQueryRef.current === question) {
+        throw new Error("Eve's response stream ended before any answer arrived.");
+      }
     } catch (error) {
-      setEveError(error instanceof Error ? error.message : "Eve could not complete this response.");
+      if ((error as Error)?.name !== "AbortError" && activeQueryRef.current === question) {
+        setEveError(error instanceof Error ? error.message : "Eve could not complete this response.");
+      }
     } finally {
-      setEveBusy(false);
+      if (streamControllerRef.current === controller) streamControllerRef.current = null;
+      if (activeQueryRef.current === question) setEveBusy(false);
     }
   };
 
