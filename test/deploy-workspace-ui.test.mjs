@@ -46,12 +46,16 @@ test("EVE operation feedback uses a draggable intelligence sheet and embedded di
   assert.match(overlay, /variant === "intelligence"/);
   assert.match(overlay, /eve-generation-preview/);
   assert.match(overlay, /eve-generation-shimmer/);
-  assert.match(overlay, /LoaderCircle/);
+  assert.match(overlay, /eve-operation-spinner/);
+  assert.match(overlay, /eve-spinner-orbit-outer/);
+  assert.match(overlay, /eve-spinner-orbit-inner/);
+  assert.match(overlay, /aria-label="EVE is working"/);
+  assert.doesNotMatch(overlay, /LoaderCircle|animate-spin/);
   assert.match(overlay, /eve-error-field/);
   assert.match(overlay, /aria-label="Copy complete error details"/);
   assert.match(overlay, /variant = "standard"/);
-  assert.match(overlay, /intelligenceMode \? "EVE INTELLIGENCE" : "EVECHAIN OPERATIONS"/);
-  assert.match(overlay, /intelligenceMode \? \(/);
+  assert.match(overlay, /intelligenceMode \? "EVE INTELLIGENCE" : "EVE OPERATIONS"/);
+  assert.match(overlay, /<Bot size=\{25\} strokeWidth=\{1\.7\}/);
   assert.doesNotMatch(overlay, /eve-intelligence-orbit|eve-intelligence-visual|toast-progress-fill|Operation in progress/);
   const search = await fs.readFile(path.join(root, "app/components/search-panel.tsx"), "utf8");
   assert.match(search, /<OperationOverlay\s+variant="intelligence"/);
@@ -74,6 +78,8 @@ test("EVE operation feedback uses a draggable intelligence sheet and embedded di
   assert.doesNotMatch(providerConnections, /status=\{busy \|\| loading/);
 
   assert.match(styles, /@keyframes eve-sheet-arrive/);
+  assert.match(styles, /@keyframes eve-spinner-orbit/);
+  assert.match(styles, /@keyframes eve-spinner-core-breathe/);
   assert.match(styles, /@keyframes eve-generation-sweep/);
   assert.match(styles, /\.eve-operation-sheet-expanded/);
   assert.match(styles, /\.eve-error-field/);

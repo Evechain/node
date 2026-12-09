@@ -1494,6 +1494,132 @@ html.dark .eve-nav-subtext { color: #8494a9; }
 .eve-operation-grabber-hit:active { cursor: grabbing; }
 .eve-operation-grabber-hit:hover .eve-operation-grabber { background: #94a3b8; }
 .eve-operation-content { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+/* EVE operations spinner: a quiet, mechanical orbit around the EVE mark. */
+.eve-operation-spinner {
+  position: relative;
+  display: grid;
+  width: 92px;
+  height: 92px;
+  flex: 0 0 92px;
+  place-items: center;
+  isolation: isolate;
+}
+.eve-operation-spinner::before,
+.eve-operation-spinner::after {
+  position: absolute;
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+}
+.eve-operation-spinner::before {
+  inset: 8px;
+  border: 1px solid rgb(100 116 139 / .2);
+  box-shadow: inset 0 0 18px rgb(100 116 139 / .05);
+}
+.eve-operation-spinner::after {
+  inset: 23px;
+  background: radial-gradient(circle, rgb(148 163 184 / .18), transparent 72%);
+  animation: eve-spinner-core-breathe 2.4s ease-in-out infinite;
+}
+.eve-spinner-orbit {
+  position: absolute;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.eve-spinner-orbit-outer {
+  inset: 1px;
+  border-top-color: #64748b;
+  border-right-color: rgb(100 116 139 / .22);
+  animation: eve-spinner-orbit 4.8s linear infinite;
+}
+.eve-spinner-orbit-outer::after {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #64748b;
+  box-shadow: 0 0 10px rgb(100 116 139 / .35);
+  content: "";
+  transform: translateX(-50%);
+}
+.eve-spinner-orbit-inner {
+  inset: 12px;
+  border-bottom-color: #94a3b8;
+  border-left-color: rgb(148 163 184 / .28);
+  animation: eve-spinner-counter-orbit 3.1s linear infinite;
+}
+.eve-spinner-orbit-inner::after {
+  position: absolute;
+  top: 50%;
+  right: 1px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #a1aab5;
+  content: "";
+  transform: translateY(-50%);
+}
+.eve-spinner-glint {
+  position: absolute;
+  z-index: 1;
+  width: 62px;
+  height: 1px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgb(148 163 184 / .48), transparent);
+  animation: eve-spinner-glide 2.8s ease-in-out infinite;
+  transform: rotate(-42deg);
+}
+.eve-operation-spinner-core {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / .18);
+  border-radius: 15px;
+  color: #f8fafc;
+  background: linear-gradient(145deg, #111827, #3f4b59);
+  box-shadow: 0 9px 24px rgb(15 23 42 / .2), inset 0 1px rgb(255 255 255 / .17);
+  animation: eve-spinner-core-breathe 2.4s ease-in-out infinite;
+}
+.eve-operation-spinner-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 12px 0 0;
+  color: #7b8794;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .2em;
+}
+.eve-operation-spinner-label::before {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #7c8793;
+  content: "";
+  box-shadow: 0 0 8px rgb(124 135 147 / .28);
+  animation: eve-spinner-dot-pulse 1.7s ease-in-out infinite;
+}
+@keyframes eve-spinner-orbit { to { transform: rotate(360deg); } }
+@keyframes eve-spinner-counter-orbit { to { transform: rotate(-360deg); } }
+@keyframes eve-spinner-core-breathe {
+  0%, 100% { transform: scale(.96); opacity: .88; }
+  50% { transform: scale(1.04); opacity: 1; }
+}
+@keyframes eve-spinner-glide {
+  0%, 100% { opacity: .25; transform: rotate(-42deg) translateX(-7px); }
+  50% { opacity: .8; transform: rotate(-42deg) translateX(7px); }
+}
+@keyframes eve-spinner-dot-pulse {
+  0%, 100% { opacity: .45; transform: scale(.8); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+
 .eve-generation-preview {
   position: relative;
   width: min(100%, 560px);
@@ -1625,7 +1751,9 @@ html.dark .eve-nav-subtext { color: #8494a9; }
 }
 @media (prefers-reduced-motion: reduce) {
   .eve-operation-backdrop, .eve-operation-sheet, .eve-generation-light,
-  .eve-generation-shimmer, .eve-generation-live > span {
+  .eve-generation-shimmer, .eve-generation-live > span,
+  .eve-spinner-orbit, .eve-spinner-glint, .eve-operation-spinner::after,
+  .eve-operation-spinner-core, .eve-operation-spinner-label::before {
     animation: none !important;
     transition: none !important;
   }
@@ -1733,6 +1861,14 @@ html.dark .eve-intelligence-answer-icon { border-color: #3b4652; background: #20
 html.dark .eve-intelligence-answer-identity strong { color: #edf1f5; }
 html.dark .eve-operation-sheet { border-color: #303a46 !important; background: #151c25; }
 html.dark .eve-operation-sheet > header { border-color: #303a46; }
+html.dark .eve-operation-spinner::before { border-color: rgb(203 213 225 / .16); }
+html.dark .eve-spinner-orbit-outer { border-top-color: #cbd5e1; border-right-color: rgb(203 213 225 / .2); }
+html.dark .eve-spinner-orbit-inner { border-bottom-color: #94a3b8; border-left-color: rgb(148 163 184 / .28); }
+html.dark .eve-spinner-orbit-outer::after { background: #cbd5e1; }
+html.dark .eve-spinner-orbit-inner::after { background: #aab4bf; }
+html.dark .eve-operation-spinner-core { border-color: rgb(15 23 42 / .12); color: #17202b; background: linear-gradient(145deg, #f1f5f9, #b9c3ce); }
+html.dark .eve-operation-spinner-label { color: #a1adba; }
+html.dark .eve-operation-spinner-label::before { background: #cbd5e1; }
 html.dark .eve-error-field { border-color: #303a46; background: #171f29; }
 html.dark .eve-error-text { color: #d1d8e0 !important; }
 @media (max-width: 639px) {

@@ -3,9 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import {
-  Activity,
   Bot,
-  LoaderCircle,
   Check,
   CheckCircle2,
   Copy,
@@ -86,7 +84,7 @@ export default function OperationOverlay({
   const failed = status === "error";
   const completed = status === "success";
   const intelligenceMode = variant === "intelligence";
-  const identityLabel = intelligenceMode ? "EVE INTELLIGENCE" : "EVECHAIN OPERATIONS";
+  const identityLabel = intelligenceMode ? "EVE INTELLIGENCE" : "EVE OPERATIONS";
   const tone = {
     border: "border-slate-200 dark:border-slate-800",
     eyebrow: "text-slate-600 dark:text-slate-300",
@@ -195,9 +193,7 @@ export default function OperationOverlay({
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-4 pb-4 pt-2 dark:border-slate-800 sm:gap-4 sm:px-7 sm:pb-5">
           <div className="flex min-w-0 items-start gap-3 sm:gap-4">
             <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-slate-950 text-white shadow-lg shadow-slate-950/10 ring-1 ring-slate-800 dark:bg-white dark:text-slate-950 dark:ring-slate-600 sm:size-14 sm:rounded-[19px]">
-              {intelligenceMode
-                ? <Bot size={25} strokeWidth={1.7} aria-hidden="true"/>
-                : <Activity size={25} strokeWidth={1.7} aria-hidden="true"/>}
+              <Bot size={25} strokeWidth={1.7} aria-hidden="true"/>
             </span>
             <div className="min-w-0 pt-0.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -240,9 +236,13 @@ export default function OperationOverlay({
               </div>
             ) : (
               <div className="mx-auto flex w-full max-w-[700px] flex-col items-center py-3 text-center sm:py-5">
-                <span className="grid size-16 place-items-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
-                  <LoaderCircle size={31} className="animate-spin" aria-hidden="true"/>
-                </span>
+                <div className="eve-operation-spinner" role="img" aria-label="EVE is working">
+                  <span className="eve-spinner-orbit eve-spinner-orbit-outer"/>
+                  <span className="eve-spinner-orbit eve-spinner-orbit-inner"/>
+                  <span className="eve-spinner-glint"/>
+                  <span className="eve-operation-spinner-core"><Bot size={25} strokeWidth={1.7} aria-hidden="true"/></span>
+                </div>
+                <p className="eve-operation-spinner-label" aria-hidden="true">EVE · ACTIVE</p>
                 <h3 className="mt-4 text-base font-semibold tracking-tight text-slate-950 dark:text-white sm:text-lg">I'm working on this for you</h3>
                 <p id="eve-operation-message" aria-live="polite" className="mt-2 max-w-2xl whitespace-pre-wrap break-words text-xs leading-6 text-slate-600 dark:text-slate-300 sm:text-sm sm:leading-7">{message || "I'm processing your request and waiting for the service to respond."}</p>
               </div>
@@ -285,7 +285,7 @@ export default function OperationOverlay({
         {(actionLabel && onAction) || completed ? (
           <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/90 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/70 sm:px-7 sm:py-4">
             <span className="inline-flex items-center gap-2 text-[9px] font-extrabold tracking-[.15em] text-slate-500">
-              {intelligenceMode ? <Bot size={14}/> : <Activity size={14}/>} {identityLabel}
+              <Bot size={14}/> {identityLabel}
             </span>
             <div className="flex items-center gap-2">
               {actionLabel && onAction ? (
