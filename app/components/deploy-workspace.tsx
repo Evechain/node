@@ -118,8 +118,10 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
   const [launchError, setLaunchError] = useState("");
 
   const loadWorkspace = useCallback(async (quiet = false) => {
-    if (quiet) setRefreshing(true);
-    else setLoading(true);
+    if (quiet) {
+      setRefreshing(true);
+      setError("");
+    } else setLoading(true);
     try {
       const [providerResponse, deploymentResponse, capabilityResponse] = await Promise.all([
         fetch("/api/providers", { cache: "no-store", headers: { accept: "application/json" } }),
