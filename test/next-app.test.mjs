@@ -487,7 +487,7 @@ test("Eve Intelligence is a persistent multi-provider chat with account-scoped m
   assert.match(migration, /CREATE TABLE IF NOT EXISTS eve_ai_memories/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS eve_ai_provider_usage/);
   assert.match(worker, /"binding": "AI"/);
-  assert.match(worker, /"remote": true/);
+  assert.match(worker, /"remote": false/);
   assert.match(page, /EveIntelligenceChat/);
   assert.match(workspace, /SearchPanel/);
   assert.match(chat, /Workspace search/);
