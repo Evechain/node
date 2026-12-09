@@ -98,7 +98,7 @@ test("the twenty-two-provider compute showcase is progressive and appears in one
   assert.ok(deployWorkspace.includes("noServerCreated"));
   assert.ok(deployWorkspace.includes("chargesIncurred"));
   assert.ok(dashboard.includes("Connected providers"));
-  assert.ok(dashboard.includes("Run a node"));
+  assert.ok(dashboard.includes("Manage providers"));
   assert.ok(!dashboard.includes("providers.map"));
   assert.ok(wizard.includes("new URLSearchParams(window.location.search)"));
   assert.ok(wizard.includes('credentialFormat === "json"'));
@@ -256,10 +256,12 @@ test("connected infrastructure appears in Dashboard and Deployments and runs a r
 test("Daytona API key validation does not require a dtn prefix and explains remote authentication failures", async () => {
   const provider = await fs.readFile(path.join(root, "lib/cloud-providers-extra.mjs"), "utf8");
   const route = await fs.readFile(path.join(root, "app/api/providers/daytona/sandboxes/route.js"), "utf8");
-  assert.match(provider, /remote API is the[\s\S]{0,80}authority/);
+  assert.match(provider, /https:\/\/app\.daytona\.io\/api/);
+  assert.match(provider, /organization API key/);
+  assert.match(provider, /Paste the complete Daytona API key exactly as copied/);
+  assert.doesNotMatch(provider, /beginning with dtn_/);
   assert.doesNotMatch(provider, /\^dtn_/);
-  assert.match(provider, /Daytona v2 Project API Key/);
-  assert.match(provider, /Daytona recognized the credential but denied this request/);
+  assert.match(provider, /Daytona rejected this API key or its organization permissions/);
   assert.match(route, /acknowledgeUsageBilling/);
   assert.match(route, /createSandbox/);
 });
@@ -309,7 +311,7 @@ test("Daytona is a connected persistent Linux VM provider with explicit usage ac
   assert.match(manager, /No active Linux VM snapshot is currently available/);
   assert.match(manager, /Daytona advertises \$200 in free compute for new accounts/);
   assert.match(manager, /60-minute inactivity auto-pause/);
-  assert.match(manager, /Paused\/stopped VMs are not billed for vCPU or RAM, but reserved disk remains billable/);
+  assert.match(manager, /paused\/stopped VMs are not billed for vCPU\/RAM, but reserved disk remains billable/);
   assert.match(manager, /pauseSandbox/);
   assert.match(manager, /resumeSandbox/);
   assert.match(manager, /deleteSandbox/);
