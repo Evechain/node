@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import OperationOverlay from "./operation-overlay";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, Mail,
+  ArrowLeft, ArrowRight, Eye, EyeOff, KeyRound, Mail,
   MessageCircle, Phone, ShieldCheck, UserRound
 } from "lucide-react";
 import { SiGithub, SiGoogle } from "@icons-pack/react-simple-icons";
