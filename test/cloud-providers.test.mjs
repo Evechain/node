@@ -201,7 +201,7 @@ test("Daytona v2 project keys authenticate against the v2 API and create Linux s
     const method = options.method || "GET";
     calls.push({ url: parsed.toString(), method, headers: options.headers || {}, body: options.body });
     assert.equal(parsed.origin, "https://api.daytona.com");
-    assert.equal(options.headers.authorization, "Bearer " + token);
+    assert.equal((options.headers.Authorization || options.headers.authorization), "Bearer " + token);
 
     if (parsed.pathname === "/api-keys/current" && method === "GET") {
       return Response.json({
@@ -328,7 +328,7 @@ test("Daytona v2 connection remains verifiable without read:images and reports t
   globalThis.fetch = async (url, options = {}) => {
     const parsed = new URL(String(url));
     assert.equal(parsed.origin, "https://api.daytona.com");
-    assert.equal(options.headers.authorization, "Bearer " + token);
+    assert.equal((options.headers.Authorization || options.headers.authorization), "Bearer " + token);
     if (parsed.pathname === "/api-keys/current") return Response.json({
       id: "key_daytona_test",
       name: "Restricted test key",
@@ -361,7 +361,7 @@ test("Daytona v2 reports a rejected project key as an authentication failure, no
   const token = "dtn_revoked_or_wrong_project_key_123456";
   globalThis.fetch = async (url, options = {}) => {
     assert.equal(String(url), "https://api.daytona.com/api-keys/current");
-    assert.equal(options.headers.authorization, "Bearer " + token);
+    assert.equal((options.headers.Authorization || options.headers.authorization), "Bearer " + token);
     return Response.json({ message: "invalid or expired API key" }, { status: 401 });
   };
   try {
@@ -369,7 +369,7 @@ test("Daytona v2 reports a rejected project key as an authentication failure, no
       inspectProvider("daytona", token),
       error => {
         assert.equal(error.status, 401);
-        assert.match(error.message, /Daytona v2 returned 401 Unauthorized/);
+        assert.match(error.message, /Daytona v2 rejected the credential on \/api-keys\/current \(401 Unauthorized\)/);
         return true;
       }
     );
