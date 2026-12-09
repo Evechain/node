@@ -223,6 +223,10 @@ watchdog() {
       sleep 2
       start_agent || true
     fi
+    if [ -z "$(printenv GITHUB_USER || true)" ] ||
+       [ ! -s "$JOB_AGENT_PID" ] || ! kill -0 "$(cat "$JOB_AGENT_PID" 2>/dev/null || printf '0')" 2>/dev/null; then
+      start_deployment_agent || true
+    fi
     sleep 15
   done
 }
@@ -239,7 +243,7 @@ start_deployment_agent() {
     log "GitHub did not provide GITHUB_USER. The Codespaces deployment agent cannot prove the linked GitHub identity."
     return 0
   }
-  nohup node "$NODE_SOURCE/scripts/codespaces-agent.mjs" >> "$JOB_AGENT_LOG" 2>&1 < /dev/null &
+  EVECHAIN_NODE_DATA_DIR="$DATA_DIR" nohup node "$NODE_SOURCE/scripts/codespaces-agent.mjs" >> "$JOB_AGENT_LOG" 2>&1 < /dev/null &
   printf '%s\n' "$!" > "$JOB_AGENT_PID"
   log "Outbound deployment agent started. It waits for the user's Deploy node action in Evechain."
 }
