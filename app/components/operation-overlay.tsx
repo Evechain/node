@@ -22,6 +22,8 @@ type OperationOverlayProps = {
   onAction?: () => void;
   onDismiss?: () => void;
   variant?: "standard" | "intelligence";
+  insightContext?: Record<string, unknown>;
+  insightKind?: "error" | "success" | "provider_setup" | "provider_check";
 };
 
 export default function OperationOverlay({
@@ -31,7 +33,9 @@ export default function OperationOverlay({
   actionLabel,
   onAction,
   onDismiss,
-  variant = "standard"
+  variant = "standard",
+  insightContext,
+  insightKind
 }: OperationOverlayProps) {
   const pathname = usePathname();
   const [dismissedKey, setDismissedKey] = useState("");
@@ -275,9 +279,10 @@ export default function OperationOverlay({
               <p className="text-[10px] leading-5 text-slate-500 dark:text-slate-400">Copy includes the operation title and the full response so I can help you trace the cause.</p>
               {!intelligenceMode ? (
                 <EveIntelligenceInsight
-                  kind="error"
+                  kind={insightKind || "error"}
                   title={title}
                   message={message}
+                  context={insightContext}
                   page={pathname || ""}
                   compact
                 />
@@ -293,9 +298,10 @@ export default function OperationOverlay({
               {!intelligenceMode ? (
                 <div className="mt-6 w-full max-w-[820px] text-left">
                   <EveIntelligenceInsight
-                    kind="success"
+                    kind={insightKind || "success"}
                     title={title}
                     message={message}
+                    context={insightContext}
                     page={pathname || ""}
                     compact
                   />

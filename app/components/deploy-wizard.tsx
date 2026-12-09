@@ -317,6 +317,8 @@ export default function DeployWizard() {
         message={loading
           ? "I'm securely checking the provider account and updating your saved connection."
           : error}
+        insightKind={selected ? "provider_check" : "error"}
+        insightContext={selected ? { providerId: selected.id, stage: "provider-verification" } : undefined}
         onDismiss={() => setError("")}
       />
       {catalogLoading ? <p className="mb-4 inline-flex items-center gap-2 text-[11px] text-slate-500" role="status"><LoaderCircle size={13} className="animate-spin"/> Loading provider accounts and launch checks…</p> : null}
