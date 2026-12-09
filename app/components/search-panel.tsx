@@ -427,10 +427,10 @@ export default function SearchPanel() {
       let buffer = "";
       let completed = false;
       const processEvent = (frame: string) => {
-        const data = frame.split(/\\r?\\n/)
+        const data = frame.split(/\r?\n/)
           .filter(line => line.startsWith("data:"))
           .map(line => line.slice(5).trimStart())
-          .join("\\n");
+          .join("\n");
         if (!data) return;
         let event: { type?: string; text?: string; conversationId?: string; error?: string };
         try { event = JSON.parse(data); } catch { return; }
@@ -448,13 +448,13 @@ export default function SearchPanel() {
           const { value, done } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
-          let boundary = buffer.search(/\\r?\\n\\r?\\n/);
+          let boundary = buffer.search(/\r?\n\r?\n/);
           while (boundary >= 0) {
             const frame = buffer.slice(0, boundary);
-            const separator = buffer.slice(boundary).startsWith("\\r\\n\\r\\n") ? 4 : 2;
+            const separator = buffer.slice(boundary).startsWith("\r\n\r\n") ? 4 : 2;
             buffer = buffer.slice(boundary + separator);
             processEvent(frame);
-            boundary = buffer.search(/\\r?\\n\\r?\\n/);
+            boundary = buffer.search(/\r?\n\r?\n/);
           }
         }
         buffer += decoder.decode();
