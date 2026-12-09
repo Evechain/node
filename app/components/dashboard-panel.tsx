@@ -59,7 +59,7 @@ export default function DashboardPanel() {
   }, []);
 
   const metrics = [
-    { label: "Cloud integrations", value: loading ? "Checking" : providers.length ? "Available" : "Unavailable", detail: "Choose a provider to get started", icon: Cloud },
+    { label: "Connected providers", value: loading ? "Checking" : String(providers.filter(provider => provider.connected).length), detail: "Accounts linked to your workspace", icon: Cloud },
     { label: "Deployment database", value: loading ? "Checking" : capabilities?.databaseReady ? "Connected" : "Not ready", detail: "Workspace deployment data service", icon: Database },
     { label: "VM provisioning", value: loading ? "Checking" : capabilities?.provisioningEnabled ? "Enabled" : "Safely gated", detail: "No machine is created by account inspection", icon: ShieldCheck }
   ];
