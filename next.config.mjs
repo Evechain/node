@@ -1,6 +1,11 @@
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
-await initOpenNextCloudflareForDev();
+// Load the local Worker bindings only during next dev. Production builds and CI
+// compile against the Worker config without opening an authenticated Wrangler
+// remote proxy session.
+if (process.env.NODE_ENV === "development" && process.env.CI !== "true") {
+  await initOpenNextCloudflareForDev();
+}
 
 const nextConfig = {
   poweredByHeader: false,
