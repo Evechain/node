@@ -16,6 +16,8 @@ const backgroundMigration = await read("migrations/0013_codespaces_recovery_hear
 const retryTimeoutMigration = await read("migrations/0014_codespaces_retry_timeouts.sql");
 const kaggleRuntimeMigration = await read("migrations/0017_temporary_runtime_allow_kaggle.sql");
 const supervisorMigration = await read("migrations/0016_codespaces_supervisor_heartbeat.sql");
+const concurrencyMigration = await read("migrations/0020_codespaces_per_workspace_concurrency.sql");
+const temporaryConcurrencyMigration = await read("migrations/0019_concurrent_node_deployments.sql");
 const recoveryModule = await read("lib/codespaces-recovery.mjs");
 const temporaryCallback = await read("app/api/providers/temporary/node/callback/route.js");
 const deploymentsRoute = await read("app/api/deployments/route.js");
@@ -160,10 +162,20 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.deepEqual(wrangler.triggers.crons, ["* * * * *"]);
 });
 
-test("only one active Codespaces deployment is allowed per account", () => {
-  assert.match(migration, /WHERE status IN \('queued','running'\)/);
-  assert.match(migration, /one_per_account/);
-  assert.match(migration, /one_per_codespace/);
+test("concurrent Codespaces deployments are isolated per selected workspace", () => {
+  assert.match(concurrencyMigration, /one_per_account_codespace/);
+  assert.match(concurrencyMigration, /ON evechain_codespaces_node_jobs\(account_id, codespace_name\)/);
+  assert.match(concurrencyMigration, /status IN \('queued','running','ready'\)/);
+  assert.doesNotMatch(concurrencyMigration, /one_per_account\s+ON evechain_codespaces_node_jobs\(account_id\)/);
+  assert.match(deployRoute, /WHERE account_id=\? AND codespace_name=\? AND status IN/);
+  assert.doesNotMatch(deployRoute, /There is already one active Evechain node deployment/);
+});
+
+test("temporary node deployments are unique per resource and retry key", () => {
+  assert.match(temporaryConcurrencyMigration, /one_active_per_resource/);
+  assert.match(temporaryConcurrencyMigration, /account_id, provider, resource_id/);
+  assert.match(temporaryConcurrencyMigration, /temporary_runtime_node_jobs_request_key/);
+  assert.match(temporaryConcurrencyMigration, /ADD COLUMN request_key TEXT/);
 });
 
 test("Codespaces node bootstrap never invents shared Beta trust material", () => {
