@@ -214,4 +214,7 @@ test("Kaggle temporary node runners enable Internet and survive transient DNS fa
   assert.match(kaggleNodeRoute, /checking_runtime_network/);
   assert.match(kaggleNodeRoute, /for attempt in range\(1, 5\)/);
   assert.match(kaggleNodeRoute, /Status callback could not be delivered after retries/);
+  assert.match(kaggleNodeRoute, /networkUnavailable/);
+  assert.match(kaggleNodeRoute, /network_unavailable/);
+  assert.match(kaggleNodeRoute, /outbound DNS lookup failed/);
 });
