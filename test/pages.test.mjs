@@ -137,6 +137,8 @@ test("operator console uses the account control plane and keeps Agent credential
   assert.match(component, /credentials:.*omit/);
   assert.match(component, /Agent bearer credentials stay in page memory/);
   assert.match(component, /Delete cloud server/);
+  assert.match(component, /EveIntelligenceInsight/);
+  assert.match(component, /page="\/console"/);
   assert.doesNotMatch(component, /localStorage|operator-controller|operator-console-markup|console\.css/);
 });
 

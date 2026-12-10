@@ -9,6 +9,7 @@ import {
   Server, ShieldCheck, Terminal, Wifi, Zap
 } from "lucide-react";
 import ProviderLogo from "../components/provider-logo";
+import EveIntelligenceInsight from "../components/eve-intelligence-insight";
 
 type EventRecord = { type: string; message: string; createdAt: string };
 type Deployment = {
@@ -219,7 +220,7 @@ export default function OperatorConsole() {
       ]);
       setBootstrap(b); setNode(n); setLogs(String(l.logs || ""));
       setMetadata(n.provisioned ? await agentFetch<AgentMetadata>(root + "/api/provider-metadata", {}, token || undefined) : null);
-      setAgentMode("ready"); setAgentNotice("Authenticated host status refreshed.");
+      setAgentMode("ready");
     } catch (cause) {
       if ((cause as Error & { status?: number }).status === 401) { setAgentToken(""); setAgentMode("login"); }
       setAgentError(cause instanceof Error ? cause.message : "Could not read Node Agent status.");
@@ -254,6 +255,7 @@ export default function OperatorConsole() {
       if (!token) throw new Error("The Agent did not return a session token.");
       setAgentToken(token); setPassword(""); setSetupCode(""); setRecoveryCode(""); setNewPassword(""); setConfirmPassword("");
       await refreshAgent(endpoint, token);
+      setAgentNotice("Node Agent administrator authentication succeeded. The host status snapshot was loaded.");
     } catch (cause) {
       setAgentError(cause instanceof Error ? cause.message : "Node Agent authentication failed.");
     } finally { setAgentBusy(false); }
@@ -311,7 +313,7 @@ export default function OperatorConsole() {
         <Link href="/deploy" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-slate-950 px-4 text-xs font-semibold text-white"><Zap size={14}/> Deploy node</Link>
       </div>
     </header>
-    {error ? <div className="mt-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900" role="status"><AlertTriangle size={15} className="mt-0.5 shrink-0"/><span className="flex-1">{error}</span><button type="button" onClick={() => void load(true)} className="font-semibold underline">Retry</button></div> : null}
+    {error ? <><div className="mt-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900" role="status"><AlertTriangle size={15} className="mt-0.5 shrink-0"/><span className="flex-1">{error}</span><button type="button" onClick={() => void load(true)} className="font-semibold underline">Retry</button></div><div className="mt-3"><EveIntelligenceInsight kind="error" title="Operator control plane needs attention" message={error} page="/console" context={{ source: "operator_console", operation: "account_inventory" }} compact/></div></> : null}
 
     <section className="mt-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
       <Metric title="Deployment records" value={loading ? "—" : stats.all} note="Cloud and Codespaces jobs" icon={Server}/>
@@ -379,12 +381,12 @@ export default function OperatorConsole() {
         <div className="space-y-3"><label htmlFor="agent-url" className="block text-[10px] font-semibold text-slate-700">Node Agent address</label><div className="flex gap-2"><input id="agent-url" type="url" value={endpoint} onChange={event => { setAgentToken(""); setAgentMode("idle"); setAgentError(""); setNode(null); setBootstrap(null); setMetadata(null); setLogs(""); setEndpoint(event.target.value); }} placeholder="https://your-node-agent.example" className="min-h-10 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-blue-500"/><button type="button" onClick={() => void connect()} disabled={!endpoint.trim() || agentMode === "checking"} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-slate-950 px-3 text-[10px] font-semibold text-white disabled:opacity-50">{agentMode === "checking" ? <LoaderCircle size={13} className="animate-spin"/> : <Wifi size={13}/>} Connect</button></div>
           <p className="text-[10px] leading-5 text-slate-500">Use “Manage node” from a deployment or enter an existing Agent URL. The host must allow the Evechain portal origin in its Agent CORS settings.</p>
           {agentMode === "checking" ? <p className="flex items-center gap-2 rounded-lg bg-blue-50 p-2.5 text-[10px] text-blue-800"><LoaderCircle size={12} className="animate-spin"/> Checking Agent API…</p> : null}
-          {agentMode === "error" ? <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-[10px] leading-5 text-rose-900" role="alert">{agentError}</p> : null}
+
           {agentMode === "login" || agentMode === "setup" || agentMode === "recover" ? <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
             {agentMode === "login" ? <form className="space-y-3" onSubmit={event => { event.preventDefault(); void auth("/api/session", { password }); }}><h3 className="text-xs font-semibold text-slate-900">Node administrator sign-in</h3><p className="text-[10px] leading-5 text-slate-500">This is the password configured on the Node Agent, not your Evechain account password.</p><input type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="current-password" required placeholder="Node administrator password" className="min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs"/><button type="submit" disabled={!password || agentBusy} className="min-h-9 rounded-lg bg-slate-950 px-3 text-[10px] font-semibold text-white disabled:opacity-50">{agentBusy ? "Signing in…" : "Sign in"}</button>{recoveryEnabled ? <button type="button" onClick={() => { setAgentMode("recover"); setAgentError(""); }} className="ml-2 text-[10px] font-semibold text-blue-700">Use recovery code</button> : null}</form> :
               agentMode === "setup" ? <form className="space-y-3" onSubmit={event => { event.preventDefault(); if (newPassword !== confirmPassword) { setAgentError("Passwords do not match."); return; } void auth("/api/setup", { token: setupCode, password: newPassword }); }}><h3 className="text-xs font-semibold text-slate-900">First administrator setup</h3><p className="text-[10px] leading-5 text-slate-500">Enter the one-time setup token issued to this Agent. Passwords must contain at least 20 characters.</p><input type="password" value={setupCode} onChange={event => setSetupCode(event.target.value)} required placeholder="One-time setup token" className="min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs"/><input type="password" value={newPassword} onChange={event => setNewPassword(event.target.value)} minLength={20} required placeholder="New administrator password (20+ characters)" className="min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs"/><input type="password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} minLength={20} required placeholder="Confirm password" className="min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs"/><button type="submit" disabled={!setupCode || newPassword.length < 20 || agentBusy} className="min-h-9 rounded-lg bg-slate-950 px-3 text-[10px] font-semibold text-white disabled:opacity-50">Create administrator</button></form> :
               <form className="space-y-3" onSubmit={event => { event.preventDefault(); if (newPassword !== confirmPassword) { setAgentError("Passwords do not match."); return; } void auth("/api/recover", { token: recoveryCode, password: newPassword }); }}><h3 className="text-xs font-semibold text-slate-900">Recover administrator access</h3><p className="text-[10px] leading-5 text-slate-500">The one-time recovery token is consumed when accepted. Choose a new password of at least 20 characters.</p><input type="password" value={recoveryCode} onChange={event => setRecoveryCode(event.target.value)} required placeholder="Recovery token" className="min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs"/><input type="password" value={newPassword} onChange={event => setNewPassword(event.target.value)} minLength={20} required placeholder="New administrator password" className="min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs"/><input type="password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} minLength={20} required placeholder="Confirm password" className="min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs"/><button type="submit" disabled={!recoveryCode || newPassword.length < 20 || agentBusy} className="min-h-9 rounded-lg bg-slate-950 px-3 text-[10px] font-semibold text-white disabled:opacity-50">Reset password</button><button type="button" onClick={() => setAgentMode("login")} className="ml-2 text-[10px] font-semibold text-blue-700">Back to sign in</button></form>}
-            {agentError ? <p className="mt-3 text-[10px] leading-5 text-rose-700" role="alert">{agentError}</p> : null}
+
           </div> : null}
         </div>
         <div className="min-w-0">
@@ -398,8 +400,7 @@ export default function OperatorConsole() {
               <div className="rounded-xl bg-slate-50 p-3"><p className="text-[9px] font-bold uppercase text-slate-400">Runtime health</p><p className="mt-1 text-sm font-semibold text-slate-900">{node?.health?.healthy === true ? "Healthy" : node?.running ? "Degraded" : "Stopped"}</p></div>
               <div className="rounded-xl bg-slate-50 p-3"><p className="text-[9px] font-bold uppercase text-slate-400">Signer role</p><p className="mt-1 text-sm font-semibold text-slate-900">{node?.signer === false ? "Non-signing" : node?.signer === true ? "Signer" : "—"}</p></div>
             </div>
-            {agentError ? <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-[10px] leading-5 text-rose-900">{agentError}</p> : null}
-            {agentNotice ? <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-[10px] leading-5 text-emerald-900">{agentNotice}</p> : null}
+
             <div className="grid gap-3 md:grid-cols-2">
               <div className="rounded-xl border border-slate-200 p-3"><h4 className="flex items-center gap-2 text-[10px] font-bold uppercase text-slate-600"><Database size={13}/> Core & Beta trust</h4>
                 <div className="mt-3 space-y-2 text-[10px]"><div className="flex justify-between gap-2"><span className="text-slate-500">Core build</span><b className={bootstrap?.core?.ready ? "text-emerald-700" : "text-amber-700"}>{bootstrap?.core?.ready ? "Verified" : "Not ready"}</b></div><div className="flex justify-between gap-2"><span className="text-slate-500">Canonical Beta</span><b className={networkReady ? "text-emerald-700" : "text-amber-700"}>{networkReady ? "Verified" : "Pending"}</b></div><div className="flex justify-between gap-2"><span className="text-slate-500">Profile</span><b>{bootstrap?.network?.profile || node?.profile || "—"}</b></div><div className="flex justify-between gap-2"><span className="text-slate-500">Protocol</span><b>{bootstrap?.network?.protocolVersion || node?.protocolVersion || "—"}</b></div><div className="flex justify-between gap-2"><span className="text-slate-500">Genesis signers</span><b>{bootstrap?.network?.activeSigners ?? node?.activeSigners ?? "—"}</b></div><div className="break-all border-t border-slate-100 pt-2 text-slate-500">Genesis commitment <span className="font-mono text-[9px] text-slate-700">{bootstrap?.network?.genesisCommitment || node?.genesisCommitment || "Not verified"}</span></div>{bootstrap?.network?.reason || bootstrap?.core?.reason ? <p className="rounded-lg bg-amber-50 p-2 leading-5 text-amber-900">{bootstrap?.network?.reason || bootstrap?.core?.reason}</p> : null}</div>
@@ -413,6 +414,7 @@ export default function OperatorConsole() {
           </div> : <div className="flex min-h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 px-5 py-8 text-center"><LockKeyhole size={22} className="text-slate-300"/><h3 className="mt-3 text-xs font-semibold text-slate-800">No host session connected</h3><p className="mt-1 max-w-md text-[10px] leading-5 text-slate-500">Choose a deployment above or enter an Agent address. Runtime metrics and process controls are shown only after the Agent accepts administrator authentication.</p></div>}
         </div>
       </div>
+      {agentError || agentNotice ? <div className="border-t border-slate-100 px-4 pb-4 pt-3 sm:px-5"><EveIntelligenceInsight kind={agentError ? "error" : "success"} title={agentError ? "Node Agent operation needs attention" : "Node Agent operation confirmed"} message={agentError || agentNotice} page="/console" context={{ source: "operator_console", nodeId: node?.nodeId || null, networkId: node?.networkId || null, profile: node?.profile || null, provisioned: node?.provisioned === true, running: node?.running === true }} compact/></div> : null}
     </section>
 
     <section className="mt-5 grid gap-3 md:grid-cols-3">
