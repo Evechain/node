@@ -612,7 +612,9 @@ export async function POST(request) {
       betaNetworkId: betaReady ? String(env.EVECHAIN_BETA_NETWORK_ID) : "",
       betaGenesisUrl: betaReady ? String(env.EVECHAIN_BETA_GENESIS_URL) : "",
       betaGenesisCommitment: betaReady ? String(env.EVECHAIN_BETA_GENESIS_COMMITMENT) : "",
-      betaBootstrapPeers: betaReady ? String(env.EVECHAIN_BETA_BOOTSTRAP_PEERS) : "",
+      betaManifestUrl: betaReady ? String(env.EVECHAIN_BETA_MANIFEST_URL) : "",
+      betaManifestHash: betaReady ? String(env.EVECHAIN_BETA_MANIFEST_HASH).toLowerCase() : "",
+      betaManifestSequence: betaReady ? String(env.EVECHAIN_BETA_MANIFEST_SEQUENCE) : "",
       portalOrigin: appOrigin
     };
     const userData = buildCloudInit(config, nodeAgentCommit);
