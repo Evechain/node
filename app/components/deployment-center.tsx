@@ -232,13 +232,19 @@ const CODESPACES_ROADMAP = [
   {
     id: "request",
     label: "Accept the deployment request",
-    description: "Confirm the selected Codespace and assign the request to its connected deployment agent.",
-    stages: ["waiting_for_agent", "starting_runtime", "notebook_submitted", "queue_expired", "launch_failed"]
+    description: "Verify the selected workspace and reserve the request for its connected deployment agent.",
+    stages: ["waiting_for_agent", "queue_expired"]
+  },
+  {
+    id: "runner",
+    label: "Start the connected build runner",
+    description: "Submit and start the private runtime that will execute the Evechain Core build.",
+    stages: ["starting_runtime", "notebook_submitted", "launch_failed"]
   },
   {
     id: "runtime",
-    label: "Prepare the build runner",
-    description: "Start the connected runtime and verify that the execution environment is ready.",
+    label: "Prepare the build environment",
+    description: "Initialize the runtime and verify that the required execution tools are available.",
     stages: ["preparing_runtime", "notebook_running", "status_tracking_degraded"]
   },
   {
