@@ -284,13 +284,18 @@ export async function GET(request) {
               const detail = quotaBusy
                 ? retryError.message
                 : (retryError instanceof Error ? retryError.message : "Kaggle rejected the automatic notebook retry.");
+              const activeSessions = Array.isArray(retryError?.activeSessions) ? retryError.activeSessions : [];
+              const quotaMessage = activeSessions.length
+                ? "Kaggle's batch CPU session slot is occupied by " + activeSessions[0].title + " (" + activeSessions[0].status + "). Eve will check again automatically and retry once the slot is released. Open the active notebook: " + activeSessions[0].url
+                : detail + " Eve will check again after a short delay.";
               await env.DB.prepare(
-                "UPDATE temporary_runtime_node_jobs SET status=?,stage=?,message=?,updated_at=?,completed_at=? " +
+                "UPDATE temporary_runtime_node_jobs SET status=?,stage=?,retry_count=CASE WHEN ?='blocked' THEN 0 ELSE retry_count END,message=?,updated_at=?,completed_at=? " +
                 "WHERE job_id=? AND provider='kaggle' AND status='running' AND retry_count=1"
               ).bind(
                 quotaBusy ? "blocked" : "failed",
                 quotaBusy ? "kaggle_compute_quota" : "launch_failed",
-                detail.slice(0, 500),
+                quotaBusy ? "blocked" : "failed",
+                quotaBusy ? quotaMessage.slice(0, 500) : detail.slice(0, 500),
                 new Date().toISOString(),
                 quotaBusy ? null : new Date().toISOString(),
                 row.job_id
@@ -365,10 +370,14 @@ export async function GET(request) {
                   return;
                 } catch (retryError) {
                   if (isKaggleBatchSlotBusy(retryError)) {
+                    const activeSessions = Array.isArray(retryError?.activeSessions) ? retryError.activeSessions : [];
+                    const message = activeSessions.length
+                      ? "Kaggle's batch CPU session slot is occupied by " + activeSessions[0].title + " (" + activeSessions[0].status + "). Eve will check again automatically. Open the active notebook: " + activeSessions[0].url
+                      : retryError.message + " Eve will check again after a short delay.";
                     await env.DB.prepare(
                       "UPDATE temporary_runtime_node_jobs SET retry_count=0,status='blocked',stage='kaggle_compute_quota',message=?,updated_at=?,completed_at=NULL " +
                       "WHERE job_id=? AND provider='kaggle' AND status='running'"
-                    ).bind(retryError.message.slice(0, 500), new Date().toISOString(), row.job_id).run();
+                    ).bind(message.slice(0, 500), new Date().toISOString(), row.job_id).run();
                     return;
                   }
                   const retryMessage = retryError instanceof Error ? retryError.message : "Kaggle did not accept the automatic notebook restart.";
