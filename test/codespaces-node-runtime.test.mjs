@@ -55,6 +55,11 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(deploymentAgent, /\/api\/providers\/github-codespaces\/agent/);
   assert.match(deploymentAgent, /CODESPACE_NAME/);
   assert.match(deploymentAgent, /request\("poll"\)/);
+  assert.match(deploymentAgent, /waiting for Evechain runtime configuration/);
+  assert.match(deploymentAgent, /agentEnvPath/);
+  assert.match(bootstrap, /start_deployment_agent \\|\\| true\\n    resolve_source/);
+  assert.match(bootstrap, /SCRIPT_DIR\\/codespaces-agent\\.mjs/);
+  assert.match(bootstrap, /start_agent \\|\\| log "The local Node Agent is still recovering/);
   assert.match(deploymentAgent, /bootstrap-codespaces-node\.sh/);
   assert.match(deploymentAgent, /NodeManager/);
   assert.match(deploymentAgent, /connected_peers/);
