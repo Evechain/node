@@ -17,7 +17,7 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_BODY_BYTES = 16_384;
+const MAX_BODY_BYTES = 48_000;
 const SAFE_KINDS = new Set(["error", "success", "provider_setup", "provider_check"]);
 
 function clean(value, maximum = 1400) {
