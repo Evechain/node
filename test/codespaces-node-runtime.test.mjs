@@ -128,7 +128,7 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(recoveryModule, /recoverQueuedCodespaces/);
   assert.match(recoveryModule, /startKaggleBuildFallback/);
   assert.match(recoveryModule, /KAGGLE_FALLBACK_AFTER_MS/);
-  assert.match(kaggleRuntimeMigration, /CHECK\\(provider IN \\('daytona','kaggle'\\)\\)/);
+  assert.ok(kaggleRuntimeMigration.includes("CHECK(provider IN ('daytona','kaggle'))"));
   assert.match(kaggleRuntimeMigration, /INSERT INTO temporary_runtime_node_jobs_rebuild/);
   assert.match(kaggleRuntimeMigration, /DROP TABLE temporary_runtime_node_jobs/);
   assert.match(recoveryModule, /String\(value \\?\\? ""\)\.trim\(\)/);

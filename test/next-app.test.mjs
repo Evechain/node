@@ -92,7 +92,7 @@ test("the twenty-two-provider compute showcase is progressive and appears in one
   assert.ok(providersPage.includes("FreeVpsDirectory"));
   assert.ok(!deploy.includes("FreeVpsDirectory"));
   assert.ok(deploy.includes("DeployWorkspace"));
-  assert.ok(deployWorkspace.includes("/api/deployments?limit=10"));
+  assert.ok(deployWorkspace.includes("/api/deployments?limit=50"));
   assert.ok(deployWorkspace.includes("/api/deployment/capabilities"));
   assert.ok(deployWorkspace.includes("setInterval"));
   assert.ok(deployWorkspace.includes("Deploy node on "));
