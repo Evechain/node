@@ -176,8 +176,8 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(recoveryModule, /"COMPLETE", "ERROR", "CANCEL_REQUESTED", "CANCEL_ACKNOWLEDGED"/);
   assert.match(recoveryModule, /kaggleMonitoring\.checked/);
   assert.doesNotMatch(temporaryCallback, /UPDATE evechain_codespaces_node_jobs/);
-  assert.match(temporaryCallback, /provider IN \\('daytona','kaggle'\\)/);
-  assert.match(temporaryCallback, /WHERE job_id=\\? AND provider=\\?/);
+  assert.ok(temporaryCallback.includes("provider IN ('daytona','kaggle')"));
+  assert.ok(temporaryCallback.includes("WHERE job_id=? AND provider=?"));
   assert.match(deploymentsRoute, /temporaryRuntimeStatus/);
   assert.match(recoveryModule, /evechain_background_task_runs/);
   assert.match(backgroundMigration, /evechain_background_task_runs/);
