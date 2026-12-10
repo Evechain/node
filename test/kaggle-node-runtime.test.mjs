@@ -70,7 +70,7 @@ test("Kaggle respects its single batch CPU session and waits before retrying", a
   assert.match(provider, /statusFailures/);
   assert.match(provider, /listingFailures/);
   assert.match(provider, /unidentifiedKernels/);
-  assert.match(provider, /!\/(undefined\|null)\$\/i\.test\(resolvedSlug\)/);
+  assert.ok(provider.includes("!/^(undefined|null)$/i.test(resolvedSlug)"));
   assert.match(provider, /unidentifiedCount: unidentifiedKernels\.length/);
   assert.match(provider, /const complete = !truncated/);
   assert.match(provider, /status === 404/);
