@@ -146,7 +146,8 @@ function buildNotebookSource(config) {
     "        raise RuntimeError('The Evechain temporary-runtime bootstrap exited with code ' + str(exit_code))",
     "except Exception as error:",
     "    message = str(error)",
-    "    stage = 'network_unavailable' if 'could not be reached after' in message or 'Temporary failure in name resolution' in message or 'Name or service not known' in message else 'kaggle_bootstrap_failed'",
+    "    lowered = message.lower()",
+    "    stage = 'network_unavailable' if any(marker in lowered for marker in ('could not be reached after', 'temporary failure in name resolution', 'name or service not known', 'eai_again', 'socket.gaierror', 'getaddrinfo failed')) else 'kaggle_bootstrap_failed'",
     "    report('failed', stage, message)",
     "    raise",
     "",
@@ -168,7 +169,10 @@ export async function GET(request) {
   try {
     const { env, account, credential } = await authorized(request, "kaggle-node-deploy-status", 30);
     let jobs = await listJobs(env.DB, account.id);
-    const activeJobs = jobs.filter(row => ["queued", "running", "ready"].includes(String(row.status)));
+    const activeJobs = jobs.filter(row =>
+      ["queued", "running", "ready"].includes(String(row.status)) ||
+      (row.status === "failed" && row.stage === "network_unavailable" && Number(row.retry_count || 0) < 1)
+    );
     // Poll independent Kaggle notebooks concurrently in bounded batches so
     // one slow session cannot hide the progress of other node deployments.
     for (let offset = 0; offset < activeJobs.length; offset += 5) {
@@ -207,7 +211,7 @@ export async function GET(request) {
               const retryAt = new Date().toISOString();
               const retryClaim = await env.DB.prepare(
                 "UPDATE temporary_runtime_node_jobs SET retry_count=retry_count+1,status='running',stage='kaggle_dns_retry_1',message=?,updated_at=?,completed_at=NULL " +
-                "WHERE job_id=? AND provider='kaggle' AND retry_count<1 AND status IN ('queued','running','ready')"
+                "WHERE job_id=? AND provider='kaggle' AND retry_count<1 AND status IN ('queued','running','ready','failed')"
               ).bind(
                 "Kaggle reported a transient DNS failure. Eve is claiming one automatic restart of the same private notebook.",
                 retryAt, row.job_id
