@@ -198,7 +198,7 @@ export async function GET(request) {
               ? "The Core build completed, but Evechain's canonical Beta trust package is not configured. No untrusted network settings were used."
               : networkUnavailable
                 ? "Kaggle's outbound DNS lookup failed and the runner stopped before Evechain could confirm node health. Status callbacks now use longer transient-network retries; a persistent Kaggle DNS outage must clear before the bootstrap can download its dependencies. Retry after Kaggle network access is restored."
-                : rawDetail.replace(/[\\r\\n\\0]+/g, " ").slice(0, 500);
+                : rawDetail.replace(/[\r\n\0]+/g, " ").slice(0, 500);
             const finalStatus = betaBlocked ? "blocked" : "failed";
             const finalStage = betaBlocked ? "beta_trust_not_configured" : networkUnavailable ? "network_unavailable" : "kaggle_session_ended";
             await env.DB.prepare(
