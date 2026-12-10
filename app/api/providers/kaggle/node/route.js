@@ -65,6 +65,21 @@ async function latestJob(db, accountId) {
   ).bind(accountId).first();
 }
 
+async function getJob(db, accountId, jobId) {
+  return db.prepare(
+    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
+    "FROM temporary_runtime_node_jobs WHERE account_id=? AND job_id=? LIMIT 1"
+  ).bind(accountId, jobId).first();
+}
+
+async function listJobs(db, accountId) {
+  const result = await db.prepare(
+    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
+    "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' ORDER BY created_at DESC LIMIT 50"
+  ).bind(accountId).all();
+  return result.results || [];
+}
+
 function buildNotebookSource(config) {
   const encoded = Buffer.from(JSON.stringify(config), "utf8").toString("base64");
   return [
@@ -112,10 +127,9 @@ function buildNotebookSource(config) {
 export async function GET(request) {
   try {
     const { env, account, credential } = await authorized(request, "kaggle-node-deploy-status", 30);
-    let row = await latestJob(env.DB, account.id);
-    if (!row) return json({ job: null });
-
-    if (!["failed", "blocked"].includes(String(row.status))) {
+    let jobs = await listJobs(env.DB, account.id);
+    const activeJobs = jobs.filter(row => ["queued", "running", "ready"].includes(String(row.status)));
+    for (const row of activeJobs) {
       try {
         const statusResult = await runProviderSessionAction(
           "kaggle", credential, "sessionStatus", row.resource_id
@@ -141,19 +155,14 @@ export async function GET(request) {
             "UPDATE evechain_codespaces_node_jobs SET status=?,stage=?,message=?,updated_at=?,stage_started_at=? WHERE job_id=? AND status IN ('queued','running')"
           ).bind(finalStatus, finalStage, detail, Date.now(), Date.now(), row.job_id).run();
         }
-        row = await latestJob(env.DB, account.id);
       } catch (statusError) {
-        if (String(row.status) !== "ready") {
-          row = {
-            ...row,
-            message: "The Kaggle session status could not be refreshed. " +
-              String(statusError instanceof Error ? statusError.message : statusError).slice(0, 220)
-          };
-        }
+        // Keep the last known status for this particular notebook. Other jobs
+        // still refresh independently and are never hidden by one API error.
       }
     }
 
-    return json({ job: presentJob(row) });
+    jobs = await listJobs(env.DB, account.id);
+    return json({ job: presentJob(jobs[0] || null), jobs: jobs.map(presentJob) });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Kaggle node deployment status is unavailable.";
     return json({ error: message }, error.status || 503);
@@ -173,19 +182,16 @@ export async function POST(request) {
     if (body.acknowledgeUsageBilling !== true) {
       throw fail("Confirm that Kaggle compute quotas and temporary notebook-session limits may apply before starting the node.", 400);
     }
-
-    const active = await env.DB.prepare(
+    const requestKey = String(body.requestKey || "").trim();
+    if (!/^[a-f0-9-]{36}$/i.test(requestKey)) {
+      throw fail("A valid deployment request ID is required. Refresh the preflight and retry.", 400);
+    }
+    const repeatedRequest = await env.DB.prepare(
       "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
-      "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' AND status IN ('queued','running','ready') " +
-      "ORDER BY created_at DESC LIMIT 1"
-    ).bind(auth.account.id).first();
-    if (active) {
-      return json({
-        accepted: true,
-        reused: true,
-        job: presentJob(active),
-        message: "Evechain already has a Kaggle node runner for this account. The existing session is being reused; no second notebook was created."
-      }, 202);
+      "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' AND request_key=? LIMIT 1"
+    ).bind(auth.account.id, requestKey).first();
+    if (repeatedRequest) {
+      return json({ accepted: true, reused: true, job: presentJob(repeatedRequest) }, 202);
     }
 
     const provider = await inspectProvider("kaggle", auth.credential);
@@ -237,19 +243,18 @@ export async function POST(request) {
     try {
       await env.DB.prepare(
         "INSERT INTO temporary_runtime_node_jobs " +
-        "(job_id,account_id,provider,resource_id,status,stage,message,bootstrap_token_hash,created_at,updated_at) " +
-        "VALUES (?,?,'kaggle',?,'queued','notebook_submitted',?,?,?,?)"
+        "(job_id,account_id,provider,resource_id,request_key,status,stage,message,bootstrap_token_hash,created_at,updated_at) " +
+        "VALUES (?,?,'kaggle',?,?,'queued','notebook_submitted',?,?,?,?)"
       ).bind(
-        deploymentId, auth.account.id, notebookSlug,
+        deploymentId, auth.account.id, notebookSlug, requestKey,
         "Evechain is preparing a new private Kaggle script notebook for the temporary node runner.",
         callbackHash, nowForInsert, nowForInsert
       ).run();
     } catch (insertError) {
       const concurrent = await env.DB.prepare(
         "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
-        "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' AND status IN ('queued','running','ready') " +
-        "ORDER BY created_at DESC LIMIT 1"
-      ).bind(auth.account.id).first();
+        "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' AND request_key=? LIMIT 1"
+      ).bind(auth.account.id, requestKey).first();
       if (concurrent) {
         return json({
           accepted: true,
@@ -274,7 +279,7 @@ export async function POST(request) {
       new Date().toISOString(), deploymentId
     ).run();
 
-    const row = await latestJob(env.DB, auth.account.id);
+    const row = await getJob(env.DB, auth.account.id, deploymentId);
     return json({
       accepted: true,
       reused: false,
