@@ -40,7 +40,8 @@ export async function POST(request) {
     const { env } = getCloudflareContext();
     if (!env.DB) return json({ error: "Deployment storage is unavailable." }, 503);
     const row = await env.DB.prepare(
-      "SELECT job_id,status,bootstrap_token_hash FROM temporary_runtime_node_jobs WHERE job_id=? LIMIT 1"
+      "SELECT job_id,provider,status,bootstrap_token_hash FROM temporary_runtime_node_jobs " +
+      "WHERE job_id=? AND provider IN ('daytona','kaggle') LIMIT 1"
     ).bind(jobId).first();
     if (!row) return json({ error: "Temporary deployment job was not found." }, 404);
     const suppliedHash = await sha256(match[1].toLowerCase());
@@ -55,14 +56,8 @@ export async function POST(request) {
     const terminal = ["ready", "blocked", "failed"].includes(status);
     await env.DB.prepare(
       "UPDATE temporary_runtime_node_jobs SET status=?,stage=?,message=?,updated_at=?,completed_at=? " +
-      "WHERE job_id=? AND status IN ('queued','running')"
-    ).bind(status, stage, message, now, terminal ? now : null, jobId).run();
-
-    await env.DB.prepare(
-      "UPDATE evechain_codespaces_node_jobs SET status=?,stage=?,message=?,updated_at=?, " +
-      "stage_started_at=CASE WHEN stage<>? OR stage_started_at=0 THEN ? ELSE stage_started_at END " +
-      "WHERE job_id=? AND status IN ('queued','running')"
-    ).bind(status, stage, message, Date.now(), stage, Date.now(), jobId).run();
+      "WHERE job_id=? AND provider=? AND status IN ('queued','running')"
+    ).bind(status, stage, message, now, terminal ? now : null, jobId, row.provider).run();
     return json({ accepted: true, status, stage, updatedAt: now });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Temporary deployment callback failed." }, 503);
