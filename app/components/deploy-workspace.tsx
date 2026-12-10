@@ -990,6 +990,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                   ))}
                 </ul>
                 <p className="mt-2 text-[9px] leading-4 text-amber-800 dark:text-amber-300">These values must come from the independent signer ceremony. A local lab network cannot unlock public Beta.</p>
+                <Link href="https://github.com/Evechain/node/blob/main/docs/TRUSTED_BETA_BOOTSTRAP.md" target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[9px] font-semibold text-amber-900 underline underline-offset-2 dark:text-amber-200">Open the trusted Beta launch guide <ExternalLink size={10}/></Link>
               </div>
             ) : null}
             {capabilities?.reason ? (
