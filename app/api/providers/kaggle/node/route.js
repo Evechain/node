@@ -89,19 +89,25 @@ function buildNotebookSource(config) {
     "",
     "def report(status, stage, message):",
     "    payload = json.dumps({'jobId': CONFIG['EVECHAIN_DEPLOYMENT_ID'], 'status': status, 'stage': stage, 'message': str(message)[:480]}).encode('utf-8')",
-    "    request = urllib.request.Request(CONFIG['EVECHAIN_BOOTSTRAP_CALLBACK_URL'], data=payload, headers={'Authorization': 'Bearer ' + CONFIG['EVECHAIN_BOOTSTRAP_TOKEN'], 'Content-Type': 'application/json'}, method='POST')",
+    "    callback_attempts = 7",
     "    last_error = None",
-    "    for attempt in range(1, 5):",
+    "    for attempt in range(1, callback_attempts + 1):",
     "        try:",
-    "            with urllib.request.urlopen(request, timeout=12) as response:",
+    "            request = urllib.request.Request(CONFIG['EVECHAIN_BOOTSTRAP_CALLBACK_URL'], data=payload, headers={'Authorization': 'Bearer ' + CONFIG['EVECHAIN_BOOTSTRAP_TOKEN'], 'Content-Type': 'application/json'}, method='POST')",
+    "            with urllib.request.urlopen(request, timeout=10) as response:",
     "                response.read()",
     "            return True",
+    "        except urllib.error.HTTPError as error:",
+    "            if error.code not in (408, 425, 429, 500, 502, 503, 504):",
+    "                print(f'[Evechain] Status callback was rejected with HTTP {error.code}; continuing the node runner.', flush=True)",
+    "                return False",
+    "            last_error = error",
     "        except (urllib.error.URLError, socket.gaierror, TimeoutError, ConnectionError, OSError) as error:",
     "            last_error = getattr(error, 'reason', error)",
-    "            if attempt < 4:",
-    "                delay = min(8, 2 ** (attempt - 1))",
-    "                print(f'[Evechain] Status callback network retry {attempt}/4 in {delay}s: {last_error}', flush=True)",
-    "                time.sleep(delay)",
+    "        if attempt < callback_attempts:",
+    "            delay = min(20, 2 ** (attempt - 1))",
+    "            print(f'[Evechain] Status callback network retry {attempt}/{callback_attempts} in {delay}s: {last_error}', flush=True)",
+    "            time.sleep(delay)",
     "    print('[Evechain] Status callback could not be delivered after retries:', last_error, flush=True)",
     "    return False",
     "",
@@ -182,22 +188,22 @@ export async function GET(request) {
               now, row.job_id
             ).run();
           } else if (["COMPLETE", "ERROR", "CANCEL_REQUESTED", "CANCEL_ACKNOWLEDGED"].includes(status)) {
-            const rawDetail = String(statusResult.failureMessage || statusResult.log || "Kaggle ended the private Evechain runner without a health callback.");
+            const rawDetail = [statusResult.failureMessage, statusResult.log]
+              .map(value => String(value || "").trim())
+              .filter(Boolean)
+              .join(" | ") || "Kaggle ended the private Evechain runner without a health callback.";
             const betaBlocked = /beta_trust_not_configured|canonical.{0,30}beta trust|EVECHAIN_BETA_GENESIS_COMMITMENT/i.test(rawDetail);
-            const networkUnavailable = /socket\\.gaierror|temporary failure in name resolution|name or service not known|could not resolve (?:host|proxy)|getaddrinfo failed/i.test(rawDetail);
+            const networkUnavailable = /socket\.gaierror|eai_again|temporary failure in name resolution|name or service not known|could not resolve (?:host|proxy)|getaddrinfo failed/i.test(rawDetail);
             const detail = betaBlocked
               ? "The Core build completed, but Evechain's canonical Beta trust package is not configured. No untrusted network settings were used."
               : networkUnavailable
-                ? "Kaggle ended this runner after an outbound DNS lookup failed. Evechain now enables notebook Internet, retries DNS/bootstrap requests with backoff, and retries progress callbacks. Start a fresh runner after the updated deployment is live."
+                ? "Kaggle's outbound DNS lookup failed and the runner stopped before Evechain could confirm node health. Status callbacks now use longer transient-network retries; a persistent Kaggle DNS outage must clear before the bootstrap can download its dependencies. Retry after Kaggle network access is restored."
                 : rawDetail.replace(/[\\r\\n\\0]+/g, " ").slice(0, 500);
             const finalStatus = betaBlocked ? "blocked" : "failed";
             const finalStage = betaBlocked ? "beta_trust_not_configured" : networkUnavailable ? "network_unavailable" : "kaggle_session_ended";
             await env.DB.prepare(
-              "UPDATE temporary_runtime_node_jobs SET status=?,stage=?,message=?,updated_at=?,completed_at=? WHERE job_id=? AND status IN ('queued','running','ready')"
+              "UPDATE temporary_runtime_node_jobs SET status=?,stage=?,message=?,updated_at=?,completed_at=? WHERE job_id=? AND provider='kaggle' AND status IN ('queued','running','ready')"
             ).bind(finalStatus, finalStage, detail, now, now, row.job_id).run();
-            await env.DB.prepare(
-              "UPDATE evechain_codespaces_node_jobs SET status=?,stage=?,message=?,updated_at=?,stage_started_at=? WHERE job_id=? AND status IN ('queued','running')"
-            ).bind(finalStatus, finalStage, detail, Date.now(), Date.now(), row.job_id).run();
           }
         } catch {
           // Isolate this notebook's polling failure; the other batch jobs still update.
