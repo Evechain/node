@@ -229,9 +229,9 @@ export default function OperationOverlay({
 
         <div className="eve-operation-content flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-5 sm:px-7 sm:py-6">
           {preflight ? (
-            <div className="mx-auto grid w-full max-w-[820px] gap-4" aria-live="polite">
+            <div id="eve-operation-message" className="mx-auto grid w-full max-w-[820px] gap-4" aria-live="polite">
               {message ? (
-                <p id="eve-operation-message" className="rounded-xl bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                <p className="rounded-xl bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
                   {message}
                 </p>
               ) : null}
