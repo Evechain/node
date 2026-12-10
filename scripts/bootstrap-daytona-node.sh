@@ -16,6 +16,40 @@ exec > >(tee -a "$BOOTSTRAP_LOG") 2>&1
 
 log() { printf '[Evechain Daytona] %s\n' "$*"; }
 
+NETWORK_RETRY_ATTEMPTS=10
+retry_network() {
+  local label="$1"
+  shift
+  local attempt=1
+  local delay=5
+  local exit_code=0
+  while true; do
+    if "$@"; then return 0; else exit_code=$?; fi
+    if [ "$attempt" -ge "$NETWORK_RETRY_ATTEMPTS" ]; then
+      log "Network operation '$label' failed after $attempt attempts."
+      return "$exit_code"
+    fi
+    local message="Temporary DNS/network failure during $label (attempt $attempt of $NETWORK_RETRY_ATTEMPTS). Eve is retrying automatically."
+    log "$message Retrying in $delay seconds."
+    post_status running waiting_for_network "$message" || true
+    sleep "$delay"
+    attempt=$((attempt + 1))
+    delay=$((delay * 2))
+    [ "$delay" -le 60 ] || delay=60
+  done
+}
+
+clone_source_once() {
+  local url="$1"
+  local destination="$2"
+  rm -rf "$destination"
+  git clone --filter=blob:none "$url" "$destination"
+}
+
+clone_source() {
+  retry_network "clone $1" clone_source_once "$1" "$2"
+}
+
 post_status() {
   local status="$1" stage="$2" message="$3"
   [ -n "${EVECHAIN_BOOTSTRAP_CALLBACK_URL:-}" ] || return 0
@@ -57,10 +91,12 @@ install_packages() {
     log "No passwordless sudo is available. Evechain will use preinstalled build dependencies."
     return 0
   fi
-  "${PRIV[@]}" apt-get update -y
-  "${PRIV[@]}" apt-get install -y --no-install-recommends \
+  retry_network "apt package index refresh" "${PRIV[@]}" apt-get update -y ||
+    fail "Package indexes could not be refreshed after repeated DNS/network retries."
+  retry_network "build dependency installation" "${PRIV[@]}" apt-get install -y --no-install-recommends \
     ca-certificates curl git build-essential pkg-config libssl-dev libclang-dev \
-    cmake protobuf-compiler python3
+    cmake protobuf-compiler python3 ||
+    fail "Build dependencies could not be installed after repeated network retries."
 }
 
 NODE_MAJOR=0
@@ -110,20 +146,27 @@ AGENT_COMMIT="${EVECHAIN_NODE_AGENT_COMMIT:-}"
 [[ "$AGENT_COMMIT" =~ ^[a-f0-9]{40}$ ]] || fail "The server-side Node Agent commit pin is invalid."
 
 if [ ! -d "$CORE_DIR/.git" ]; then
-  git clone --filter=blob:none https://github.com/Evechain/core.git "$CORE_DIR"
+  clone_source "https://github.com/Evechain/core.git" "$CORE_DIR" ||
+    fail "The pinned Evechain Core repository could not be cloned after repeated DNS/network retries."
 fi
-git -C "$CORE_DIR" fetch --depth 1 origin "$CORE_COMMIT"
+retry_network "fetch pinned Evechain Core commit" git -C "$CORE_DIR" fetch --depth 1 origin "$CORE_COMMIT" ||
+  fail "The pinned Evechain Core commit could not be fetched after repeated retries."
 git -C "$CORE_DIR" checkout --detach "$CORE_COMMIT"
 
 if [ ! -d "$AGENT_DIR/.git" ]; then
-  git clone --filter=blob:none https://github.com/Evechain/node.git "$AGENT_DIR"
+  clone_source "https://github.com/Evechain/node.git" "$AGENT_DIR" ||
+    fail "The pinned Evechain Node Agent repository could not be cloned after repeated DNS/network retries."
 fi
-git -C "$AGENT_DIR" fetch --depth 1 origin "$AGENT_COMMIT"
+retry_network "fetch pinned Evechain Node Agent commit" git -C "$AGENT_DIR" fetch --depth 1 origin "$AGENT_COMMIT" ||
+  fail "The pinned Evechain Node Agent commit could not be fetched after repeated retries."
 git -C "$AGENT_DIR" checkout --detach "$AGENT_COMMIT"
 
 post_status running building_core "Compiling the pinned Evechain Core release binary inside the selected temporary runtime."
 export PATH="$HOME/.cargo/bin:$PATH"
 export CARGO_BUILD_JOBS="${EVECHAIN_CARGO_BUILD_JOBS:-1}"
+export CARGO_NET_RETRY="${EVECHAIN_CARGO_NET_RETRY:-10}"
+export CARGO_HTTP_TIMEOUT="${EVECHAIN_CARGO_HTTP_TIMEOUT:-120}"
+export CARGO_HTTP_MULTIPLEXING=false
 EVECHAIN_CORE_PATH="$CORE_DIR" node "$AGENT_DIR/scripts/build-core.mjs"
 
 if [ -z "${EVECHAIN_BETA_NETWORK_ID:-}" ] ||
