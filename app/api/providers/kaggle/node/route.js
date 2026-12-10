@@ -209,10 +209,10 @@ export async function GET(request) {
           // Keep the runner active and make a failed status refresh visible. A
           // transient Kaggle API/DNS failure must not turn into a false deploy failure.
           const detail = error instanceof Error ? error.message : "Kaggle session status could not be refreshed.";
-          const transientNetwork = /eai_again|temporary failure in name resolution|name or service not known|getaddrinfo failed|network is unreachable|timed? out/i.test(detail);
+          const transientNetwork = /socket\.gaierror|eai_again|temporary failure in name resolution|name or service not known|getaddrinfo failed|network is unreachable|timed? out/i.test(detail);
           const message = transientNetwork
             ? "Eve cannot reach Kaggle's session-status API because of a temporary DNS/network issue. The runner remains active and Eve will retry the status check automatically."
-            : "Eve could not refresh this Kaggle session status: " + detail.replace(/[\\r\\n\\0]+/g, " ").slice(0, 220) + ". Eve will retry automatically.";
+            : "Eve could not refresh this Kaggle session status: " + detail.replace(/[\r\n\0]+/g, " ").slice(0, 220) + ". Eve will retry automatically.";
           await env.DB.prepare(
             "UPDATE temporary_runtime_node_jobs SET stage='session_status_retrying',message=?,updated_at=? " +
             "WHERE job_id=? AND provider='kaggle' AND status IN ('queued','running','ready')"
