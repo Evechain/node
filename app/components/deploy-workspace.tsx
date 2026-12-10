@@ -311,8 +311,8 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
               ? String(item.codespaceName || item.plan || "") === resourceId
               : String(item.providerResourceId || "") === resourceId)
           );
-        }) || sandboxes[0];
-        setSelectedRuntimeId(String(selected?.id || selected?.name || ""));
+        }) || null;
+        setSelectedRuntimeId(selected ? String(selected.id || selected.name || "") : "");
         setIdempotencyKey(crypto.randomUUID());
         setBillingAcknowledged(false);
         setLaunchResult({
@@ -513,6 +513,11 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                       );
                     })}
                   </select>
+                  {!selectedRuntimeId ? (
+                    <p className="text-[10px] font-medium leading-5 text-amber-700 dark:text-amber-300">
+                      Every connected runtime of this type already has a node deployment. Start another sandbox or Codespace in the provider account, then refresh this list. Existing deployments will keep running independently.
+                    </p>
+                  ) : null}
                 </label>
               ) : (
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
