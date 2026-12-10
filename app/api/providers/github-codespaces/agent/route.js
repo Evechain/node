@@ -27,7 +27,7 @@ function validName(value) {
   return name;
 }
 
-async function verifyLinkedCodespace(env, accountId, codespaceName) {
+async function verifyLinkedCodespace(env, accountId, codespaceName, { allowStarting = false } = {}) {
   const savedToken = await getProviderConnectionCredential(env.DB, env, accountId, "github-codespaces");
   // These independent GitHub reads run concurrently so a slow upstream
   // response does not consume the entire agent heartbeat window twice.
@@ -39,7 +39,10 @@ async function verifyLinkedCodespace(env, accountId, codespaceName) {
   // account's encrypted OAuth credential. That proves workspace ownership
   // server-side; the Codespace agent does not need to provide a user identity
   // or receive the account's OAuth token.
-  if (!codespace || codespace.status !== "available" ||
+  const allowedWorkspaceStates = allowStarting
+    ? new Set(["available", "starting", "creating", "provisioning", "queued"])
+    : new Set(["available"]);
+  if (!codespace || !allowedWorkspaceStates.has(String(codespace.status || "").toLowerCase()) ||
       String(codespace.repository || "").toLowerCase() !== "evechain/node" ||
       branchName(codespace.branch) !== "main") {
     throw fail("The selected Codespace is not active on the verified Evechain/node main workspace.", 403);
@@ -62,26 +65,61 @@ export async function POST(request) {
     }
 
     if (action === "supervisor") {
-      const row = await env.DB.prepare(
-        "SELECT job_id,account_id,github_user_id,status FROM evechain_codespaces_node_jobs " +
-        "WHERE codespace_name=? AND status IN ('queued','running','ready') ORDER BY created_at DESC LIMIT 1"
-      ).bind(name).first();
-      if (!row) return json({ accepted: true, job: null });
-
-      const identity = await verifyLinkedCodespace(env, row.account_id, name);
-      if (String(row.github_user_id) !== String(identity.profile.id)) {
-        throw fail("The supervisor Codespace does not match the connected GitHub account.", 403);
-      }
-
       const allowedStates = new Set([
-        "started", "waiting_config", "runtime_missing", "agent_starting", "agent_running", "agent_restarting"
+        "started", "waiting_config", "runtime_missing", "agent_starting",
+        "agent_running", "agent_restarting", "setup_failed"
       ]);
       const state = String(body.state || "started");
       if (!allowedStates.has(state)) throw fail("Supervisor state is invalid.");
       const message = String(body.message || "The Codespaces supervisor is running.")
-        .replace(/[\\r\\n\\0]+/g, " ")
-        .slice(0, 300);
+        .replace(/[\r\n\0]+/g, " ")
+        .slice(0, 450);
+      const row = await env.DB.prepare(
+        "SELECT job_id,account_id,github_user_id,status FROM evechain_codespaces_node_jobs " +
+        "WHERE codespace_name=? ORDER BY created_at DESC LIMIT 1"
+      ).bind(name).first();
+
+      // A Codespace lifecycle hook can finish just before the deploy request
+      // reaches D1. A 409 tells the reporter to retry instead of losing the error.
+      if (!row) {
+        if (state === "setup_failed") {
+          return json({ accepted: false, error: "The deployment request is not visible yet. Retry the setup report." }, 409);
+        }
+        return json({ accepted: true, job: null });
+      }
+
+      const identity = await verifyLinkedCodespace(env, row.account_id, name, { allowStarting: true });
+      if (String(row.github_user_id) !== String(identity.profile.id)) {
+        throw fail("The supervisor Codespace does not match the connected GitHub account.", 403);
+      }
+
       const now = Date.now();
+      if (state === "setup_failed") {
+        if (row.status === "queued" || row.status === "running") {
+          const failureMessage = ("Codespaces runtime setup failed. " + message).slice(0, 500);
+          await env.DB.prepare(
+            "UPDATE evechain_codespaces_node_jobs SET status='failed',stage='runtime_setup_failed',message=?,updated_at=?," +
+            "supervisor_last_seen_at=?,supervisor_state=?,supervisor_message=? " +
+            "WHERE job_id=? AND status IN ('queued','running')"
+          ).bind(failureMessage, now, now, state, message, row.job_id).run();
+          return json({
+            accepted: true,
+            supervisor: true,
+            state,
+            failed: true,
+            job: {
+              id: row.job_id,
+              codespaceName: name,
+              status: "failed",
+              stage: "runtime_setup_failed",
+              message: failureMessage,
+              updatedAt: now
+            }
+          });
+        }
+        return json({ accepted: true, supervisor: true, state, ignored: true, status: row.status });
+      }
+
       await env.DB.prepare(
         "UPDATE evechain_codespaces_node_jobs SET supervisor_last_seen_at=?,supervisor_state=?,supervisor_message=? " +
         "WHERE job_id=? AND codespace_name=? AND status IN ('queued','running','ready')"
