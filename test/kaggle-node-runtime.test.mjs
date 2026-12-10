@@ -53,6 +53,25 @@ test("temporary runtime callbacks and Kaggle polling never write into Codespaces
   assert.ok(callback.includes("WHERE job_id=? AND provider=?"));
 });
 
+test("Kaggle respects its single batch CPU session and waits before retrying", async () => {
+  const route = await read("app/api/providers/kaggle/node/route.js");
+  const provider = await read("lib/cloud-providers-extra.mjs");
+  const providerCore = await read("lib/cloud-providers.mjs");
+  const workspace = await read("app/components/deploy-workspace.tsx");
+
+  assert.match(provider, /async function listKaggleActiveSessions/);
+  assert.match(provider, /GetKernelSessionStatus/);
+  assert.match(provider, /kaggleBatchSlotError/);
+  assert.match(provider, /KAGGLE_BATCH_CPU_SLOT_BUSY/);
+  assert.ok(providerCore.includes('"listActiveSessions"'));
+  assert.match(route, /stage='kaggle_compute_quota'/);
+  assert.match(route, /listActiveSessions/);
+  assert.match(route, /kaggle_slot_retry_submitting/);
+  assert.match(route, /freshSuffix/);
+  assert.match(route, /resource_id=\?,bootstrap_token_hash=\?/);
+  assert.match(workspace, /item\.status === "blocked" && item\.stage === "kaggle_compute_quota"/);
+});
+
 test("temporary runtime status refreshes every active runner independently", async () => {
   const daytona = await read("app/api/providers/daytona/node/route.js");
   const kaggle = await read("app/api/providers/kaggle/node/route.js");
