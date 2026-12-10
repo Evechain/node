@@ -12,7 +12,7 @@ import {
   X
 } from "lucide-react";
 
-type OperationStatus = "running" | "error" | "success" | "preflight" | null;
+type OperationStatus = "running" | "error" | "success" | "preflight" | "insight" | null;
 
 type OperationOverlayProps = {
   status: OperationStatus;
@@ -93,12 +93,13 @@ export default function OperationOverlay({
   const failed = status === "error";
   const completed = status === "success";
   const preflight = status === "preflight";
+  const insight = status === "insight";
   const intelligenceMode = variant === "intelligence";
   const identityLabel = intelligenceMode ? "EVE INTELLIGENCE" : "EVE OPERATIONS";
   const tone = {
     border: "border-slate-200 dark:border-slate-800",
     eyebrow: "text-slate-600 dark:text-slate-300",
-    status: running ? "WORKING" : failed ? "NEEDS ATTENTION" : preflight ? "PREFLIGHT" : "DONE",
+    status: insight ? "LIVE TELEMETRY" : running ? "WORKING" : failed ? "NEEDS ATTENTION" : preflight ? "PREFLIGHT" : "DONE",
     field: "border-slate-200 bg-slate-50/90 dark:border-slate-700 dark:bg-slate-900",
     body: "text-slate-700 dark:text-slate-200"
   };
@@ -212,7 +213,7 @@ export default function OperationOverlay({
               </div>
               <h2 id="eve-operation-title" className="mt-1.5 break-words text-lg font-semibold tracking-[-.035em] text-slate-950 dark:text-white sm:mt-2 sm:text-2xl">{title}</h2>
               <p className="mt-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 sm:text-sm">
-                {running ? "I'm working on this for you." : failed ? "I couldn't complete this operation. Here's what happened." : preflight ? "I've checked the provider. Review the details before starting your node." : "I've completed this for you."}
+                {insight ? "I'm showing the latest report received from the deployment provider or agent." : running ? "I'm working on this for you." : failed ? "I couldn't complete this operation. Here's what happened." : preflight ? "I've checked the provider. Review the details before starting your node." : "I've completed this for you."}
               </p>
             </div>
           </div>
@@ -228,7 +229,11 @@ export default function OperationOverlay({
         </header>
 
         <div className="eve-operation-content flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-5 sm:px-7 sm:py-6">
-          {preflight ? (
+          {insight ? (
+            <div id="eve-operation-message" className="mx-auto grid w-full max-w-[820px] gap-4" aria-live="polite">
+              {content || <p className="text-xs leading-6 text-slate-600 dark:text-slate-300">{message || "No deployment telemetry is available yet."}</p>}
+            </div>
+          ) : preflight ? (
             <div id="eve-operation-message" className="mx-auto grid w-full max-w-[820px] gap-4" aria-live="polite">
               {message ? (
                 <p className="rounded-xl bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
