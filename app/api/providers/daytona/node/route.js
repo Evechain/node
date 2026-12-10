@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const DAYTONA_BOOTSTRAP_COMMIT = "96338ae4b8f7bd48a542365f96adb71527fe8be3";
-const NODE_AGENT_COMMIT = "6f162dbb804d3e944b66e0a802e793990766a45a";
+const NODE_AGENT_COMMIT = "4b49d0365f77914a00f7e5b2deec8f025efda62d";
 const NODE_API_PORT = 8081;
 
 function json(payload, status = 200) {

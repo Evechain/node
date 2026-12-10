@@ -10,7 +10,7 @@ const valid = {
   EVECHAIN_BETA_MANIFEST_HASH: "b".repeat(64),
   EVECHAIN_BETA_MANIFEST_SEQUENCE: "1",
   EVECHAIN_CORE_COMMIT: "8ecbb32628cb4b69abbff043da7a252e528210e5",
-  EVECHAIN_NODE_AGENT_COMMIT: "6f162dbb804d3e944b66e0a802e793990766a45a"
+  EVECHAIN_NODE_AGENT_COMMIT: "4b49d0365f77914a00f7e5b2deec8f025efda62d"
 };
 
 test("Beta activation requires the independent genesis and signed-manifest pins", () => {

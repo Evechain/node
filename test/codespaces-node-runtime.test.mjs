@@ -163,7 +163,7 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.ok(recoveryModule.includes('const setting = String(value ?? "").trim();'));
   assert.match(recoveryModule, /setting\.length > maximum/);
   assert.match(recoveryModule, /\[a-f0-9\]\{40\}/);
-  assert.match(recoveryModule, /KAGGLE_BOOTSTRAP_COMMIT = "6f162dbb804d3e944b66e0a802e793990766a45a"/);
+  assert.match(recoveryModule, /KAGGLE_BOOTSTRAP_COMMIT = "4b49d0365f77914a00f7e5b2deec8f025efda62d"/);
   assert.match(recoveryModule, /createNodeRunner/);
 
   assert.match(recoveryModule, /createNodeRunner/);
