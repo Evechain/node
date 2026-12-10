@@ -135,7 +135,7 @@ test("operator console only contains node-specific controls and keeps Agent cred
   assert.match(component, /\/api\/session/);
   assert.match(component, /credentials:.*omit/);
   assert.match(component, /Node Agent URL/);
-  assert.match(component, /type NodeTab = "connection" \| "runtime" \| "network" \| "logs"/);
+  assert.match(component, /type NodeTab = "connection" \| "runtime" \| "identity" \| "logs"/);
   assert.match(component, /aria-label="Node operations"/);
   for (const tab of ["Connection", "Runtime", "Identity & trust", "Logs"]) assert.match(component, new RegExp(tab));
   assert.match(component, /copyIdentity/);
