@@ -68,6 +68,7 @@ function stageLabel(stage: string) {
     replacing_codespace: "Preparing a replacement workspace",
     agent_replacement_failed: "Replacement workspace could not be created",
     agent_reconnect_retry: "Reconnecting the deployment agent",
+    agent_execution_retry: "Restarting an interrupted Core build",
     waiting_for_network: "Reconnecting to the build network",
     waiting_for_bootstrap_network: "Waiting for the bootstrap download",
     kaggle_bootstrap_failed: "Temporary build runner could not fetch the bootstrap",
