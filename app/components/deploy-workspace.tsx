@@ -553,11 +553,11 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                   !selectedRuntimeId ||
                   creatingDeployment ||
                   (["daytona", "kaggle"].includes(launchResult.runtimeKind) && !billingAcknowledged) ||
-                  Boolean(launchResult.job && ["queued", "running", "ready"].includes(String(launchResult.job.status)))
+                  Boolean(launchResult.job && ["queued", "running", "ready", "blocked"].includes(String(launchResult.job.status)))
                 }
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {creatingDeployment || (launchResult.job && ["queued", "running"].includes(String(launchResult.job.status)))
+                {creatingDeployment || (launchResult.job && ["queued", "running", "blocked"].includes(String(launchResult.job.status)))
                   ? <LoaderCircle size={14} className="animate-spin"/>
                   : <Zap size={14}/>}
                 {creatingDeployment
