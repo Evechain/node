@@ -902,7 +902,7 @@ export default function DeploymentCenter() {
               onClick={() => setSelectedError({
                 title: providerName + " deployment failed · " + deployment.id,
                 message: [deployment.errorCode, errorMessage].filter(Boolean).join(": ") +
-                  (deployment.diagnosticOutput ? "\\n\\nEvechain captured the Codespaces deployment output. Eve is analysing the terminal evidence below." : "\\n\\nNo terminal output was received from the Codespaces agent."),
+                  (deployment.diagnosticOutput ? "\n\nEvechain captured the Codespaces deployment output. Eve is analysing the terminal evidence below." : "\n\nNo terminal output was received from the Codespaces agent."),
                 context: {
                   providerId: "github-codespaces",
                   deploymentId: deployment.id,
