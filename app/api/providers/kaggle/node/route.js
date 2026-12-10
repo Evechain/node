@@ -215,7 +215,10 @@ export async function GET(request) {
         new Date(right.created_at || right.updated_at || 0).getTime()
       )[0] || null;
     const activeJobs = jobs.filter(row =>
-      ["queued", "running", "ready"].includes(String(row.status)) ||
+      (
+        ["queued", "running", "ready"].includes(String(row.status)) &&
+        !(row.provider === "kaggle" && row.stage === "kaggle_slot_retry_submitting")
+      ) ||
       (row.status === "failed" && row.stage === "network_unavailable" && Number(row.retry_count || 0) < 1) ||
       (quotaRetryJob && row.job_id === quotaRetryJob.job_id)
     );
@@ -228,30 +231,6 @@ export async function GET(request) {
           if (row.status === "blocked" && row.stage === "kaggle_compute_quota") {
             const lastUpdated = Date.parse(String(row.updated_at || row.created_at || ""));
             if (Number.isFinite(lastUpdated) && Date.now() - lastUpdated < 60000) return;
-
-            let capacity;
-            try {
-              capacity = await runProviderSessionAction("kaggle", credential, "listActiveSessions");
-            } catch (capacityError) {
-              const detail = capacityError instanceof Error ? capacityError.message : "Kaggle's active-session list is unavailable.";
-              await env.DB.prepare(
-                "UPDATE temporary_runtime_node_jobs SET message=?,updated_at=? WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota'"
-              ).bind(
-                "Eve could not verify whether Kaggle's batch CPU slot is free: " + detail.replace(/[\r\n\0]+/g, " ").slice(0, 180) + ". Eve will check again automatically.",
-                new Date().toISOString(), row.job_id
-              ).run().catch(() => {});
-              return;
-            }
-
-            const activeSessions = Array.isArray(capacity?.activeSessions) ? capacity.activeSessions : [];
-            if (activeSessions.length) {
-              const active = activeSessions[0];
-              const message = "Kaggle's only batch CPU session slot is occupied by " + active.title + " (" + active.status + "). Eve has paused this deployment and will retry after the slot is released. Open the active notebook: " + active.url;
-              await env.DB.prepare(
-                "UPDATE temporary_runtime_node_jobs SET message=?,updated_at=? WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota'"
-              ).bind(message, new Date().toISOString(), row.job_id).run();
-              return;
-            }
 
             const callbackToken = [...crypto.getRandomValues(new Uint8Array(32))]
               .map(value => value.toString(16).padStart(2, "0")).join("");
