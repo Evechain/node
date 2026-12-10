@@ -12,7 +12,7 @@ test("Kaggle node runner retries transient DNS failures and reports network wait
   const provider = await read("lib/cloud-providers-extra.mjs");
 
   assert.ok(route.includes("def open_with_network_retry(url, timeout, label):"));
-  assert.match(route, /attempts = 8/);
+  assert.match(route, /attempts = 12/);
   assert.match(route, /socket\.gaierror/);
   assert.match(route, /waiting_for_network/);
   assert.match(route, /network_unavailable/);
