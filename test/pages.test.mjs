@@ -124,17 +124,20 @@ test("the retired static HTML website and public console files are absent", asyn
   assert.ok(publicAssets.includes("evechain-mark.svg"));
 });
 
-test("operator controls are mounted through the React console and keep their Node Agent controller", async () => {
+test("operator console uses the account control plane and keeps Agent credentials ephemeral", async () => {
   const page = await fs.readFile(path.join(root, "app/console/page.tsx"), "utf8");
   const component = await fs.readFile(path.join(root, "app/console/operator-console.tsx"), "utf8");
-  const markup = await fs.readFile(path.join(root, "app/console/operator-console-markup.tsx"), "utf8");
-  const controller = await fs.readFile(path.join(root, "app/console/operator-controller.js"), "utf8");
   assert.match(page, /OperatorConsole/);
-  assert.match(component, /operator-controller/);
-  assert.match(markup, /id="create-form"/);
-  assert.match(markup, /id="login-form"/);
-  assert.match(controller, /api\('\/api\/session'/);
-  assert.match(controller, /initialize\(\)/);
+  assert.match(component, /\/api\/deployments\?limit=50/);
+  assert.match(component, /\/api\/deployment\/capabilities/);
+  assert.match(component, /\/api\/bootstrap/);
+  assert.match(component, /\/api\/node\/action/);
+  assert.match(component, /\/api\/node\/manifest/);
+  assert.match(component, /\/api\/session/);
+  assert.match(component, /credentials:.*omit/);
+  assert.match(component, /Agent bearer credentials stay in page memory/);
+  assert.match(component, /Delete cloud server/);
+  assert.doesNotMatch(component, /localStorage|operator-controller|operator-console-markup|console\.css/);
 });
 
 test("every workspace page remains protected by the Evechain account session", async () => {

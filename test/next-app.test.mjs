@@ -8,7 +8,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const required = [
   "app/layout.tsx", "app/globals.css", "app/page.tsx", "app/dashboard/page.tsx", "app/deployments/page.tsx",
   "app/deploy/page.tsx", "app/providers/page.tsx", "app/guide/page.tsx", "app/status/page.tsx", "app/search/page.tsx", "app/search/workspace/page.tsx", "app/settings/page.tsx",
-  "app/console/page.tsx", "app/console/operator-console.tsx", "app/console/operator-console-markup.tsx",
+  "app/console/page.tsx", "app/console/operator-console.tsx",
   "app/loading.tsx", "app/components/evechain-loader.tsx", "app/components/daytona-sandbox-manager.tsx", "app/components/github-codespaces-manager.tsx", "app/components/free-vps-directory.tsx",
   "app/components/site-header.tsx", "app/components/site-footer.tsx", "app/components/account-access.tsx",
   "app/components/provider-logo.tsx", "app/components/deploy-wizard.tsx", "app/components/deploy-workspace.tsx", "app/components/provider-connections-panel.tsx", "app/components/service-status.tsx",
