@@ -188,26 +188,96 @@ function codespacesStatusLabel(status: string) {
 
 function codespacesStageLabel(stage: string) {
   const labels: Record<string, string> = {
-    waiting_for_agent: "Waiting for Codespace agent",
-    preparing_runtime: "Preparing the node runtime",
-    building_core: "Building Evechain Core",
-    exposing_network_ports: "Requesting forwarded ports",
+    waiting_for_agent: "Waiting for the Codespaces agent",
+    starting_runtime: "Starting the connected build runner",
+    notebook_submitted: "Submitting the private build runner",
+    notebook_running: "Starting the build runner",
+    preparing_runtime: "Preparing the execution environment",
+    fetching_sources: "Retrieving pinned source revisions",
+    building_core: "Compiling Evechain Core",
+    core_build_failed_retryable: "Retrying the Core build",
+    exposing_network_ports: "Configuring node network access",
+    port_visibility_manual: "Network port visibility needs review",
     verifying_beta_network: "Verifying the Beta network",
+    beta_trust_not_configured: "Beta network configuration required",
+    creating_node_identity: "Creating the node identity",
+    beta_node_creation_failed: "Node creation failed",
+    beta_node_creation_failed_retryable: "Retrying node creation",
+    node_state_missing: "Node state was not created",
+    node_state_missing_retryable: "Retrying node state creation",
     starting_node: "Starting the node process",
     node_starting: "Checking Core readiness",
-    waiting_for_peers: "Waiting for peer connections",
-    node_process_started: "Node process started",
-    node_online_syncing: "Node online · ledger sync continues",
     node_restarting: "Restoring the node process",
-    node_health_degraded: "Core health check needs attention",
-    beta_trust_not_configured: "Beta network configuration required",
-    beta_node_creation_failed: "Node creation failed",
-    node_state_missing: "Node state was not created",
     node_not_running: "Node did not remain running",
+    node_not_running_retryable: "Retrying node startup",
+    node_process_started: "Node process started",
+    node_running: "Node process running",
+    waiting_for_peers: "Waiting for peer connections",
+    node_online_syncing: "Node online · peer checks passed",
+    node_health_degraded: "Core health check needs attention",
+    node_startup_timeout: "Node readiness timed out",
+    node_process_stopped: "Node process stopped",
+    node_stopped: "Node process stopped",
+    deployment_retry_wait: "Automatic retry scheduled",
+    deployment_timeout: "Deployment timed out",
+    deployment_attempts_exhausted: "Deployment stopped after retries",
+    queue_expired: "Deployment request expired",
+    launch_failed: "Build runner could not be started",
     deployment_failed: "Deployment failed"
   };
-  return labels[stage] || String(stage || "working").replaceAll("_", " ");
+  return labels[stage] || String(stage || "working").replaceAll("_", " ").replace(/\\b\\w/g, letter => letter.toUpperCase());
 }
+
+const CODESPACES_ROADMAP = [
+  {
+    id: "request",
+    label: "Accept the deployment request",
+    description: "Confirm the selected Codespace and assign the request to its connected deployment agent.",
+    stages: ["waiting_for_agent", "starting_runtime", "notebook_submitted", "queue_expired", "launch_failed"]
+  },
+  {
+    id: "runtime",
+    label: "Prepare the build runner",
+    description: "Start the connected runtime and verify that the execution environment is ready.",
+    stages: ["preparing_runtime", "notebook_running", "status_tracking_degraded"]
+  },
+  {
+    id: "build",
+    label: "Fetch sources and compile Evechain Core",
+    description: "Retrieve the pinned Core revision, install required build dependencies, compile the release binary and verify the build.",
+    stages: ["fetching_sources", "building_core", "core_build_failed_retryable", "kaggle_bootstrap_failed"]
+  },
+  {
+    id: "network",
+    label: "Verify Beta network configuration",
+    description: "Check the canonical network ID, genesis commitment and approved bootstrap peers, then configure the network access supported by this runtime.",
+    stages: ["exposing_network_ports", "port_visibility_manual", "verifying_beta_network", "beta_trust_not_configured"]
+  },
+  {
+    id: "identity",
+    label: "Create node identity and local state",
+    description: "Provision the non-signing node identity and initialize its persistent node data.",
+    stages: ["creating_node_identity", "beta_node_creation_failed", "beta_node_creation_failed_retryable", "node_state_missing", "node_state_missing_retryable"]
+  },
+  {
+    id: "start",
+    label: "Start the node and management services",
+    description: "Launch the Evechain node process and confirm that the Node Agent can manage it.",
+    stages: ["starting_node", "node_starting", "node_restarting", "node_process_started", "node_running", "node_not_running", "node_not_running_retryable"]
+  },
+  {
+    id: "health",
+    label: "Verify node health and peer connectivity",
+    description: "Check Core health, readiness and active peer connections before reporting the node as ready.",
+    stages: ["waiting_for_peers", "node_online_syncing", "node_health_degraded", "node_startup_timeout", "node_process_stopped", "node_stopped"]
+  }
+] as const;
+
+function codespacesRoadmapIndex(stage: string) {
+  return CODESPACES_ROADMAP.findIndex(step => (step.stages as readonly string[]).includes(stage));
+}
+
+const CODESPACES_ATTENTION_STAGES = new Set(["port_visibility_manual", "node_health_degraded"]);
 
 function csvCell(value: unknown) {
   const text = value === null || value === undefined ? "" : String(value);
@@ -544,6 +614,9 @@ export default function DeploymentCenter() {
     const active = isActive(deployment.status);
     const blocked = isBlocked(deployment.status);
     const failed = isFailed(deployment.status);
+    const roadmapIndex = codespacesRoadmapIndex(deployment.stage || "");
+    const activeRoadmapIndex = live ? -1 : roadmapIndex >= 0 ? roadmapIndex : active ? 0 : -1;
+    const completedRoadmapCount = live ? CODESPACES_ROADMAP.length : Math.max(0, activeRoadmapIndex);
     const agentUrl = deployment.codespaceName
       ? "https://" + deployment.codespaceName + "-8787.app.github.dev"
       : "";
@@ -605,9 +678,57 @@ export default function DeploymentCenter() {
         </div>
         {expanded ? (
           <div className="border-t border-slate-200 bg-slate-50/70 p-4 sm:p-5">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <section aria-label="Deployment roadmap" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700">
+                    <Activity size={17}/>
+                  </span>
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-semibold text-slate-950">Deployment roadmap</h4>
+                    <p className="mt-0.5 text-[11px] leading-5 text-slate-500">The steps Evechain runs to bring this node online.</p>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold tabular-nums text-slate-600">
+                  {completedRoadmapCount} of {CODESPACES_ROADMAP.length} complete
+                </span>
+              </div>
+
+              <ol className="mt-5">
+                {CODESPACES_ROADMAP.map((step, index) => {
+                  const complete = live || (activeRoadmapIndex >= 0 && index < activeRoadmapIndex);
+                  const current = !live && index === activeRoadmapIndex;
+                  const issue = current && (failed || blocked);
+                  const attention = current && CODESPACES_ATTENTION_STAGES.has(deployment.stage || "");
+                  const StepIcon = complete ? CheckCircle2 : issue ? (blocked ? AlertTriangle : XCircle) : attention ? AlertTriangle : current ? LoaderCircle : Circle;
+                  const stateLabel = complete ? "Complete" : issue ? (blocked ? "Blocked" : "Failed") : attention ? "Review" : current ? (deployment.status === "queued" ? "Queued" : "In progress") : "Up next";
+                  const stateTone = complete ? "text-emerald-700" : issue || attention ? "text-amber-700" : current ? "text-blue-700" : "text-slate-400";
+                  return (
+                    <li key={step.id} className="relative flex gap-3 pb-4 last:pb-0" aria-current={current ? "step" : undefined}>
+                      <span className="relative flex w-6 shrink-0 justify-center">
+                        {index < CODESPACES_ROADMAP.length - 1 ? (
+                          <span className={"absolute bottom-0 top-6 w-px " + (complete ? "bg-emerald-200" : "bg-slate-200")}/>
+                        ) : null}
+                        <span className={"relative z-10 grid size-6 place-items-center rounded-full " + (complete ? "bg-emerald-50 text-emerald-700" : issue || attention ? "bg-amber-50 text-amber-700" : current ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-400")}>
+                          <StepIcon size={14} className={current && !issue && !attention ? "animate-spin" : ""}/>
+                        </span>
+                      </span>
+                      <div className={"min-w-0 flex-1 rounded-xl border px-3 py-2.5 " + (complete ? "border-emerald-100 bg-emerald-50/40" : issue || attention ? "border-amber-200 bg-amber-50/50" : current ? "border-blue-200 bg-blue-50/40 shadow-sm" : "border-slate-100 bg-slate-50/70")}>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className={"text-xs font-semibold " + (complete ? "text-slate-900" : current ? "text-slate-950" : "text-slate-600")}>{step.label}</p>
+                          <span className={"shrink-0 text-[9px] font-bold uppercase tracking-[.08em] " + stateTone}>{stateLabel}</span>
+                        </div>
+                        <p className="mt-1 text-[10px] leading-5 text-slate-500">{step.description}</p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+
+            <div className="mt-4 grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-2">
               <div><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Codespace</p><p className="mt-1 break-all text-[11px] font-medium text-slate-700">{deployment.codespaceName || "—"}</p></div>
-              <div><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Current stage</p><p className="mt-1 text-[11px] font-medium text-slate-700">{deployment.stage || "—"}</p></div>
+              <div><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Current step</p><p className="mt-1 text-[11px] font-medium text-slate-700">{codespacesStageLabel(deployment.stage || "")}</p></div>
               <div><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Job ID</p><p className="mt-1 break-all text-[11px] font-medium text-slate-700">{deployment.id}</p></div>
               <div><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Last update</p><p className="mt-1 text-[11px] font-medium text-slate-700">{formatDate(deployment.updatedAt)}</p></div>
             </div>
