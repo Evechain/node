@@ -89,6 +89,7 @@ export async function POST(request) {
   let env;
   let account;
   let jobId = "";
+  let processLaunched = false;
   try {
     requireSameOrigin(request);
     const auth = await authorized(request, 4);
@@ -116,7 +117,7 @@ export async function POST(request) {
     }
 
     const coreCommit = safeValue(env.EVECHAIN_CORE_COMMIT || "c77bd134df87e6770772377771905f41d591f9d9", "Core commit pin", 40);
-    const nodeAgentCommit = safeValue(env.EVECHAIN_NODE_AGENT_COMMIT || NODE_AGENT_COMMIT, "Node Agent commit pin", 40);
+    const nodeAgentCommit = safeValue(env.EVECHAIN_DAYTONA_NODE_AGENT_COMMIT || NODE_AGENT_COMMIT, "Daytona Node Agent commit pin", 40);
     if (!/^[a-f0-9]{40}$/i.test(coreCommit) || !/^[a-f0-9]{40}$/i.test(nodeAgentCommit)) {
       throw fail("The pinned Core or Node Agent revision is invalid. No command was sent to Daytona.", 503);
     }
@@ -144,15 +145,32 @@ export async function POST(request) {
     const callbackUrl = new URL("/api/providers/daytona/node/callback", appOrigin).toString();
     const scriptUrl = "https://raw.githubusercontent.com/Evechain/node/" + DAYTONA_BOOTSTRAP_COMMIT + "/scripts/bootstrap-daytona-node.sh";
 
-    await env.DB.prepare(
-      "INSERT INTO temporary_runtime_node_jobs " +
-      "(job_id,account_id,provider,resource_id,status,stage,message,bootstrap_token_hash,created_at,updated_at) " +
-      "VALUES (?,?,'daytona',?,'queued','starting_runtime',?,?,?,?)"
-    ).bind(
-      deploymentId, account.id, sandboxId,
-      "Evechain is preparing your selected Daytona sandbox for the Core build.",
-      callbackHash, now, now
-    ).run();
+    try {
+      await env.DB.prepare(
+        "INSERT INTO temporary_runtime_node_jobs " +
+        "(job_id,account_id,provider,resource_id,status,stage,message,bootstrap_token_hash,created_at,updated_at) " +
+        "VALUES (?,?,'daytona',?,'queued','starting_runtime',?,?,?,?)"
+      ).bind(
+        deploymentId, account.id, sandboxId,
+        "Evechain is preparing your selected Daytona sandbox for the Core build.",
+        callbackHash, now, now
+      ).run();
+    } catch (insertError) {
+      const concurrent = await env.DB.prepare(
+        "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
+        "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='daytona' AND status IN ('queued','running','ready') " +
+        "ORDER BY created_at DESC LIMIT 1"
+      ).bind(account.id).first();
+      if (concurrent) {
+        return json({
+          accepted: true,
+          reused: true,
+          job: presentJob(concurrent),
+          message: "Another request already started this Daytona node deployment. Evechain reused that deployment; no second node process was created."
+        }, 202);
+      }
+      throw insertError;
+    }
 
     const processEnv = {
       EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL: scriptUrl,
@@ -164,7 +182,6 @@ export async function POST(request) {
       EVECHAIN_NODE_PUBLIC_HOST: previewHost,
       EVECHAIN_NODE_PUBLIC_API_URL: preview.url,
       EVECHAIN_NODE_API_PORT: String(NODE_API_PORT),
-      EVECHAIN_NODE_DATA_DIR: "$HOME/.local/share/evechain-node/data",
       EVECHAIN_BETA_NETWORK_ID: safeValue(env.EVECHAIN_BETA_NETWORK_ID, "Beta network ID", 180),
       EVECHAIN_BETA_GENESIS_URL: safeValue(env.EVECHAIN_BETA_GENESIS_URL, "Beta genesis URL", 2048),
       EVECHAIN_BETA_GENESIS_COMMITMENT: safeValue(env.EVECHAIN_BETA_GENESIS_COMMITMENT, "Beta genesis commitment", 128),
@@ -173,6 +190,7 @@ export async function POST(request) {
     const command = 'curl --proto =https --tlsv1.2 -fsSL --retry 3 --max-time 60 "$EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL" -o /tmp/evechain-daytona-node-bootstrap.sh && chmod 0700 /tmp/evechain-daytona-node-bootstrap.sh && exec bash /tmp/evechain-daytona-node-bootstrap.sh';
 
     const process = await startDaytonaSandboxProcess(auth.credential, sandboxId, command, { env: processEnv });
+    processLaunched = true;
     await env.DB.prepare(
       "UPDATE temporary_runtime_node_jobs SET status='running',stage='preparing_runtime',message=?,process_id=?,updated_at=? WHERE job_id=?"
     ).bind(
@@ -193,9 +211,19 @@ export async function POST(request) {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Daytona could not start the Evechain node build.";
     if (env?.DB && jobId) {
-      await env.DB.prepare(
-        "UPDATE temporary_runtime_node_jobs SET status='failed',stage='launch_failed',message=?,updated_at=?,completed_at=? WHERE job_id=? AND status IN ('queued','running')"
-      ).bind(message.slice(0, 500), new Date().toISOString(), new Date().toISOString(), jobId).run().catch(() => {});
+      const now = new Date().toISOString();
+      if (processLaunched) {
+        await env.DB.prepare(
+          "UPDATE temporary_runtime_node_jobs SET status='running',stage='status_tracking_degraded',message=?,updated_at=? WHERE job_id=? AND status IN ('queued','running')"
+        ).bind(
+          ("The Daytona process was accepted, but Evechain could not confirm its latest deployment record: " + message).slice(0, 500),
+          now, jobId
+        ).run().catch(() => {});
+      } else {
+        await env.DB.prepare(
+          "UPDATE temporary_runtime_node_jobs SET status='failed',stage='launch_failed',message=?,updated_at=?,completed_at=? WHERE job_id=? AND status IN ('queued','running')"
+        ).bind(message.slice(0, 500), now, now, jobId).run().catch(() => {});
+      }
     }
     return json({ accepted: false, error: message }, error.status || (/Too many requests/i.test(message) ? 429 : 503));
   }
