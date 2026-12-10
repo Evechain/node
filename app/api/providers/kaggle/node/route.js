@@ -33,7 +33,8 @@ function safeValue(value, name, maximum = 8192) {
 
 function isKaggleBatchSlotBusy(error) {
   return error?.code === "KAGGLE_BATCH_CPU_SLOT_BUSY" ||
-    /maximum batch cpu session count|single batch cpu session slot/i.test(String(error?.message || ""));
+    error?.code === "KAGGLE_BATCH_SLOT_UNVERIFIED" ||
+    /maximum batch cpu session count|single batch cpu session slot|batch cpu session slot.*could not be verified/i.test(String(error?.message || ""));
 }
 
 async function authorized(request, scope, maximum) {
@@ -243,6 +244,55 @@ export async function GET(request) {
                 "UPDATE temporary_runtime_node_jobs SET message=?,updated_at=? " +
                 "WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota'"
               ).bind(message, new Date().toISOString(), row.job_id).run().catch(() => {});
+              return;
+            }
+
+            let capacity;
+            try {
+              capacity = await runProviderSessionAction("kaggle", credential, "listActiveSessions");
+            } catch (capacityError) {
+              const detail = capacityError instanceof Error ? capacityError.message : "Kaggle's active-session list is unavailable.";
+              await env.DB.prepare(
+                "UPDATE temporary_runtime_node_jobs SET message=?,updated_at=? " +
+                "WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota'"
+              ).bind(
+                "Eve cannot verify whether Kaggle's CPU slot is free: " + detail.replace(/[\r\n\0]+/g, " ").slice(0, 220) +
+                ". No replacement notebook was submitted. Eve will check again automatically.",
+                new Date().toISOString(), row.job_id
+              ).run().catch(() => {});
+              return;
+            }
+
+            const activeSessions = Array.isArray(capacity?.activeSessions) ? capacity.activeSessions : [];
+            if (activeSessions.length) {
+              const active = activeSessions[0];
+              const message = "Kaggle's only batch CPU session slot is occupied by " + active.title +
+                " (" + active.status + "). Eve has paused this deployment and will retry after the slot is released. Open the active notebook: " + active.url;
+              await env.DB.prepare(
+                "UPDATE temporary_runtime_node_jobs SET message=?,updated_at=? " +
+                "WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota'"
+              ).bind(message, new Date().toISOString(), row.job_id).run().catch(() => {});
+              return;
+            }
+
+            if (capacity?.complete !== true) {
+              const unresolved = Array.isArray(capacity?.statusFailures) ? capacity.statusFailures : [];
+              const listingFailures = Array.isArray(capacity?.listingFailures) ? capacity.listingFailures : [];
+              const detail = unresolved.length
+                ? "Kaggle did not return session status for " + unresolved.slice(0, 3).map(item => item.title + " (" + item.ref + ")").join(", ") + "."
+                : listingFailures.length
+                  ? "Kaggle's " + listingFailures[0].group + " notebook list failed: " + listingFailures[0].message
+                  : capacity?.truncated
+                    ? "Kaggle's notebook list reached Eve's safe scan limit."
+                    : "Kaggle did not provide a complete session-status check.";
+              await env.DB.prepare(
+                "UPDATE temporary_runtime_node_jobs SET message=?,updated_at=? " +
+                "WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota'"
+              ).bind(
+                "Eve cannot safely confirm that Kaggle's single batch CPU slot is free. " + detail +
+                " No replacement notebook was submitted. Eve will check again automatically. Open Kaggle's notebooks page to inspect running sessions.",
+                new Date().toISOString(), row.job_id
+              ).run().catch(() => {});
               return;
             }
 
