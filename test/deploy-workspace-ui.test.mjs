@@ -6,6 +6,12 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+test("Deployment history tolerates missing optional provider-job tables", async () => {
+  const route = await fs.readFile(path.join(root, "app/api/deployments/route.js"), "utf8");
+  assert.match(route, /no such table:\s*temporary_runtime_node_jobs/);
+  assert.match(route, /no such table:\s*evechain_codespaces_node_jobs/);
+});
+
 test("Deploy workspace stays responsive and keeps operational details concise", async () => {
   const source = await fs.readFile(path.join(root, "app/components/deploy-workspace.tsx"), "utf8");
 
