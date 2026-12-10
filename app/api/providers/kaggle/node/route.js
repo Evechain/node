@@ -281,13 +281,19 @@ export async function GET(request) {
             if (capacity?.complete !== true) {
               const unresolved = Array.isArray(capacity?.statusFailures) ? capacity.statusFailures : [];
               const listingFailures = Array.isArray(capacity?.listingFailures) ? capacity.listingFailures : [];
-              const detail = unresolved.length
-                ? "Kaggle did not return session status for " + unresolved.slice(0, 3).map(item => item.title + " (" + item.ref + ")").join(", ") + "."
-                : listingFailures.length
-                  ? "Kaggle's " + listingFailures[0].group + " notebook list failed: " + listingFailures[0].message
-                  : capacity?.truncated
-                    ? "Kaggle's notebook list reached Eve's safe scan limit."
-                    : "Kaggle did not provide a complete session-status check.";
+              const unidentified = Array.isArray(capacity?.unidentifiedKernels) ? capacity.unidentifiedKernels : [];
+              const detail = unidentified.length
+                ? "Kaggle returned " + Number(capacity.unidentifiedCount || unidentified.length) +
+                  " private notebook placeholder(s) without a usable owner/notebook slug (" +
+                  unidentified.slice(0, 3).map(item => item.title).join(", ") +
+                  "). Kaggle does not expose a queryable session reference for these entries."
+                : unresolved.length
+                  ? "Kaggle did not return session status for " + unresolved.slice(0, 3).map(item => item.title + " (" + item.ref + ")").join(", ") + "."
+                  : listingFailures.length
+                    ? "Kaggle's " + listingFailures[0].group + " notebook list failed: " + listingFailures[0].message
+                    : capacity?.truncated
+                      ? "Kaggle's notebook list reached Eve's safe scan limit."
+                      : "Kaggle did not provide a complete session-status check.";
               await env.DB.prepare(
                 "UPDATE temporary_runtime_node_jobs SET message=?,updated_at=? " +
                 "WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota'"
