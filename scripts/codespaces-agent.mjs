@@ -120,7 +120,7 @@ async function runDeploymentAttempt(job) {
       ]);
       if (stopped) break;
       try {
-        const result = await request("poll");
+        const result = await request("poll", { execution: true });
         const current = result.job;
         if (result.agentVerified !== true || !current || current.monitor !== true || current.status !== "running") {
           cancelled = true;
