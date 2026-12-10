@@ -380,7 +380,7 @@ export async function GET(request) {
                       ? "Kaggle's batch CPU session slot is occupied by " + activeSessions[0].title + " (" + activeSessions[0].status + "). Eve will check again automatically. Open the active notebook: " + activeSessions[0].url
                       : retryError.message + " Eve will check again after a short delay.";
                     await env.DB.prepare(
-                      "UPDATE temporary_runtime_node_jobs SET retry_count=0,status='blocked',stage='kaggle_compute_quota',message=?,updated_at=?,completed_at=NULL " +
+                      "UPDATE temporary_runtime_node_jobs SET status='blocked',stage='kaggle_compute_quota',message=?,updated_at=?,completed_at=NULL " +
                       "WHERE job_id=? AND provider='kaggle' AND status='running'"
                     ).bind(message.slice(0, 500), new Date().toISOString(), row.job_id).run();
                     return;
