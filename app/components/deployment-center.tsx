@@ -391,12 +391,35 @@ export default function DeploymentCenter() {
       setHistoryError("");
     }
     try {
-      const [capsResponse, historyResponse] = await Promise.all([
+      const [capsResponse, initialHistoryResponse] = await Promise.all([
         fetch("/api/deployment/capabilities", { cache: "no-store" }),
-        fetch("/api/deployments?limit=20", { cache: "no-store" })
+        fetch("/api/deployments?limit=50", { cache: "no-store" })
       ]);
       const caps = await capsResponse.json().catch(() => ({}));
-      const history = await historyResponse.json().catch(() => ({}));
+      let historyResponse = initialHistoryResponse;
+      let history = await initialHistoryResponse.json().catch(() => ({}));
+      const loadedRows = Array.isArray(history.deployments) ? history.deployments : [];
+      const activeRuntimeProviders = new Set(
+        loadedRows
+          .filter((row: Deployment) => ["queued", "running", "ready"].includes(row.status))
+          .map((row: Deployment) => row.provider)
+      );
+      const runtimeChecks = [
+        ...(activeRuntimeProviders.has("daytona")
+          ? [fetch("/api/providers/daytona/node", { cache: "no-store" })]
+          : []),
+        ...(activeRuntimeProviders.has("kaggle")
+          ? [fetch("/api/providers/kaggle/node", { cache: "no-store" })]
+          : [])
+      ];
+      if (runtimeChecks.length) {
+        await Promise.allSettled(runtimeChecks);
+        const refreshedHistory = await fetch("/api/deployments?limit=50", { cache: "no-store" });
+        if (refreshedHistory.ok) {
+          historyResponse = refreshedHistory;
+          history = await refreshedHistory.json().catch(() => ({}));
+        }
+      }
 
       if (capsResponse.ok) {
         setReadiness(caps);
