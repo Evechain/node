@@ -31,6 +31,11 @@ function safeValue(value, name, maximum = 8192) {
   return result;
 }
 
+function isKaggleBatchSlotBusy(error) {
+  return error?.code === "KAGGLE_BATCH_CPU_SLOT_BUSY" ||
+    /maximum batch cpu session count|single batch cpu session slot/i.test(String(error?.message || ""));
+}
+
 async function authorized(request, scope, maximum) {
   const { env } = getCloudflareContext();
   if (!await accountSchemaReady(env.DB)) throw fail("Evechain account storage is unavailable.", 503);
@@ -202,7 +207,8 @@ export async function GET(request) {
     let jobs = await listJobs(env.DB, account.id);
     const activeJobs = jobs.filter(row =>
       ["queued", "running", "ready"].includes(String(row.status)) ||
-      (row.status === "failed" && row.stage === "network_unavailable" && Number(row.retry_count || 0) < 1)
+      (row.status === "failed" && row.stage === "network_unavailable" && Number(row.retry_count || 0) < 1) ||
+      (row.status === "blocked" && row.stage === "kaggle_compute_quota" && Number(row.retry_count || 0) < 1)
     );
     // Poll independent Kaggle notebooks concurrently in bounded batches so
     // one slow session cannot hide the progress of other node deployments.
@@ -210,6 +216,89 @@ export async function GET(request) {
       const batch = activeJobs.slice(offset, offset + 5);
       await Promise.allSettled(batch.map(async row => {
         try {
+          if (row.status === "blocked" && row.stage === "kaggle_compute_quota" && Number(row.retry_count || 0) < 1) {
+            const lastUpdated = Date.parse(String(row.updated_at || row.created_at || ""));
+            if (Number.isFinite(lastUpdated) && Date.now() - lastUpdated < 60000) return;
+
+            let capacity;
+            try {
+              capacity = await runProviderSessionAction("kaggle", credential, "listActiveSessions");
+            } catch (capacityError) {
+              const detail = capacityError instanceof Error ? capacityError.message : "Kaggle's active-session list is unavailable.";
+              await env.DB.prepare(
+                "UPDATE temporary_runtime_node_jobs SET message=?,updated_at=? WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota'"
+              ).bind(
+                "Eve could not verify whether Kaggle's batch CPU slot is free: " + detail.replace(/[\\r\\n\\0]+/g, " ").slice(0, 180) + ". Eve will check again automatically.",
+                new Date().toISOString(), row.job_id
+              ).run().catch(() => {});
+              return;
+            }
+
+            const activeSessions = Array.isArray(capacity?.activeSessions) ? capacity.activeSessions : [];
+            if (activeSessions.length) {
+              const active = activeSessions[0];
+              const message = "Kaggle's only batch CPU session slot is occupied by " + active.title + " (" + active.status + "). Eve has paused this deployment and will retry after the slot is released. Open the active notebook: " + active.url;
+              await env.DB.prepare(
+                "UPDATE temporary_runtime_node_jobs SET message=?,updated_at=? WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota'"
+              ).bind(message, new Date().toISOString(), row.job_id).run();
+              return;
+            }
+
+            const retryClaim = await env.DB.prepare(
+              "UPDATE temporary_runtime_node_jobs SET retry_count=1,status='running',stage='kaggle_slot_retry_submitting',message=?,updated_at=?,completed_at=NULL " +
+              "WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota' AND retry_count<1"
+            ).bind(
+              "Kaggle's batch CPU slot is now available. Eve is submitting one fresh private notebook for this deployment.",
+              new Date().toISOString(), row.job_id
+            ).run();
+            if (Number(retryClaim.meta?.changes || 0) <= 0) return;
+
+            const callbackToken = [...crypto.getRandomValues(new Uint8Array(32))]
+              .map(value => value.toString(16).padStart(2, "0")).join("");
+            const callbackHash = [...new Uint8Array(await crypto.subtle.digest(
+              "SHA-256", new TextEncoder().encode(callbackToken)
+            ))].map(value => value.toString(16).padStart(2, "0")).join("");
+            const owner = String(row.resource_id || "").split("/")[0];
+            const freshSuffix = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+            const notebookSlug = owner + "/evechain-node-" + freshSuffix;
+            const notebookTitle = "evechain-node-" + freshSuffix;
+            const source = buildNotebookSource(buildKaggleRunnerConfig(env, row.job_id, callbackToken));
+            try {
+              const accepted = await runProviderSessionAction("kaggle", credential, "createNodeRunner", {
+                slug: notebookSlug,
+                title: notebookTitle,
+                source
+              });
+              await env.DB.prepare(
+                "UPDATE temporary_runtime_node_jobs SET status='running',stage='notebook_submitted',resource_id=?,bootstrap_token_hash=?,message=?,process_id=?,updated_at=?,completed_at=NULL " +
+                "WHERE job_id=? AND provider='kaggle' AND status='running' AND retry_count=1"
+              ).bind(
+                notebookSlug,
+                callbackHash,
+                "Kaggle's batch CPU slot became available. Eve submitted a fresh private notebook slug so a previous quota-rejected slug cannot block the new run.",
+                accepted.operation || (accepted.versionNumber ? String(accepted.versionNumber) : null),
+                new Date().toISOString(), row.job_id
+              ).run();
+            } catch (retryError) {
+              const quotaBusy = isKaggleBatchSlotBusy(retryError);
+              const detail = quotaBusy
+                ? retryError.message
+                : (retryError instanceof Error ? retryError.message : "Kaggle rejected the automatic notebook retry.");
+              await env.DB.prepare(
+                "UPDATE temporary_runtime_node_jobs SET status=?,stage=?,message=?,updated_at=?,completed_at=? " +
+                "WHERE job_id=? AND provider='kaggle' AND status='running' AND retry_count=1"
+              ).bind(
+                quotaBusy ? "blocked" : "failed",
+                quotaBusy ? "kaggle_compute_quota" : "launch_failed",
+                detail.slice(0, 500),
+                new Date().toISOString(),
+                quotaBusy ? null : new Date().toISOString(),
+                row.job_id
+              ).run();
+            }
+            return;
+          }
+
           const statusResult = await runProviderSessionAction(
             "kaggle", credential, "sessionStatus", row.resource_id
           );
@@ -275,8 +364,15 @@ export async function GET(request) {
                   ).run();
                   return;
                 } catch (retryError) {
+                  if (isKaggleBatchSlotBusy(retryError)) {
+                    await env.DB.prepare(
+                      "UPDATE temporary_runtime_node_jobs SET retry_count=0,status='blocked',stage='kaggle_compute_quota',message=?,updated_at=?,completed_at=NULL " +
+                      "WHERE job_id=? AND provider='kaggle' AND status='running'"
+                    ).bind(retryError.message.slice(0, 500), new Date().toISOString(), row.job_id).run();
+                    return;
+                  }
                   const retryMessage = retryError instanceof Error ? retryError.message : "Kaggle did not accept the automatic notebook restart.";
-                  detail += " Automatic restart could not be started: " + retryMessage.replace(/[\r\n\0]+/g, " ").slice(0, 160);
+                  detail += " Automatic restart could not be started: " + retryMessage.replace(/[\\r\\n\\0]+/g, " ").slice(0, 160);
                 }
               } else {
                 // Another concurrent status request already claimed this retry.
@@ -410,9 +506,24 @@ export async function POST(request) {
     const message = error instanceof Error ? error.message : "Kaggle could not start the temporary node runner.";
     if (env?.DB && jobId) {
       const now = new Date().toISOString();
+      const quotaBusy = isKaggleBatchSlotBusy(error);
       await env.DB.prepare(
-        "UPDATE temporary_runtime_node_jobs SET status='failed',stage='launch_failed',message=?,updated_at=?,completed_at=? WHERE job_id=? AND status IN ('queued','running')"
-      ).bind(message.slice(0, 500), now, now, jobId).run().catch(() => {});
+        "UPDATE temporary_runtime_node_jobs SET status=?,stage=?,message=?,updated_at=?,completed_at=? WHERE job_id=? AND status IN ('queued','running')"
+      ).bind(
+        quotaBusy ? "blocked" : "failed",
+        quotaBusy ? "kaggle_compute_quota" : "launch_failed",
+        message.slice(0, 500),
+        now,
+        quotaBusy ? null : now,
+        jobId
+      ).run().catch(() => {});
+      if (quotaBusy) {
+        const ownerRow = await env.DB.prepare(
+          "SELECT account_id FROM temporary_runtime_node_jobs WHERE job_id=? AND provider='kaggle' LIMIT 1"
+        ).bind(jobId).first().catch(() => null);
+        const row = ownerRow?.account_id ? await getJob(env.DB, ownerRow.account_id, jobId) : null;
+        return json({ accepted: true, waitingForCompute: true, error: message, job: presentJob(row) }, 202);
+      }
     }
     return json({ accepted: false, error: message }, error.status || 422);
   }
