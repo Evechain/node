@@ -94,6 +94,7 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(recoveryModule, /getProviderConnectionCredential/);
   assert.match(recoveryModule, /createGitHubCodespace/);
   assert.match(recoveryModule, /Evechain recovery/);
+  assert.match(recoveryModule, /replacementKey = String\(row\.codespace_name/);
   assert.match(recoveryModule, /replacing_codespace/);
   assert.match(githubCodespaces, /request\.displayName/);
   assert.match(manager, /data\.job\.codespaceName !== job\.codespaceName/);
