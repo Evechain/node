@@ -359,7 +359,7 @@ case "$ACTION" in
     report_stage running building_core "Evechain received your request. Installing the build toolchain and compiling the real Core node binary."
     install_tools
     build_core || {
-      report_stage failed core_build_failed "The Evechain Core release build failed. Review the Codespace terminal output and retry after correcting the build error."
+      report_stage running core_build_failed_retryable "The Evechain Core release build failed. Review the Codespace terminal output and retry after correcting the build error."
       exit 1
     }
     set -a
@@ -378,17 +378,17 @@ case "$ACTION" in
     public_ports
     report_stage running verifying_beta_network "Verifying the canonical Beta genesis, protocol, signer set and approved bootstrap peers."
     if ! maybe_create_beta_node; then
-      report_stage failed beta_node_creation_failed "Core built, but the Beta node could not be provisioned. Inspect the Codespace deployment-agent log and Node Agent logs."
+      report_stage running beta_node_creation_failed_retryable "Core built, but the Beta node could not be provisioned. Inspect the Codespace deployment-agent log and Node Agent logs."
       exit 1
     fi
     STATE_FILE="$DATA_DIR/node/operator-state.json"
     if [ ! -s "$STATE_FILE" ]; then
-      report_stage failed node_state_missing "The Beta bootstrap finished without writing its node state. No node is reported as deployed."
+      report_stage running node_state_missing_retryable "The Beta bootstrap finished without writing its node state. No node is reported as deployed."
       exit 1
     fi
     NODE_RUNNING="$(node -e 'try { const s=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); if (s.desiredRunning && Number.isInteger(s.pid) && s.pid>1) process.stdout.write("yes"); } catch {}' "$STATE_FILE")"
     if [ "$NODE_RUNNING" != "yes" ]; then
-      report_stage failed node_not_running "The node identity was not left in a running state. Evechain will not mark this deployment as successful."
+      report_stage running node_not_running_retryable "The node identity was not left in a running state. Evechain will not mark this deployment as successful."
       exit 1
     fi
     if [ -f "$CONFIG_DIR/public-network-enabled" ]; then
