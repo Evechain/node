@@ -59,7 +59,7 @@ async function startCodespaceIfStopped(credential, codespace) {
   if (state === "shutdown") {
     return actOnGitHubCodespace(credential, "startSandbox", codespace.name);
   }
-  if (["available", "starting", "creating", "queued", "stopping"].includes(state)) return codespace;
+  if (["available", "starting", "creating", "provisioning", "queued", "stopping"].includes(state)) return codespace;
   throw Object.assign(
     new Error("GitHub reports this Codespace as " + (state || "unavailable") + ". Choose an available Evechain/node workspace."),
     { status: 409 }
