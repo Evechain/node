@@ -124,3 +124,34 @@ test("EVE Intelligence uses a restrained neutral visual system for search and op
   assert.match(styles, /eve-generation-preview/);
   assert.match(styles, /eve-error-field/);
 });
+
+test("Codespaces deployment details show a stage-aware roadmap with completed checkpoints", async () => {
+  const source = await fs.readFile(path.join(root, "app/components/deployment-center.tsx"), "utf8");
+
+  assert.match(source, /const CODESPACES_ROADMAP = \[/);
+  assert.match(source, /Deployment roadmap/);
+  assert.match(source, /completedRoadmapCount/);
+  assert.match(source, /complete \? CheckCircle2/);
+  assert.match(source, /codespacesStageLabel\(deployment\.stage \|\| ""\)/);
+  assert.doesNotMatch(source, /Current stage<\\/p><p[^>]*>\\{deployment\.stage/);
+
+  for (const stage of [
+    "waiting_for_agent",
+    "notebook_submitted",
+    "notebook_running",
+    "preparing_runtime",
+    "fetching_sources",
+    "building_core",
+    "exposing_network_ports",
+    "port_visibility_manual",
+    "verifying_beta_network",
+    "beta_trust_not_configured",
+    "creating_node_identity",
+    "node_process_started",
+    "waiting_for_peers",
+    "node_online_syncing"
+  ]) {
+    assert.ok(source.includes(stage), `Expected the deployment roadmap to recognize stage: ${stage}`);
+  }
+});
+
