@@ -24,7 +24,7 @@ test("Deploy workspace stays responsive and keeps operational details concise", 
   assert.match(source, /text-ellipsis|truncate/);
   assert.match(source, /Launch checks/);
   assert.match(source, /Recent deployments/);
-  assert.match(source, /Run a node on /);
+  assert.match(source, /function providerKind\(provider: Provider\)/);
   const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
   const directory = await fs.readFile(path.join(root, "app/components/free-vps-directory.tsx"), "utf8");
   assert.match(wizard, /ProviderSetupSteps/);
