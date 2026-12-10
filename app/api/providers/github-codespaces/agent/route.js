@@ -27,6 +27,20 @@ function validName(value) {
   return name;
 }
 
+function sanitizeDiagnostic(value, maximum = 10000) {
+  return String(value || "")
+    .replace(/\\u001B\\[[0-?]*[ -/]*[@-~]/g, "")
+    .replace(/gh[pousr]_[A-Za-z0-9_]{16,}/g, "[redacted GitHub token]")
+    .replace(/github_pat_[A-Za-z0-9_]{16,}/g, "[redacted GitHub token]")
+    .replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
+    .replace(/\\b(?:dtn_|sk-|xox[baprs]-)[A-Za-z0-9_-]{8,}\\b/g, "[redacted secret]")
+    .replace(/((?:EVECHAIN_|GITHUB_|GH_|DAYTONA_)?[A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|API_KEY)[A-Z0-9_]*\\s*=\\s*)[^\\s,;]+/gi, "$1[redacted]")
+    .replace(/([?&](?:token|key|secret|code)=)[^&\\s]+/gi, "$1[redacted]")
+    .replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/g, " ")
+    .trim()
+    .slice(-maximum);
+}
+
 async function verifyLinkedCodespace(env, accountId, codespaceName, { allowStarting = false } = {}) {
   const savedToken = await getProviderConnectionCredential(env.DB, env, accountId, "github-codespaces");
   // These independent GitHub reads run concurrently so a slow upstream
@@ -56,8 +70,12 @@ export async function POST(request) {
     if (!env.DB) throw fail("Evechain deployment storage is unavailable.", 503);
     await enforceRateLimit(request, env.DB, "github-codespaces-agent", 60);
     const length = Number(request.headers.get("content-length") || 0);
-    if (Number.isFinite(length) && length > 4096) throw fail("Agent request is too large.", 413);
-    const body = await request.json().catch(() => ({}));
+    if (Number.isFinite(length) && length > 18_000) throw fail("Agent request is too large.", 413);
+    const rawBody = await request.text();
+    if (new TextEncoder().encode(rawBody).byteLength > 18_000) throw fail("Agent request is too large.", 413);
+    let body = {};
+    try { body = JSON.parse(rawBody || "{}"); }
+    catch { throw fail("Agent request must be valid JSON.", 400); }
     const name = validName(body.codespaceName);
     const action = String(body.action || "");
     if (action !== "poll" && action !== "stage" && action !== "supervisor") {
@@ -97,11 +115,21 @@ export async function POST(request) {
       if (state === "setup_failed") {
         if (row.status === "queued" || row.status === "running") {
           const failureMessage = ("Codespaces runtime setup failed. " + message).slice(0, 500);
+          const diagnosticOutput = sanitizeDiagnostic(body.diagnosticOutput);
           await env.DB.prepare(
             "UPDATE evechain_codespaces_node_jobs SET status='failed',stage='runtime_setup_failed',message=?,updated_at=?," +
-            "supervisor_last_seen_at=?,supervisor_state=?,supervisor_message=? " +
+            "supervisor_last_seen_at=?,supervisor_state=?,supervisor_message=?," +
+            "diagnostic_output=CASE WHEN ?<>'' THEN ? ELSE diagnostic_output END," +
+            "diagnostic_source=CASE WHEN ?<>'' THEN ? ELSE diagnostic_source END," +
+            "diagnostic_updated_at=CASE WHEN ?<>'' THEN ? ELSE diagnostic_updated_at END " +
             "WHERE job_id=? AND status IN ('queued','running')"
-          ).bind(failureMessage, now, now, state, message, row.job_id).run();
+          ).bind(
+            failureMessage, now, now, state, message,
+            diagnosticOutput, diagnosticOutput,
+            diagnosticOutput, "codespaces-lifecycle",
+            diagnosticOutput, now,
+            row.job_id
+          ).run();
           return json({
             accepted: true,
             supervisor: true,
@@ -120,10 +148,20 @@ export async function POST(request) {
         return json({ accepted: true, supervisor: true, state, ignored: true, status: row.status });
       }
 
+      const diagnosticOutput = sanitizeDiagnostic(body.diagnosticOutput);
       await env.DB.prepare(
-        "UPDATE evechain_codespaces_node_jobs SET supervisor_last_seen_at=?,supervisor_state=?,supervisor_message=? " +
+        "UPDATE evechain_codespaces_node_jobs SET supervisor_last_seen_at=?,supervisor_state=?,supervisor_message=?," +
+        "diagnostic_output=CASE WHEN ?<>'' THEN ? ELSE diagnostic_output END," +
+        "diagnostic_source=CASE WHEN ?<>'' THEN ? ELSE diagnostic_source END," +
+        "diagnostic_updated_at=CASE WHEN ?<>'' THEN ? ELSE diagnostic_updated_at END " +
         "WHERE job_id=? AND codespace_name=? AND status IN ('queued','running','ready')"
-      ).bind(now, state, message, row.job_id, name).run();
+      ).bind(
+        now, state, message,
+        diagnosticOutput, diagnosticOutput,
+        diagnosticOutput, "codespaces-supervisor",
+        diagnosticOutput, now,
+        row.job_id, name
+      ).run();
       return json({ accepted: true, supervisor: true, state, updatedAt: now });
     }
 
@@ -238,15 +276,25 @@ export async function POST(request) {
     if (!allowedStatuses.has(status)) throw fail("Deployment status is invalid.");
     const stage = String(body.stage || "working").replace(/[^a-z0-9_-]/gi, "_").slice(0, 64);
     const message = String(body.message || "Evechain is processing the Codespaces deployment.")
-      .replace(/[\r\n\0]+/g, " ")
+      .replace(/[\\r\\n\\0]+/g, " ")
       .slice(0, 500);
+    const diagnosticOutput = sanitizeDiagnostic(body.diagnosticOutput);
     const now = Date.now();
     await env.DB.prepare(
       "UPDATE evechain_codespaces_node_jobs SET status=?,stage=?,message=?,updated_at=?,agent_last_seen_at=?, " +
       "stage_started_at=CASE WHEN stage<>? OR stage_started_at=0 THEN ? ELSE stage_started_at END, " +
-      "deploy_attempts=deploy_attempts + CASE WHEN ?='deployment_retry_wait' THEN 1 ELSE 0 END " +
+      "deploy_attempts=deploy_attempts + CASE WHEN ?='deployment_retry_wait' THEN 1 ELSE 0 END, " +
+      "diagnostic_output=CASE WHEN ?<>'' THEN ? ELSE diagnostic_output END, " +
+      "diagnostic_source=CASE WHEN ?<>'' THEN ? ELSE diagnostic_source END, " +
+      "diagnostic_updated_at=CASE WHEN ?<>'' THEN ? ELSE diagnostic_updated_at END " +
       "WHERE job_id=? AND status='running'"
-    ).bind(status, stage, message, now, now, stage, now, stage, jobId).run();
+    ).bind(
+      status, stage, message, now, now, stage, now, stage,
+      diagnosticOutput, diagnosticOutput,
+      diagnosticOutput, "codespaces-deployment-agent",
+      diagnosticOutput, now,
+      jobId
+    ).run();
     const latest = await env.DB.prepare(
       "SELECT deploy_attempts FROM evechain_codespaces_node_jobs WHERE job_id=? LIMIT 1"
     ).bind(jobId).first();
