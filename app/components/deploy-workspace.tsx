@@ -128,7 +128,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
     try {
       const [providerResponse, deploymentResponse, capabilityResponse] = await Promise.all([
         fetch("/api/providers", { cache: "no-store", headers: { accept: "application/json" } }),
-        fetch("/api/deployments?limit=10", { cache: "no-store", headers: { accept: "application/json" } }),
+        fetch("/api/deployments?limit=50", { cache: "no-store", headers: { accept: "application/json" } }),
         fetch("/api/deployment/capabilities", { cache: "no-store", headers: { accept: "application/json" } })
       ]);
       const [providerData, deploymentData, capabilityData] = await Promise.all([
@@ -144,7 +144,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
       if (nextDeployments.some(item => item.provider === "kaggle" && ["queued", "running", "ready"].includes(item.status))) {
         try {
           await fetch("/api/providers/kaggle/node", { cache: "no-store", headers: { accept: "application/json" } });
-          const refreshedResponse = await fetch("/api/deployments?limit=10", { cache: "no-store", headers: { accept: "application/json" } });
+          const refreshedResponse = await fetch("/api/deployments?limit=50", { cache: "no-store", headers: { accept: "application/json" } });
           const refreshedData = await refreshedResponse.json().catch(() => ({}));
           if (refreshedResponse.ok && Array.isArray(refreshedData.deployments)) {
             nextDeployments = refreshedData.deployments;
