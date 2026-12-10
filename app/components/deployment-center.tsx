@@ -48,6 +48,7 @@ type Deployment = {
   diagnosticOutput?: string;
   diagnosticSource?: string;
   diagnosticUpdatedAt?: number | null;
+  stageStartedAt?: number | null;
 };
 
 type ConnectedProvider = {
@@ -320,6 +321,41 @@ function codespacesRoadmapIndex(stage: string) {
   return CODESPACES_ROADMAP.findIndex(step => (step.stages as readonly string[]).includes(stage));
 }
 
+type RoadmapStep = {
+  id: string;
+  label: string;
+  description: string;
+  stages?: readonly string[];
+};
+
+function roadmapStepsFor(deployment: Deployment): readonly RoadmapStep[] {
+  if (deployment.deploymentType === "codespaces") return CODESPACES_ROADMAP;
+  if (deployment.deploymentType === "temporary_runtime") return TEMPORARY_RUNTIME_STEPS;
+  return NODE_STEPS;
+}
+
+function roadmapIndexFor(deployment: Deployment): number {
+  if (deployment.status === "ready") return roadmapStepsFor(deployment).length;
+  if (deployment.deploymentType === "codespaces") {
+    const index = codespacesRoadmapIndex(deployment.stage || "");
+    return index >= 0 ? index : isActive(deployment.status) ? 0 : -1;
+  }
+  if (deployment.deploymentType === "temporary_runtime") {
+    const index = TEMPORARY_RUNTIME_STAGE_INDEX[deployment.stage || ""];
+    if (typeof index === "number") return index;
+    if (deployment.status === "queued") return 0;
+    if (deployment.status === "running") return 2;
+    return -1;
+  }
+  const direct = stageIndex(deployment.status);
+  if (direct >= 0) return direct;
+  for (let index = (deployment.events || []).length - 1; index >= 0; index -= 1) {
+    const eventIndex = STAGE_INDEX.get(deployment.events[index].type);
+    if (eventIndex !== undefined) return eventIndex;
+  }
+  return isActive(deployment.status) ? 0 : -1;
+}
+
 const CODESPACES_ATTENTION_STAGES = new Set(["port_visibility_manual", "node_health_degraded"]);
 
 function csvCell(value: unknown) {
@@ -415,6 +451,7 @@ export default function DeploymentCenter() {
   const [providerFilter, setProviderFilter] = useState("all");
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [expandedDeployment, setExpandedDeployment] = useState<string | null>(null);
+  const [selectedRoadmapItem, setSelectedRoadmapItem] = useState<{ deploymentId: string; stepId: string } | null>(null);
   const [copiedValue, setCopiedValue] = useState("");
   const [selectedError, setSelectedError] = useState<{ title: string; message: string; context?: Record<string, unknown> } | null>(null);
   const requestRunning = useRef(false);
@@ -806,13 +843,19 @@ export default function DeploymentCenter() {
                           <StepIcon size={14} className={current && !issue && !attention ? "animate-spin" : ""}/>
                         </span>
                       </span>
-                      <div className={"min-w-0 flex-1 rounded-xl border px-3 py-2.5 " + cardTone}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRoadmapItem({ deploymentId: deployment.id, stepId: step.id })}
+                        aria-label={"Ask Eve about " + step.label}
+                        className={"min-w-0 flex-1 rounded-xl border px-3 py-2.5 text-left transition hover:border-blue-300 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 " + cardTone}
+                      >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className={"text-xs font-semibold " + (complete ? "text-slate-900" : current ? "text-slate-950" : "text-slate-600")}>{step.label}</p>
                           <span className={"shrink-0 text-[9px] font-bold uppercase tracking-[.08em] " + stateTone}>{stateLabel}</span>
                         </div>
                         <p className="mt-1 text-[10px] leading-5 text-slate-500">{step.description}</p>
-                      </div>
+                        <span className="mt-1.5 inline-flex items-center gap-1 text-[9px] font-semibold text-blue-700">Ask Eve about this step <ArrowRight size={10}/></span>
+                      </button>
                     </li>
                   );
                 })}
@@ -944,13 +987,19 @@ export default function DeploymentCenter() {
                   return (
                     <li key={step.id} className="flex items-start gap-3">
                       <span className={"mt-0.5 " + tone}><StepIcon size={14} className={current && !issue ? "animate-spin" : ""}/></span>
-                      <div className="min-w-0 flex-1">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRoadmapItem({ deploymentId: deployment.id, stepId: step.id })}
+                        aria-label={"Ask Eve about " + step.label}
+                        className="min-w-0 flex-1 rounded-xl px-2 py-1 text-left transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="text-[11px] font-semibold text-slate-800">{step.label}</p>
                           <span className={"text-[9px] font-semibold uppercase tracking-[.08em] " + tone}>{state}</span>
                         </div>
                         <p className="mt-0.5 text-[10px] leading-5 text-slate-500">{step.description}</p>
-                      </div>
+                        <span className="mt-1 inline-flex items-center gap-1 text-[9px] font-semibold text-blue-700">Ask Eve about this step <ArrowRight size={10}/></span>
+                      </button>
                     </li>
                   );
                 })}
@@ -1067,10 +1116,16 @@ export default function DeploymentCenter() {
                         <span className={"mt-0.5 " + (complete ? "text-emerald-600" : current ? "text-blue-700" : failed && currentIndex === index ? "text-rose-600" : "text-slate-300")}>
                           <Icon size={14} className={current ? "animate-spin" : ""}/>
                         </span>
-                        <span className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedRoadmapItem({ deploymentId: deployment.id, stepId: step.id })}
+                          aria-label={"Ask Eve about " + step.label}
+                          className="min-w-0 w-full flex-1 rounded-xl px-2 py-1 text-left transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                        >
                           <span className={"block text-[11px] font-semibold " + (complete || current ? "text-slate-900" : "text-slate-500")}>{step.label}</span>
                           <span className="mt-0.5 block text-[9px] font-medium uppercase tracking-[.08em] text-slate-400">{complete ? "Complete" : current ? "In progress" : failed && currentIndex === index ? "Failed" : "Waiting"}</span>
-                        </span>
+                          <span className="mt-1 block text-[9px] font-semibold text-blue-700">Ask Eve about this step →</span>
+                        </button>
                       </li>
                     );
                   })}
@@ -1191,6 +1246,149 @@ export default function DeploymentCenter() {
     );
   }
 
+  const selectedRoadmapDeployment = selectedRoadmapItem
+    ? deployments.find(item => item.id === selectedRoadmapItem.deploymentId) || null
+    : null;
+  const selectedRoadmapSteps = selectedRoadmapDeployment ? roadmapStepsFor(selectedRoadmapDeployment) : [];
+  const selectedRoadmapStep = selectedRoadmapSteps.find(step => step.id === selectedRoadmapItem?.stepId) || null;
+
+  function renderRoadmapInsight() {
+    if (!selectedRoadmapDeployment || !selectedRoadmapStep) {
+      return <p className="text-xs leading-6 text-slate-600">This deployment is no longer in the loaded account history. Refresh the deployment list to retrieve its latest state.</p>;
+    }
+
+    const deployment = selectedRoadmapDeployment;
+    const step = selectedRoadmapStep;
+    const selectedIndex = selectedRoadmapSteps.findIndex(item => item.id === step.id);
+    const currentIndex = roadmapIndexFor(deployment);
+    const complete = deployment.status === "ready" || (currentIndex >= 0 && currentIndex > selectedIndex);
+    const current = currentIndex === selectedIndex && isActive(deployment.status);
+    const failed = isFailed(deployment.status);
+    const blocked = isBlocked(deployment.status);
+    const issue = (failed || blocked) && (currentIndex === selectedIndex || currentIndex < 0);
+    const providerName = connectedProviders.find(item => item.id === deployment.provider)?.name ||
+      (deployment.provider === "github-codespaces" ? "GitHub Codespaces" :
+        deployment.provider === "daytona" ? "Daytona" :
+          deployment.provider === "kaggle" ? "Kaggle Compute" :
+            deployment.provider.replaceAll("-", " ").replace(/\b\w/g, letter => letter.toUpperCase()));
+    const events = [...(deployment.events || [])].sort((left, right) =>
+      new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()
+    );
+    const latestEvent = events[0] || null;
+    const latestReport = deployment.errorMessage || deployment.message || latestEvent?.message ||
+      "The deployment service has not sent a status message yet.";
+    const currentStage = deployment.deploymentType === "codespaces"
+      ? (deployment.stage ? codespacesStageLabel(deployment.stage) : displayStatus(deployment.status))
+      : deployment.deploymentType === "temporary_runtime"
+        ? (TEMPORARY_RUNTIME_STEPS[Math.max(0, currentIndex)]?.label || deployment.stage?.replaceAll("_", " ") || displayStatus(deployment.status))
+        : (NODE_STEPS[Math.max(0, currentIndex)]?.label || deployment.status.replaceAll("_", " "));
+    const matchingEvents = events.filter(event => {
+      if (deployment.deploymentType === "codespaces") return Boolean(step.stages?.includes(event.type));
+      if (deployment.deploymentType === "temporary_runtime") {
+        return TEMPORARY_RUNTIME_STAGE_INDEX[event.type] === selectedIndex;
+      }
+      return event.type === step.id;
+    });
+    const freshCodespacesOutput = deployment.deploymentType === "codespaces" &&
+      current &&
+      Boolean(deployment.diagnosticOutput) &&
+      Number(deployment.diagnosticUpdatedAt || 0) >= Number(deployment.stageStartedAt || 0);
+    const stepState = issue
+      ? (blocked ? "Blocked by the deployment service" : "Deployment reported a failure")
+      : complete
+        ? (deployment.status === "ready" ? "Deployment service reports ready" : "Passed — a later stage has been reported")
+        : current
+          ? (deployment.status === "queued" ? "Queued" : "Current reported stage")
+          : currentIndex >= 0 && selectedIndex > currentIndex
+            ? "Not started — the current report is earlier"
+            : "No step-level status has been reported";
+    const updateTime = deployment.updatedAt ? formatDate(deployment.updatedAt) : "Not reported";
+    const refreshDescription = autoRefresh && isActive(deployment.status)
+      ? "The deployment page refreshes account state every 15 seconds."
+      : "This panel is showing the latest saved report; automatic refresh is paused or the deployment is no longer active.";
+    const eventSource = deployment.deploymentType === "codespaces"
+      ? "GitHub Codespaces agent"
+      : deployment.deploymentType === "temporary_runtime"
+        ? "Temporary runtime callback"
+        : "Cloud bootstrap callback and provider lifecycle";
+
+    return (
+      <div className="mx-auto grid w-full max-w-[820px] gap-4">
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[9px] font-extrabold uppercase tracking-[.16em] text-slate-500">{providerName} · {deployment.id.slice(0, 12)}</span>
+            <span className={"rounded-full border px-2.5 py-1 text-[9px] font-bold " + (issue ? "border-rose-200 bg-rose-50 text-rose-800" : complete ? "border-emerald-200 bg-emerald-50 text-emerald-800" : current ? "border-blue-200 bg-blue-50 text-blue-800" : "border-slate-200 bg-slate-50 text-slate-600")}>{stepState}</span>
+          </div>
+          <h3 className="mt-3 text-base font-semibold tracking-tight text-slate-950 dark:text-white">{step.label}</h3>
+          <p className="mt-1 text-[11px] leading-5 text-slate-500">{step.description}</p>
+          <p className="mt-3 text-[9px] leading-5 text-slate-400">This is the planned purpose of the step, not a live activity claim. Live details below come from deployment reports.</p>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-[10px] font-bold uppercase tracking-[.13em] text-slate-500">Latest deployment telemetry</h3>
+            <span className="text-[9px] tabular-nums text-slate-400">{updateTime}</span>
+          </div>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950">
+              <p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Reported stage</p>
+              <p className="mt-1 text-[11px] font-semibold text-slate-900 dark:text-slate-100">{currentStage}</p>
+              <p className="mt-1 text-[9px] text-slate-500">{deployment.stage || deployment.status}</p>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950">
+              <p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Deployment status</p>
+              <p className="mt-1 text-[11px] font-semibold text-slate-900 dark:text-slate-100">{displayStatus(deployment.status)}</p>
+              <p className="mt-1 text-[9px] text-slate-500">{refreshDescription}</p>
+            </div>
+          </div>
+          <div className="mt-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+            <p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Latest report from {eventSource}</p>
+            <p className="mt-1 whitespace-pre-wrap break-words text-[11px] leading-6 text-slate-700 dark:text-slate-200">{latestReport}</p>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-[10px] font-bold uppercase tracking-[.13em] text-slate-500">Reports for this roadmap step</h3>
+            <span className="text-[9px] tabular-nums text-slate-400">{matchingEvents.length} recorded</span>
+          </div>
+          {matchingEvents.length ? (
+            <ol className="mt-3 space-y-3">
+              {matchingEvents.map((event, index) => (
+                <li key={event.type + "-" + event.createdAt + "-" + index} className="flex gap-3">
+                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-blue-500"/>
+                  <div className="min-w-0">
+                    <p className="whitespace-pre-wrap break-words text-[11px] leading-5 text-slate-700 dark:text-slate-200">{event.message}</p>
+                    <p className="mt-1 text-[9px] text-slate-400">{event.type.replaceAll("_", " ")} · {formatDate(event.createdAt)}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="mt-3 rounded-xl bg-slate-50 px-3 py-3 text-[11px] leading-5 text-slate-500 dark:bg-slate-950">No separate event has been recorded for this exact roadmap step. Eve will not infer progress from the step description.</p>
+          )}
+        </section>
+
+        {freshCodespacesOutput ? (
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-[10px] font-bold uppercase tracking-[.13em] text-slate-500">Recent process output · sanitized</h3>
+              <span className="text-[9px] text-slate-400">{deployment.diagnosticSource || "Codespaces process"} · {deployment.diagnosticUpdatedAt ? formatDate(new Date(deployment.diagnosticUpdatedAt).toISOString()) : "just received"}</span>
+            </div>
+            <pre className="mt-3 max-h-[32dvh] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-slate-950 p-3 font-mono text-[10px] leading-5 text-slate-200">{deployment.diagnosticOutput}</pre>
+            <p className="mt-2 text-[9px] leading-5 text-slate-400">The agent sends a recent tail of captured stdout/stderr with its authenticated heartbeat. It may include output from earlier steps in this same attempt. Secrets are redacted before storage.</p>
+          </section>
+        ) : null}
+
+        <p className="text-[9px] leading-5 text-slate-400">Eve Intelligence is displaying telemetry stored by Evechain. It does not generate package-installation, compiler or provider activity messages when the agent has not reported them.</p>
+      </div>
+    );
+  }
+
+  const roadmapInsightTitle = selectedRoadmapStep
+    ? "Eve · " + selectedRoadmapStep.label
+    : "Eve · Deployment telemetry";
+
   return (
     <>
       <OperationOverlay
@@ -1202,6 +1400,14 @@ export default function DeploymentCenter() {
         actionLabel={!selectedError && !failedPreflight && (error || historyError) ? "Retry" : undefined}
         onAction={() => void loadData(true)}
         onDismiss={() => setSelectedError(null)}
+      />
+      <OperationOverlay
+        status={selectedRoadmapItem ? "insight" : null}
+        title={roadmapInsightTitle}
+        message="Eve is displaying the latest deployment telemetry."
+        variant="intelligence"
+        content={renderRoadmapInsight()}
+        onDismiss={() => setSelectedRoadmapItem(null)}
       />
       <main id="main-content" className="mx-auto w-full max-w-[1580px] px-4 pb-16 pt-7 sm:px-7 lg:px-10 lg:pt-10">
         <header className="mb-6 flex items-center justify-between gap-3 border-b border-slate-200 pb-5">
