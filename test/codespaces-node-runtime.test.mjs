@@ -26,6 +26,9 @@ const temporaryCallback = await read("app/api/providers/temporary/node/callback/
 const kaggleNodeRoute = await read("app/api/providers/kaggle/node/route.js");
 const providerExtras = await read("lib/cloud-providers-extra.mjs");
 const deploymentsRoute = await read("app/api/deployments/route.js");
+const diagnosticsMigration = await read("migrations/0022_codespaces_failure_diagnostics.sql");
+const eveAssistRoute = await read("app/api/intelligence/assist/route.js");
+const deploymentCenter = await read("app/components/deployment-center.tsx");
 const githubCodespaces = await read("lib/github-codespaces.mjs");
 const manager = await read("app/components/github-codespaces-manager.tsx");
 const customWorker = await read("custom-worker.mjs");
@@ -203,6 +206,31 @@ test("temporary node deployments are unique per resource and retry key", () => {
   assert.match(temporaryConcurrencyMigration, /account_id, provider, resource_id/);
   assert.match(temporaryConcurrencyMigration, /temporary_runtime_node_jobs_request_key/);
   assert.match(temporaryConcurrencyMigration, /ADD COLUMN request_key TEXT/);
+});
+
+test("Eve diagnoses Codespaces failures from redacted terminal output without requiring terminal access", () => {
+  assert.match(deploymentAgent, /function sanitizeDiagnosticOutput/);
+  assert.match(deploymentAgent, /diagnosticOutput: sanitizeDiagnosticOutput/);
+  assert.match(deploymentAgent, /result\.output/);
+  assert.match(deploymentAgent, /\[stderr\]/);
+  assert.match(deploymentAgent, /\[stdout\]/);
+  assert.match(lifecycle, /function sanitizeOutput/);
+  assert.match(lifecycle, /diagnosticOutput/);
+  assert.match(agentRoute, /function sanitizeDiagnostic/);
+  assert.match(agentRoute, /diagnostic_output=CASE/);
+  assert.match(agentRoute, /codespaces-deployment-agent/);
+  assert.match(agentRoute, /codespaces-lifecycle/);
+  assert.match(deploymentsRoute, /diagnostic_output,diagnostic_source,diagnostic_updated_at/);
+  assert.match(deploymentsRoute, /diagnosticOutput: row\.diagnostic_output/);
+  assert.match(diagnosticsMigration, /ADD COLUMN diagnostic_output TEXT NOT NULL DEFAULT ''/);
+  assert.match(diagnosticsMigration, /ADD COLUMN diagnostic_source TEXT NOT NULL DEFAULT ''/);
+  assert.match(diagnosticsMigration, /ADD COLUMN diagnostic_updated_at INTEGER NOT NULL DEFAULT 0/);
+  assert.match(eveAssistRoute, /clean\(rawContext\.diagnosticOutput, 10_000\)/);
+  assert.match(eveAssistRoute, /CODESPACES TERMINAL DIAGNOSTIC/);
+  assert.match(eveAssistRoute, /Do not tell the user to open Codespaces/);
+  assert.match(deploymentCenter, /Ask Eve to diagnose this deployment failure/);
+  assert.match(deploymentCenter, /diagnosticOutput: deployment\.diagnosticOutput/);
+  assert.match(deploymentCenter, /insightContext=\{selectedError\?\.context\}/);
 });
 
 test("Codespaces node bootstrap never invents shared Beta trust material", () => {
