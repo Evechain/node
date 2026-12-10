@@ -421,6 +421,203 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
     return Boolean(price && (Number(price.monthly || 0) > 0 || Number(price.hourly || 0) > 0));
   });
 
+  const preflightContent = launchResult ? (
+    <div className="grid gap-4" aria-live="polite">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[9px] font-bold uppercase tracking-[.16em] text-blue-700 dark:text-blue-300">Preflight result</p>
+              <h2 className="mt-1 break-words text-base font-semibold text-slate-950 dark:text-white">{launchResult.providerName || launchResult.provider || "Provider"} · {launchResult.providerVerified ? "Verified" : "Review required"}</h2>
+              <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">{timeLabel(launchResult.checkedAt)}</p>
+            </div>
+            <span className={"inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-[10px] font-semibold " + (launchResult.providerVerified ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300")}>
+              {launchResult.providerVerified ? <CheckCircle2 size={12}/> : <CircleAlert size={12}/>}
+              {launchResult.providerVerified ? "Connected" : "Not verified"}
+            </span>
+          </div>
+          {launchResult.runtimeWarning ? <p className="mt-3 break-words rounded-lg bg-amber-50 px-3 py-2.5 text-[10px] leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">{launchResult.runtimeWarning}</p> : null}
+          {launchResult.runtimeKind && Array.isArray(launchResult.sandboxes) ? (
+            <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-950 dark:text-white">Choose a running environment</h3>
+                <p className="mt-1 text-[10px] leading-5 text-slate-500 dark:text-slate-400">
+                  {launchResult.runtimeKind === "daytona"
+                    ? "Evechain will build Core inside this Linux sandbox and start the node process there."
+                    : launchResult.runtimeKind === "github-codespaces"
+                      ? "Evechain will reuse the selected Evechain/node Codespace and its startup agent. No second Codespace will be created."
+                      : "Evechain will create a new private script notebook in your Kaggle account and run the temporary Core process there."}
+                </p>
+              </div>
+              {launchResult.sandboxes.length ? (
+                <label className="grid gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  {launchResult.runtimeKind === "daytona" ? "Daytona sandbox" : launchResult.runtimeKind === "github-codespaces" ? "GitHub Codespace" : "Kaggle runner"}
+                  <select value={selectedRuntimeId} onChange={event => setSelectedRuntimeId(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                    {launchResult.sandboxes.map((sandbox: any) => (
+                      <option key={sandbox.id || sandbox.name} value={sandbox.id || sandbox.name}>
+                        {(sandbox.displayName || sandbox.name || sandbox.id) + " · " + String(sandbox.status || "available")}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
+                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">No eligible runtime found</p>
+                  <p className="mt-1 text-[10px] leading-5 text-slate-600 dark:text-slate-300">
+                    {launchResult.runtimeKind === "daytona"
+                      ? "Create a Linux sandbox in Daytona, then refresh this list."
+                      : launchResult.runtimeKind === "github-codespaces"
+                        ? "Create one Codespace from Evechain/node on main, then refresh this list."
+                        : "Evechain will create this private notebook automatically when you deploy."}
+                  </p>
+                  <a href={launchResult.runtimeKind === "daytona" ? "https://app.daytona.io" : launchResult.runtimeKind === "github-codespaces" ? "https://github.com/codespaces" : "https://www.kaggle.com/code"} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-[10px] font-semibold text-blue-700 underline underline-offset-2 dark:text-blue-300">Open provider <ExternalLink size={11}/></a>
+                </div>
+              )}
+              {["daytona", "kaggle"].includes(launchResult.runtimeKind) ? (
+                <label className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+                  <input type="checkbox" checked={billingAcknowledged} onChange={event => setBillingAcknowledged(event.target.checked)} className="mt-1 size-4 shrink-0 accent-blue-700"/>
+                  <span>{launchResult.runtimeKind === "daytona"
+                    ? "I approve using this Daytona sandbox and understand its compute, storage and network usage may be billed by Daytona."
+                    : "I approve creating and running a private Kaggle script notebook and understand Kaggle usage quotas and session limits apply."}</span>
+                </label>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => void createDeployment()}
+                disabled={
+                  !selectedRuntimeId ||
+                  creatingDeployment ||
+                  (["daytona", "kaggle"].includes(launchResult.runtimeKind) && !billingAcknowledged) ||
+                  Boolean(launchResult.job && ["queued", "running", "ready"].includes(String(launchResult.job.status)))
+                }
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {creatingDeployment || (launchResult.job && ["queued", "running"].includes(String(launchResult.job.status)))
+                  ? <LoaderCircle size={14} className="animate-spin"/>
+                  : <Zap size={14}/>}
+                {creatingDeployment
+                  ? "Starting node…"
+                  : launchResult.job && ["queued", "running", "ready"].includes(String(launchResult.job.status))
+                    ? launchResult.job.status === "ready" ? "Node is running" : "Deployment already active"
+                    : "Deploy node on " + (launchResult.runtimeKind === "daytona" ? "Daytona" : launchResult.runtimeKind === "github-codespaces" ? "GitHub Codespaces" : "Kaggle Compute")}
+              </button>
+            </div>
+          ) : null}
+          {Array.isArray(launchResult.plans) && launchResult.createAllowed === true && !launchResult.deployment ? (
+            <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-950 dark:text-white">Choose your server</h3>
+                <p className="mt-1 text-[10px] leading-5 text-slate-500 dark:text-slate-400">The machine is created in your own provider account. Evechain charges no hosting fee; the provider bills you directly.</p>
+              </div>
+              <label className="grid gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Region
+                <select value={selectedRegion} onChange={event => setSelectedRegion(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                  {selectableRegions.map((region: any) => <option key={region.id} value={region.id}>{region.name || region.id}</option>)}
+                </select>
+              </label>
+              <label className="grid gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Machine
+                <select value={selectedPlan} onChange={event => {
+                  const nextPlan = (launchResult.plans || []).find((plan: any) => String(plan.id) === event.target.value);
+                  setSelectedPlan(event.target.value);
+                  const nextRegion = (launchResult.regions || []).find((region: any) => {
+                    const price = nextPlan?.priceByRegion?.[region.id];
+                    return !nextPlan?.priceByRegion || Boolean(price && (Number(price.monthly || 0) > 0 || Number(price.hourly || 0) > 0));
+                  });
+                  if (nextRegion) setSelectedRegion(String(nextRegion.id));
+                }} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                  {(launchResult.plans || []).map((plan: any) => (
+                    <option key={plan.id} value={plan.id}>
+                      {plan.name} · {plan.vcpus} vCPU · {plan.memoryGb} GB RAM · {plan.diskGb} GB · {plan.monthly ? plan.priceCurrency + " " + plan.monthly + "/mo" : plan.priceCurrency + " " + plan.hourly + "/hr"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {selectedMachine ? (
+                <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs text-slate-500 dark:text-slate-400">Provider estimate</span>
+                    {selectedMachineHasPrice ? (
+                      <strong className="text-sm font-semibold text-slate-950 dark:text-white">
+                        {selectedMachine.priceCurrency} {selectedRegionRate.monthly || selectedRegionRate.hourly}
+                        <span className="ml-1 text-[10px] font-normal text-slate-500 dark:text-slate-400">{selectedRegionRate.monthly ? "/month" : "/hour"}</span>
+                      </strong>
+                    ) : (
+                      <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">No price in this region</span>
+                    )}
+                  </div>
+                  <p className="mt-2 text-[10px] leading-5 text-slate-500 dark:text-slate-400">Estimate excludes any separate bandwidth, public IP, storage, backup, tax or usage charges not included in the provider catalogue.</p>
+                </div>
+              ) : null}
+              <label className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+                <input type="checkbox" checked={billingAcknowledged} onChange={event => setBillingAcknowledged(event.target.checked)} className="mt-1 size-4 shrink-0 accent-blue-700"/>
+                <span>I approve creating this server in my provider account and understand the provider may bill for compute, IP addresses, storage, bandwidth and taxes.</span>
+              </label>
+              <button type="button" onClick={() => void createDeployment()} disabled={!billingAcknowledged || !selectedRegion || !selectedPlan || !selectedMachineHasPrice || creatingDeployment} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
+                {creatingDeployment ? <LoaderCircle size={14} className="animate-spin"/> : <Zap size={14}/>}
+                {creatingDeployment ? "Creating server…" : "Confirm and create server"}
+              </button>
+              {launchResult.betaBootstrapReady !== true ? <p className="text-[10px] leading-5 text-amber-800 dark:text-amber-300">The VM and Node Agent will be installed, but this deployment cannot start a shared Beta node until Evechain publishes the canonical Beta trust package.</p> : null}
+            </div>
+          ) : null}
+          {launchResult.job ? (
+            <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-slate-950 dark:text-white">Temporary deployment accepted</h3>
+                <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-800 dark:bg-blue-950/40 dark:text-blue-300">{String(launchResult.job.status || "queued").replaceAll("_", " ")}</span>
+              </div>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">Deployment ID · {launchResult.job.id}</p>
+              {launchResult.job.stage ? <p className="text-[10px] text-slate-600 dark:text-slate-300">Stage · {String(launchResult.job.stage).replaceAll("_", " ")}</p> : null}
+              {launchResult.job.message ? <p className="text-xs leading-5 text-slate-700 dark:text-slate-200">{launchResult.job.message}</p> : null}
+              <button type="button" onClick={() => void loadWorkspace(true)} className="mt-1 inline-flex min-h-9 items-center gap-2 justify-self-start rounded-lg border border-slate-200 px-3 text-[10px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
+                <RefreshCw size={12}/> Refresh deployment status
+              </button>
+            </div>
+          ) : null}
+          {launchResult.deployment ? (
+            <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-slate-950 dark:text-white">Deployment accepted</h3>
+                <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-800 dark:bg-blue-950/40 dark:text-blue-300">Provisioning</span>
+              </div>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">Deployment ID · {launchResult.deployment.id}</p>
+              {launchResult.publicIpv4 ? <p className="break-all text-xs text-slate-700 dark:text-slate-200">Public IPv4 · {launchResult.publicIpv4}</p> : null}
+              {launchResult.nodeAgentUrl ? <a href={launchResult.nodeAgentUrl + "/api/healthz"} target="_blank" rel="noreferrer" className="break-all text-xs font-semibold text-blue-700 underline underline-offset-2 dark:text-blue-300">Open Node Agent health · {launchResult.nodeAgentUrl}/api/healthz</a> : <p className="text-xs text-slate-500 dark:text-slate-400">The provider is assigning a public IP address.</p>}
+              {adminSetupToken ? (
+                <div className="mt-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                  <p className="text-xs font-semibold text-slate-900 dark:text-white">One-time administrator setup token</p>
+                  <code className="mt-2 block break-all rounded-lg bg-slate-50 p-2 text-[11px] text-slate-800 dark:bg-slate-950 dark:text-slate-200">{adminSetupToken}</code>
+                  <button type="button" onClick={() => void navigator.clipboard?.writeText(adminSetupToken)} className="mt-2 min-h-9 rounded-lg border border-slate-200 px-3 text-[10px] font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">Copy token</button>
+                  <p className="mt-2 text-[10px] leading-5 text-slate-500 dark:text-slate-400">Save this token now. It is shown only in this response and is required to create the first Node Agent administrator.</p>
+                </div>
+              ) : null}
+              {launchResult.activationMessage ? <p className="rounded-lg bg-amber-50 p-3 text-[10px] leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">{launchResult.activationMessage}</p> : null}
+            </div>
+          ) : null}
+          {Array.isArray(launchResult.checks) ? (
+            <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-2">
+              {launchResult.checks.map((check: NonNullable<LaunchResult["checks"]>[number]) => (
+                <div key={check.id} className="flex min-w-0 items-start gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                  <StatusMark ready={check.ready}/>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">{check.label}</p>
+                    <p className="mt-0.5 break-words text-[10px] leading-4 text-slate-500 dark:text-slate-400">{check.message}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {launchResult.hardwareSuitabilityEnforced === false ? <p className="mt-3 text-[10px] text-slate-500 dark:text-slate-400">Machine suitability remains your decision.</p> : null}
+          {launchResult.noServerCreated === true && launchResult.chargesIncurred === false ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-[10px] font-semibold text-slate-700 dark:border-slate-800 dark:text-slate-300">
+              <ShieldCheck size={14} className="text-emerald-600"/>
+              No server created. No charges from this check.
+            </div>
+          ) : null}
+        
+    </div>
+  ) : null;
+
+
+
   if (initialProvider) {
     return (
       <div className="mx-auto w-full max-w-[1440px] px-4 pb-10 pt-5 sm:px-7 sm:pt-7 lg:px-10">
@@ -448,15 +645,40 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
   return (
     <>
       <OperationOverlay
-        status={creatingDeployment || checkingProvider ? "running" : launchError || launchResultError || error ? "error" : null}
-        title={creatingDeployment ? "Creating your node server" : checkingProvider ? "Checking provider readiness" : launchError || launchResultError ? "Provider check needs attention" : "Live data unavailable"}
-        message={creatingDeployment
-          ? "I've sent the server request to your connected provider and I'm waiting for its response."
-          : checkingProvider
-            ? "I'm checking account access, available regions, machine plans and node launch requirements."
-            : launchError || launchResultError || error}
+        status={
+          creatingDeployment || checkingProvider
+            ? "running"
+            : launchError || launchResultError || error
+              ? "error"
+              : launchResult
+                ? "preflight"
+                : null
+        }
+        title={
+          creatingDeployment
+            ? "Creating your node server"
+            : checkingProvider
+              ? "Checking provider readiness"
+              : launchError || launchResultError
+                ? "Provider check needs attention"
+                : launchResult
+                  ? launchResult.job || launchResult.deployment
+                    ? "Deployment started"
+                    : (launchResult.providerName || launchResult.provider || "Provider") + " · Preflight result"
+                  : "Live data unavailable"
+        }
+        message={
+          creatingDeployment
+            ? "I've sent the server request to your connected provider and I'm waiting for its response."
+            : checkingProvider
+              ? "I'm checking account access, available regions, machine plans and node launch requirements."
+              : launchError || launchResultError || error
+        }
+        content={preflightContent}
+        variant={launchResult ? "intelligence" : "standard"}
         onDismiss={() => {
-          if (launchError) setLaunchError("");
+          if (launchResult) setLaunchResult(null);
+          else if (launchError) setLaunchError("");
           else if (launchResultError) setLaunchResult(current => current ? { ...current, error: "" } : current);
           else if (error) setError("");
         }}
@@ -658,199 +880,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
         </aside>
       </div>
 
-      {launchResult ? (
-        <section className="mt-4 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5" aria-live="polite">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[9px] font-bold uppercase tracking-[.16em] text-blue-700 dark:text-blue-300">Preflight result</p>
-              <h2 className="mt-1 break-words text-base font-semibold text-slate-950 dark:text-white">{launchResult.providerName || launchResult.provider || "Provider"} · {launchResult.providerVerified ? "Verified" : "Review required"}</h2>
-              <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">{timeLabel(launchResult.checkedAt)}</p>
-            </div>
-            <span className={"inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-[10px] font-semibold " + (launchResult.providerVerified ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300")}>
-              {launchResult.providerVerified ? <CheckCircle2 size={12}/> : <CircleAlert size={12}/>}
-              {launchResult.providerVerified ? "Connected" : "Not verified"}
-            </span>
-          </div>
-          {launchResult.runtimeWarning ? <p className="mt-3 break-words rounded-lg bg-amber-50 px-3 py-2.5 text-[10px] leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">{launchResult.runtimeWarning}</p> : null}
-          {launchResult.runtimeKind && Array.isArray(launchResult.sandboxes) ? (
-            <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 dark:border-slate-800">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-950 dark:text-white">Choose a running environment</h3>
-                <p className="mt-1 text-[10px] leading-5 text-slate-500 dark:text-slate-400">
-                  {launchResult.runtimeKind === "daytona"
-                    ? "Evechain will build Core inside this Linux sandbox and start the node process there."
-                    : launchResult.runtimeKind === "github-codespaces"
-                      ? "Evechain will reuse the selected Evechain/node Codespace and its startup agent. No second Codespace will be created."
-                      : "Evechain will create a new private script notebook in your Kaggle account and run the temporary Core process there."}
-                </p>
-              </div>
-              {launchResult.sandboxes.length ? (
-                <label className="grid gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  {launchResult.runtimeKind === "daytona" ? "Daytona sandbox" : launchResult.runtimeKind === "github-codespaces" ? "GitHub Codespace" : "Kaggle runner"}
-                  <select value={selectedRuntimeId} onChange={event => setSelectedRuntimeId(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
-                    {launchResult.sandboxes.map((sandbox: any) => (
-                      <option key={sandbox.id || sandbox.name} value={sandbox.id || sandbox.name}>
-                        {(sandbox.displayName || sandbox.name || sandbox.id) + " · " + String(sandbox.status || "available")}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
-                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">No eligible runtime found</p>
-                  <p className="mt-1 text-[10px] leading-5 text-slate-600 dark:text-slate-300">
-                    {launchResult.runtimeKind === "daytona"
-                      ? "Create a Linux sandbox in Daytona, then refresh this list."
-                      : launchResult.runtimeKind === "github-codespaces"
-                        ? "Create one Codespace from Evechain/node on main, then refresh this list."
-                        : "Evechain will create this private notebook automatically when you deploy."}
-                  </p>
-                  <a href={launchResult.runtimeKind === "daytona" ? "https://app.daytona.io" : launchResult.runtimeKind === "github-codespaces" ? "https://github.com/codespaces" : "https://www.kaggle.com/code"} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-[10px] font-semibold text-blue-700 underline underline-offset-2 dark:text-blue-300">Open provider <ExternalLink size={11}/></a>
-                </div>
-              )}
-              {["daytona", "kaggle"].includes(launchResult.runtimeKind) ? (
-                <label className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
-                  <input type="checkbox" checked={billingAcknowledged} onChange={event => setBillingAcknowledged(event.target.checked)} className="mt-1 size-4 shrink-0 accent-blue-700"/>
-                  <span>{launchResult.runtimeKind === "daytona"
-                    ? "I approve using this Daytona sandbox and understand its compute, storage and network usage may be billed by Daytona."
-                    : "I approve creating and running a private Kaggle script notebook and understand Kaggle usage quotas and session limits apply."}</span>
-                </label>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => void createDeployment()}
-                disabled={
-                  !selectedRuntimeId ||
-                  creatingDeployment ||
-                  (["daytona", "kaggle"].includes(launchResult.runtimeKind) && !billingAcknowledged) ||
-                  Boolean(launchResult.job && ["queued", "running", "ready"].includes(String(launchResult.job.status)))
-                }
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {creatingDeployment || (launchResult.job && ["queued", "running"].includes(String(launchResult.job.status)))
-                  ? <LoaderCircle size={14} className="animate-spin"/>
-                  : <Zap size={14}/>}
-                {creatingDeployment
-                  ? "Starting node…"
-                  : launchResult.job && ["queued", "running", "ready"].includes(String(launchResult.job.status))
-                    ? launchResult.job.status === "ready" ? "Node is running" : "Deployment already active"
-                    : "Deploy node on " + (launchResult.runtimeKind === "daytona" ? "Daytona" : launchResult.runtimeKind === "github-codespaces" ? "GitHub Codespaces" : "Kaggle Compute")}
-              </button>
-            </div>
-          ) : null}
-          {Array.isArray(launchResult.plans) && launchResult.createAllowed === true && !launchResult.deployment ? (
-            <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 dark:border-slate-800">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-950 dark:text-white">Choose your server</h3>
-                <p className="mt-1 text-[10px] leading-5 text-slate-500 dark:text-slate-400">The machine is created in your own provider account. Evechain charges no hosting fee; the provider bills you directly.</p>
-              </div>
-              <label className="grid gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                Region
-                <select value={selectedRegion} onChange={event => setSelectedRegion(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
-                  {selectableRegions.map((region: any) => <option key={region.id} value={region.id}>{region.name || region.id}</option>)}
-                </select>
-              </label>
-              <label className="grid gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                Machine
-                <select value={selectedPlan} onChange={event => {
-                  const nextPlan = (launchResult.plans || []).find((plan: any) => String(plan.id) === event.target.value);
-                  setSelectedPlan(event.target.value);
-                  const nextRegion = (launchResult.regions || []).find((region: any) => {
-                    const price = nextPlan?.priceByRegion?.[region.id];
-                    return !nextPlan?.priceByRegion || Boolean(price && (Number(price.monthly || 0) > 0 || Number(price.hourly || 0) > 0));
-                  });
-                  if (nextRegion) setSelectedRegion(String(nextRegion.id));
-                }} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
-                  {(launchResult.plans || []).map((plan: any) => (
-                    <option key={plan.id} value={plan.id}>
-                      {plan.name} · {plan.vcpus} vCPU · {plan.memoryGb} GB RAM · {plan.diskGb} GB · {plan.monthly ? plan.priceCurrency + " " + plan.monthly + "/mo" : plan.priceCurrency + " " + plan.hourly + "/hr"}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {selectedMachine ? (
-                <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-xs text-slate-500 dark:text-slate-400">Provider estimate</span>
-                    {selectedMachineHasPrice ? (
-                      <strong className="text-sm font-semibold text-slate-950 dark:text-white">
-                        {selectedMachine.priceCurrency} {selectedRegionRate.monthly || selectedRegionRate.hourly}
-                        <span className="ml-1 text-[10px] font-normal text-slate-500 dark:text-slate-400">{selectedRegionRate.monthly ? "/month" : "/hour"}</span>
-                      </strong>
-                    ) : (
-                      <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">No price in this region</span>
-                    )}
-                  </div>
-                  <p className="mt-2 text-[10px] leading-5 text-slate-500 dark:text-slate-400">Estimate excludes any separate bandwidth, public IP, storage, backup, tax or usage charges not included in the provider catalogue.</p>
-                </div>
-              ) : null}
-              <label className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
-                <input type="checkbox" checked={billingAcknowledged} onChange={event => setBillingAcknowledged(event.target.checked)} className="mt-1 size-4 shrink-0 accent-blue-700"/>
-                <span>I approve creating this server in my provider account and understand the provider may bill for compute, IP addresses, storage, bandwidth and taxes.</span>
-              </label>
-              <button type="button" onClick={() => void createDeployment()} disabled={!billingAcknowledged || !selectedRegion || !selectedPlan || !selectedMachineHasPrice || creatingDeployment} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
-                {creatingDeployment ? <LoaderCircle size={14} className="animate-spin"/> : <Zap size={14}/>}
-                {creatingDeployment ? "Creating server…" : "Confirm and create server"}
-              </button>
-              {launchResult.betaBootstrapReady !== true ? <p className="text-[10px] leading-5 text-amber-800 dark:text-amber-300">The VM and Node Agent will be installed, but this deployment cannot start a shared Beta node until Evechain publishes the canonical Beta trust package.</p> : null}
-            </div>
-          ) : null}
-          {launchResult.job ? (
-            <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-slate-950 dark:text-white">Temporary deployment accepted</h3>
-                <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-800 dark:bg-blue-950/40 dark:text-blue-300">{String(launchResult.job.status || "queued").replaceAll("_", " ")}</span>
-              </div>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400">Deployment ID · {launchResult.job.id}</p>
-              {launchResult.job.stage ? <p className="text-[10px] text-slate-600 dark:text-slate-300">Stage · {String(launchResult.job.stage).replaceAll("_", " ")}</p> : null}
-              {launchResult.job.message ? <p className="text-xs leading-5 text-slate-700 dark:text-slate-200">{launchResult.job.message}</p> : null}
-              <button type="button" onClick={() => void loadWorkspace(true)} className="mt-1 inline-flex min-h-9 items-center gap-2 justify-self-start rounded-lg border border-slate-200 px-3 text-[10px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
-                <RefreshCw size={12}/> Refresh deployment status
-              </button>
-            </div>
-          ) : null}
-          {launchResult.deployment ? (
-            <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-slate-950 dark:text-white">Deployment accepted</h3>
-                <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-800 dark:bg-blue-950/40 dark:text-blue-300">Provisioning</span>
-              </div>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400">Deployment ID · {launchResult.deployment.id}</p>
-              {launchResult.publicIpv4 ? <p className="break-all text-xs text-slate-700 dark:text-slate-200">Public IPv4 · {launchResult.publicIpv4}</p> : null}
-              {launchResult.nodeAgentUrl ? <a href={launchResult.nodeAgentUrl + "/api/healthz"} target="_blank" rel="noreferrer" className="break-all text-xs font-semibold text-blue-700 underline underline-offset-2 dark:text-blue-300">Open Node Agent health · {launchResult.nodeAgentUrl}/api/healthz</a> : <p className="text-xs text-slate-500 dark:text-slate-400">The provider is assigning a public IP address.</p>}
-              {adminSetupToken ? (
-                <div className="mt-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                  <p className="text-xs font-semibold text-slate-900 dark:text-white">One-time administrator setup token</p>
-                  <code className="mt-2 block break-all rounded-lg bg-slate-50 p-2 text-[11px] text-slate-800 dark:bg-slate-950 dark:text-slate-200">{adminSetupToken}</code>
-                  <button type="button" onClick={() => void navigator.clipboard?.writeText(adminSetupToken)} className="mt-2 min-h-9 rounded-lg border border-slate-200 px-3 text-[10px] font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">Copy token</button>
-                  <p className="mt-2 text-[10px] leading-5 text-slate-500 dark:text-slate-400">Save this token now. It is shown only in this response and is required to create the first Node Agent administrator.</p>
-                </div>
-              ) : null}
-              {launchResult.activationMessage ? <p className="rounded-lg bg-amber-50 p-3 text-[10px] leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">{launchResult.activationMessage}</p> : null}
-            </div>
-          ) : null}
-          {Array.isArray(launchResult.checks) ? (
-            <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-2">
-              {launchResult.checks.map((check: NonNullable<LaunchResult["checks"]>[number]) => (
-                <div key={check.id} className="flex min-w-0 items-start gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                  <StatusMark ready={check.ready}/>
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">{check.label}</p>
-                    <p className="mt-0.5 break-words text-[10px] leading-4 text-slate-500 dark:text-slate-400">{check.message}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : null}
-          {launchResult.hardwareSuitabilityEnforced === false ? <p className="mt-3 text-[10px] text-slate-500 dark:text-slate-400">Machine suitability remains your decision.</p> : null}
-          {launchResult.noServerCreated === true && launchResult.chargesIncurred === false ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-[10px] font-semibold text-slate-700 dark:border-slate-800 dark:text-slate-300">
-              <ShieldCheck size={14} className="text-emerald-600"/>
-              No server created. No charges from this check.
-            </div>
-          ) : null}
-        </section>
-      ) : null}
+
 
       <footer className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-[9px] text-slate-400 dark:border-slate-800">
         <span>{updatedAt ? "Updated " + timeLabel(updatedAt) : "Waiting for live data"}</span>
