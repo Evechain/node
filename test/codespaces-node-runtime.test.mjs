@@ -143,6 +143,8 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(recoveryModule, /temporary_runtime_node_jobs runtime/);
   assert.match(recoveryModule, /monitorKaggleRuntimeJobs/);
   assert.match(recoveryModule, /monitorKaggleRuntimeJobs/);
+  assert.match(recoveryModule, /WHERE job_id=\? AND provider='kaggle' LIMIT 1/);
+  assert.doesNotMatch(recoveryModule, /Another Kaggle node runner is already active for this account/);
   assert.match(recoveryModule, /"sessionStatus", row\.resource_id/);
   assert.match(recoveryModule, /"COMPLETE", "ERROR", "CANCEL_REQUESTED", "CANCEL_ACKNOWLEDGED"/);
   assert.match(recoveryModule, /kaggleMonitoring\.checked/);
