@@ -536,7 +536,12 @@ export async function POST(request) {
           "SELECT account_id FROM temporary_runtime_node_jobs WHERE job_id=? AND provider='kaggle' LIMIT 1"
         ).bind(jobId).first().catch(() => null);
         const row = ownerRow?.account_id ? await getJob(env.DB, ownerRow.account_id, jobId) : null;
-        return json({ accepted: true, waitingForCompute: true, error: message, job: presentJob(row) }, 202);
+        return json({
+          accepted: true,
+          waitingForCompute: true,
+          message: "Kaggle's only batch CPU session slot is occupied. Eve has queued this deployment and will retry automatically when capacity is released.",
+          job: presentJob(row)
+        }, 202);
       }
     }
     return json({ accepted: false, error: message }, error.status || 422);
