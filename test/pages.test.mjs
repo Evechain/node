@@ -143,8 +143,8 @@ test("operator console uses the account control plane and keeps Agent credential
   assert.match(component, /Overview/);
   assert.match(component, /Node operations/);
   assert.match(component, /activeTab === "deployments"/);
-  assert.match(component, /setActiveTab\\("nodes"\\)/);
-  assert.match(component, /setActiveTab\\("deployments"\\)/);
+  assert.match(component, /setActiveTab\("nodes"\)/);
+  assert.match(component, /setActiveTab\("deployments"\)/);
   assert.match(component, /runtimeFilter/);
   assert.match(component, /sortMode/);
   assert.match(component, /Pause updates/);
