@@ -63,6 +63,8 @@ test("Kaggle respects its single batch CPU session and waits before retrying", a
   assert.match(provider, /GetKernelSessionStatus/);
   assert.match(provider, /kaggleBatchSlotError/);
   assert.match(provider, /KAGGLE_BATCH_CPU_SLOT_BUSY/);
+  assert.match(provider, /const capacity = await listKaggleActiveSessions/);
+  assert.match(provider, /KernelsApiService\\/SaveKernel/);
   assert.ok(providerCore.includes('"listActiveSessions"'));
   assert.match(route, /stage='kaggle_compute_quota'/);
   assert.match(route, /listActiveSessions/);
