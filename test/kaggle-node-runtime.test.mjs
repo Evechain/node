@@ -22,7 +22,7 @@ test("Kaggle node runner retries transient DNS failures and reports network wait
   assert.match(route, /network_unavailable/);
   assert.ok(route.includes("open_with_network_retry(CONFIG['EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL']"));
   assert.ok(provider.includes("enableInternet: true"));
-  assert.ok(route.includes('const TEMPORARY_BOOTSTRAP_COMMIT = "4b49d0365f77914a00f7e5b2deec8f025efda62d"'));
+  assert.ok(route.includes('const TEMPORARY_BOOTSTRAP_COMMIT = "10534eb4b2072b9443c070ffd269b3c88b6da921"'));
   const bootstrap = await read("scripts/bootstrap-daytona-node.sh");
   assert.ok(bootstrap.includes("NETWORK_RETRY_ATTEMPTS=10"));
   assert.ok(bootstrap.includes('retry_network "download Rustup installer"'));
