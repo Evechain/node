@@ -328,7 +328,7 @@ export async function GET(request) {
         "FROM evechain_codespaces_node_jobs WHERE account_id=? ORDER BY created_at DESC LIMIT ?"
       ).bind(account.id, limit).all().catch(error => {
         const message = error instanceof Error ? error.message : String(error || "");
-        if (/no such table:\\s*evechain_codespaces_node_jobs/i.test(message)) return { results: [] };
+        if (/no such table:\s*evechain_codespaces_node_jobs/i.test(message)) return { results: [] };
         throw error;
       }),
       env.DB.prepare(
@@ -336,7 +336,7 @@ export async function GET(request) {
         "FROM temporary_runtime_node_jobs WHERE account_id=? ORDER BY created_at DESC LIMIT ?"
       ).bind(account.id, limit).all().catch(error => {
         const message = error instanceof Error ? error.message : String(error || "");
-        if (/no such table:\\s*temporary_runtime_node_jobs/i.test(message)) return { results: [] };
+        if (/no such table:\s*temporary_runtime_node_jobs/i.test(message)) return { results: [] };
         throw error;
       })
     ]);
