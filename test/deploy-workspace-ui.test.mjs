@@ -24,6 +24,13 @@ test("Deploy workspace stays responsive and keeps operational details concise", 
   assert.match(source, /text-ellipsis|truncate/);
   assert.match(source, /Launch checks/);
   assert.match(source, /Recent deployments/);
+  assert.match(source, /Deployments in progress/);
+  assert.match(source, /activeDeploymentItems\.map/);
+  assert.match(source, /function isDeploymentInProgress\(item: Deployment\)/);
+  assert.match(source, /Deploy another/);
+  assert.doesNotMatch(source, /Boolean\(activeDeployment\)/);
+  assert.match(source, /alreadyActive/);
+  assert.match(source, /requestKey/);
   assert.match(source, /function providerKind\(provider: Provider\)/);
   const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
   const directory = await fs.readFile(path.join(root, "app/components/free-vps-directory.tsx"), "utf8");
