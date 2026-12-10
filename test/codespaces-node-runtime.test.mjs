@@ -66,7 +66,7 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(deploymentAgent, /MAX_DEPLOY_ATTEMPTS = 3/);
   assert.match(deploymentAgent, /STAGE_TIMEOUTS/);
   assert.match(deploymentAgent, /deployment_retry_wait/);
-  assert.match(deploymentAgent, /AbortSignal\.timeout\(15_000\)/);
+  assert.match(deploymentAgent, /AbortSignal\.timeout\(75_000\)/);
   assert.match(deploymentAgent, /process\.kill\(-child\.pid/);
   assert.match(agentRoute, /stage_started_at/);
   assert.match(agentRoute, /deploy_attempts=deploy_attempts\+1/);
