@@ -76,12 +76,12 @@ build_core() {
   if [ ! -d "$CORE_DIR/.git" ]; then
     git clone --depth 1 --branch main https://github.com/Evechain/core.git "$CORE_DIR"
   fi
-  CORE_PIN="$(printenv EVECHAIN_CORE_COMMIT || true)"
-  if [ -n "$CORE_PIN" ]; then
-    [[ "$CORE_PIN" =~ ^[a-f0-9]{40}$ ]] || fail "EVECHAIN_CORE_COMMIT must be a full commit SHA."
-    git -C "$CORE_DIR" fetch --depth 1 origin "$CORE_PIN"
-    git -C "$CORE_DIR" checkout --detach "$CORE_PIN"
-  fi
+  TRUSTED_CORE_PIN="8ecbb32628cb4b69abbff043da7a252e528210e5"
+  CORE_PIN="$(printenv EVECHAIN_CORE_COMMIT || printf '%s' "$TRUSTED_CORE_PIN")"
+  [[ "$CORE_PIN" =~ ^[a-f0-9]{40}$ ]] || fail "EVECHAIN_CORE_COMMIT must be a full commit SHA."
+  [ "$CORE_PIN" = "$TRUSTED_CORE_PIN" ] || fail "This Beta Node Agent requires the Core commit that enforces quorum-signed NetworkManifest startup: $TRUSTED_CORE_PIN."
+  git -C "$CORE_DIR" fetch --depth 1 origin "$CORE_PIN"
+  git -C "$CORE_DIR" checkout --detach "$CORE_PIN"
   REVISION="$(git -C "$CORE_DIR" rev-parse HEAD)"
   PROOF="$(node -e 'try { process.stdout.write(JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")).commit || "") } catch {}' "$CORE_DIR/target/release/evechain-node.build.json")"
   if [ ! -x "$CORE_DIR/target/release/evechain-node" ] || [ "$PROOF" != "$REVISION" ]; then

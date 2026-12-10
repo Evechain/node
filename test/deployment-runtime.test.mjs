@@ -9,8 +9,8 @@ const valid = {
   EVECHAIN_BETA_MANIFEST_URL: "https://artifacts.evechain.org/beta/network-manifest.json",
   EVECHAIN_BETA_MANIFEST_HASH: "b".repeat(64),
   EVECHAIN_BETA_MANIFEST_SEQUENCE: "1",
-  EVECHAIN_CORE_COMMIT: "c".repeat(40),
-  EVECHAIN_NODE_AGENT_COMMIT: "d".repeat(40)
+  EVECHAIN_CORE_COMMIT: "8ecbb32628cb4b69abbff043da7a252e528210e5",
+  EVECHAIN_NODE_AGENT_COMMIT: "6f162dbb804d3e944b66e0a802e793990766a45a"
 };
 
 test("Beta activation requires the independent genesis and signed-manifest pins", () => {
@@ -20,6 +20,8 @@ test("Beta activation requires the independent genesis and signed-manifest pins"
   assert.equal(betaBootstrapReady({ ...valid, EVECHAIN_BETA_MANIFEST_URL: "http://artifacts.evechain.org/manifest.json" }), false);
   assert.equal(betaBootstrapReady({ ...valid, EVECHAIN_BETA_GENESIS_URL: "https://127.0.0.1/genesis.json" }), false);
   assert.equal(betaBootstrapReady({ ...valid, EVECHAIN_BETA_MANIFEST_URL: "https://localhost/manifest.json" }), false);
+  assert.equal(betaBootstrapReady({ ...valid, EVECHAIN_CORE_COMMIT: "c77bd134df87e6770772377771905f41d591f9d9" }), false);
+  assert.equal(betaBootstrapReady({ ...valid, EVECHAIN_NODE_AGENT_COMMIT: "40b10564cc4c7adc2b1cf0a41a1a73dee731d876" }), false);
 });
 
 test("legacy unsigned bootstrap peer settings cannot enable Beta activation", () => {
