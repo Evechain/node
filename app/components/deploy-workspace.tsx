@@ -51,6 +51,8 @@ type Deployment = {
   progress?: number;
   region?: string | null;
   plan?: string | null;
+  stage?: string;
+  message?: string;
   publicIpv4?: string | null;
   createdAt?: string;
   updatedAt?: string;
@@ -111,6 +113,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
   const [creatingDeployment, setCreatingDeployment] = useState(false);
   const [selectedRegion, setSelectedRegion] = useState("");
   const [selectedPlan, setSelectedPlan] = useState("");
+  const [selectedRuntimeId, setSelectedRuntimeId] = useState("");
   const [billingAcknowledged, setBillingAcknowledged] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState("");
   const [adminSetupToken, setAdminSetupToken] = useState("");
@@ -195,11 +198,11 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
     },
     {
       id: "controller",
-      label: "Node provisioning",
+      label: "VPS provisioning",
       ready: capabilities?.provisioningEnabled === true,
       detail: capabilities?.provisioningEnabled
-        ? "The verified deployment controller is enabled."
-        : "Automated server creation and node bootstrap are not enabled."
+        ? "Permanent VM creation is enabled for supported VPS providers."
+        : "Permanent VM provisioning is not enabled. Supported temporary runtimes can still run node deployments."
     }
   ];
 
@@ -208,6 +211,41 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
     setLaunchResult(null);
     setLaunchError("");
     try {
+      if (provider.id === "daytona" || provider.id === "github-codespaces") {
+        const endpoint = provider.id === "daytona"
+          ? "/api/providers/daytona/sandboxes"
+          : "/api/providers/github-codespaces/codespaces";
+        const response = await fetch(endpoint, {
+          cache: "no-store",
+          headers: { accept: "application/json" }
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data?.error || "The temporary runtime list could not be loaded.");
+        const all = Array.isArray(data.sandboxes) ? data.sandboxes : [];
+        const sandboxes = provider.id === "github-codespaces"
+          ? all.filter((item: any) =>
+              String(item.repository || "").toLowerCase() === "evechain/node" &&
+              String(item.branch || "").replace(/^refs\\/heads\\//, "") === "main"
+            )
+          : all.filter((item: any) => Boolean(item.id) && !["deleted", "deleting", "error"].includes(String(item.status || "").toLowerCase()));
+        const selected = sandboxes[0];
+        setSelectedRuntimeId(String(selected?.id || selected?.name || ""));
+        setBillingAcknowledged(false);
+        setLaunchResult({
+          provider: provider.id,
+          providerName: provider.name,
+          providerVerified: true,
+          checkedAt: new Date().toISOString(),
+          runtimeKind: provider.id,
+          sandboxes,
+          runtimeWarning: provider.id === "daytona"
+            ? "Daytona can run the real Core process inside a temporary Linux sandbox. The sandbox may pause or stop, and its HTTP preview does not guarantee inbound P2P TCP connectivity. Use a public VPS when reliable peer reachability matters."
+            : "GitHub Codespaces can build and run the real Core process, but it is temporary compute with a maximum 12-hour lifetime. Public port forwarding does not guarantee inbound P2P reachability."
+        });
+        await loadWorkspace(true);
+        return;
+      }
+
       const response = await fetch("/api/deployments", {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
@@ -231,6 +269,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
       });
       setSelectedRegion(String(firstRegion?.id || ""));
       setSelectedPlan(String(firstPlan?.id || ""));
+      setSelectedRuntimeId("");
       setBillingAcknowledged(false);
       setIdempotencyKey(data.createAllowed ? crypto.randomUUID() : "");
       setAdminSetupToken("");
@@ -243,10 +282,46 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
   }
 
   async function createDeployment() {
-    if (!launchResult?.provider || !selectedRegion || !selectedPlan || !billingAcknowledged || creatingDeployment) return;
+    if (!launchResult?.provider || creatingDeployment) return;
+    if (launchResult.runtimeKind) {
+      if (!selectedRuntimeId) return;
+      if (launchResult.runtimeKind === "daytona" && !billingAcknowledged) return;
+    } else if (!selectedRegion || !selectedPlan || !billingAcknowledged) {
+      return;
+    }
+
     setCreatingDeployment(true);
     setLaunchError("");
     try {
+      if (launchResult.runtimeKind === "daytona" || launchResult.runtimeKind === "github-codespaces") {
+        const isDaytona = launchResult.runtimeKind === "daytona";
+        const endpoint = isDaytona
+          ? "/api/providers/daytona/node"
+          : "/api/providers/github-codespaces/deploy";
+        const body = isDaytona
+          ? { sandboxId: selectedRuntimeId, acknowledgeUsageBilling: true }
+          : { codespaceName: selectedRuntimeId };
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify(body),
+          cache: "no-store"
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data?.error || "The temporary node deployment could not be started.");
+        setLaunchResult(previous => ({
+          ...(previous || {}),
+          ...data,
+          provider: data.provider || launchResult.provider,
+          providerName: data.providerName || launchResult.providerName,
+          job: data.job || data.activeJob || null,
+          checkedAt: new Date().toISOString()
+        }));
+        setBillingAcknowledged(false);
+        await loadWorkspace(true);
+        return;
+      }
+
       const requestKey = idempotencyKey || crypto.randomUUID();
       setIdempotencyKey(requestKey);
       const response = await fetch("/api/deployments", {
@@ -276,7 +351,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
       setAdminSetupToken(String(data.adminSetupToken || ""));
       await loadWorkspace(true);
     } catch (cause) {
-      setLaunchError(cause instanceof Error ? cause.message : "The cloud server could not be created.");
+      setLaunchError(cause instanceof Error ? cause.message : "The deployment could not be started.");
     } finally {
       setCreatingDeployment(false);
     }
@@ -398,11 +473,11 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
 
           {!loading && connectedProviders.length ? (
             <>
-            {!connectedProviders.some(provider => provider.serverProvisioning === true) ? (
-              <div className="mx-3 mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/25 sm:mx-4">
-                <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">Connect a VPS provider to deploy a node</p>
-                <p className="mt-1 text-[10px] leading-5 text-amber-800 dark:text-amber-300">Daytona sandboxes, GitHub Codespaces and Kaggle notebooks are temporary compute, not persistent public VPS hosts. DigitalOcean and Hetzner Cloud currently have real Evechain VM creation.</p>
-                <Link href="/providers" className="mt-2 inline-flex min-h-8 items-center gap-1 text-[10px] font-semibold text-blue-700 underline underline-offset-2 dark:text-blue-300">Connect a VPS provider <ArrowRight size={12}/></Link>
+            {!connectedProviders.some(provider => provider.serverProvisioning === true || provider.id === "daytona" || provider.id === "github-codespaces") ? (
+              <div className="mx-3 mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50 sm:mx-4">
+                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">Connect a compute provider</p>
+                <p className="mt-1 text-[10px] leading-5 text-slate-600 dark:text-slate-300">Evechain supports public VPS deployments and compatible temporary Linux runtimes. Temporary providers carry uptime and networking limitations.</p>
+                <Link href="/providers" className="mt-2 inline-flex min-h-8 items-center gap-1 text-[10px] font-semibold text-blue-700 underline underline-offset-2 dark:text-blue-300">Browse providers <ArrowRight size={12}/></Link>
               </div>
             ) : null}
             <div className="grid min-w-0 gap-3 p-3 sm:grid-cols-2 sm:p-4">
@@ -425,19 +500,40 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                   </p>
                   {(provider.catalogMode === "notebooks" || provider.catalogMode === "sandboxes") ? (
                     <p className="mt-2 text-[10px] text-amber-700 dark:text-amber-300">
-                      {provider.catalogMode === "notebooks" ? "Notebook runtime · not a VPS" : provider.id === "github-codespaces" ? "Codespaces · max 12 hours" : "Sandbox runtime · not a public VPS"}
+                      {provider.catalogMode === "notebooks" ? "Notebook runtime · no inbound P2P service" : provider.id === "github-codespaces" ? "Temporary compute · max 12 hours" : "Temporary Linux runtime · may pause"}
                     </p>
                   ) : null}
                   <div className="mt-3 grid grid-cols-[minmax(0,1fr)_40px] gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void checkLaunch(provider)}
-                      disabled={checkingProvider !== null || provider.serverProvisioning !== true}
-                      className="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-2.5 text-center text-[10px] font-semibold leading-tight text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-45 sm:text-[11px]"
-                    >
-                      {checkingProvider === provider.id ? <LoaderCircle size={13} className="shrink-0 animate-spin"/> : <Zap size={13} className="shrink-0"/>}
-                      <span className="min-w-0">{checkingProvider === provider.id ? "Checking…" : provider.serverProvisioning === true ? "Run a node on " + provider.name : "Not a VPS host"}</span>
-                    </button>
+                    {(() => {
+                      const temporaryRuntime = provider.id === "daytona" || provider.id === "github-codespaces";
+                      const runtimeAllowed = provider.serverProvisioning === true || temporaryRuntime;
+                      const activeDeployment = deployments.find(item =>
+                        item.provider === provider.id &&
+                        (["queued", "running"].includes(item.status) ||
+                         (temporaryRuntime && item.status === "ready") ||
+                         ["creating_server", "server_created", "bootstrapping_os", "installing_dependencies", "building_core", "installing_node_agent", "verifying_beta_network", "creating_node_identity", "waiting_for_beta_trust", "waiting_for_sync"].includes(item.status))
+                      );
+                      const activeLabel = activeDeployment?.status === "ready"
+                        ? "Node running · view status"
+                        : activeDeployment
+                          ? "Deploying · " + String(activeDeployment.stage || activeDeployment.status).replaceAll("_", " ")
+                          : "";
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => void checkLaunch(provider)}
+                          disabled={checkingProvider !== null || !runtimeAllowed || Boolean(activeDeployment)}
+                          className="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-2.5 text-center text-[10px] font-semibold leading-tight text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60 sm:text-[11px]"
+                        >
+                          {activeDeployment
+                            ? <Activity size={13} className="shrink-0 animate-pulse"/>
+                            : checkingProvider === provider.id
+                              ? <LoaderCircle size={13} className="shrink-0 animate-spin"/>
+                              : <Zap size={13} className="shrink-0"/>}
+                          <span className="min-w-0">{activeDeployment ? activeLabel : checkingProvider === provider.id ? "Checking…" : runtimeAllowed ? "Deploy node on " + provider.name : provider.catalogMode === "notebooks" ? "Notebook · no P2P host" : "Node runtime unavailable"}</span>
+                        </button>
+                      );
+                    })()}
                     <Link
                       href={"/deploy?provider=" + encodeURIComponent(provider.id) + "#provider-connection"}
                       aria-label={"Manage " + provider.name + " connection"}
@@ -530,6 +626,50 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
             </span>
           </div>
           {launchResult.runtimeWarning ? <p className="mt-3 break-words rounded-lg bg-amber-50 px-3 py-2.5 text-[10px] leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">{launchResult.runtimeWarning}</p> : null}
+          {launchResult.runtimeKind && Array.isArray(launchResult.sandboxes) ? (
+            <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-950 dark:text-white">Choose a running environment</h3>
+                <p className="mt-1 text-[10px] leading-5 text-slate-500 dark:text-slate-400">
+                  {launchResult.runtimeKind === "daytona"
+                    ? "Evechain will build Core inside this Linux sandbox and start the node process there."
+                    : "Evechain will reuse the selected Evechain/node Codespace and its startup agent. No second Codespace will be created."}
+                </p>
+              </div>
+              {launchResult.sandboxes.length ? (
+                <label className="grid gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  {launchResult.runtimeKind === "daytona" ? "Daytona sandbox" : "GitHub Codespace"}
+                  <select value={selectedRuntimeId} onChange={event => setSelectedRuntimeId(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                    {launchResult.sandboxes.map((sandbox: any) => (
+                      <option key={sandbox.id || sandbox.name} value={sandbox.id || sandbox.name}>
+                        {(sandbox.displayName || sandbox.name || sandbox.id) + " · " + String(sandbox.status || "available")}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50">
+                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">No eligible runtime found</p>
+                  <p className="mt-1 text-[10px] leading-5 text-slate-600 dark:text-slate-300">
+                    {launchResult.runtimeKind === "daytona"
+                      ? "Create a Linux sandbox in Daytona, then refresh this list."
+                      : "Create one Codespace from Evechain/node on main, then refresh this list."}
+                  </p>
+                  <a href={launchResult.runtimeKind === "daytona" ? "https://app.daytona.io" : "https://github.com/codespaces"} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-[10px] font-semibold text-blue-700 underline underline-offset-2 dark:text-blue-300">Open provider <ExternalLink size={11}/></a>
+                </div>
+              )}
+              {launchResult.runtimeKind === "daytona" ? (
+                <label className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+                  <input type="checkbox" checked={billingAcknowledged} onChange={event => setBillingAcknowledged(event.target.checked)} className="mt-1 size-4 shrink-0 accent-blue-700"/>
+                  <span>I approve using this Daytona sandbox and understand its compute, storage and network usage may be billed by Daytona.</span>
+                </label>
+              ) : null}
+              <button type="button" onClick={() => void createDeployment()} disabled={!selectedRuntimeId || creatingDeployment || (launchResult.runtimeKind === "daytona" && !billingAcknowledged)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
+                {creatingDeployment ? <LoaderCircle size={14} className="animate-spin"/> : <Zap size={14}/>}
+                {creatingDeployment ? "Starting node…" : "Deploy node on " + (launchResult.runtimeKind === "daytona" ? "Daytona" : "GitHub Codespaces")}
+              </button>
+            </div>
+          ) : null}
           {Array.isArray(launchResult.plans) && launchResult.createAllowed === true && !launchResult.deployment ? (
             <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 dark:border-slate-800">
               <div>
@@ -585,6 +725,20 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                 {creatingDeployment ? "Creating server…" : "Confirm and create server"}
               </button>
               {launchResult.betaBootstrapReady !== true ? <p className="text-[10px] leading-5 text-amber-800 dark:text-amber-300">The VM and Node Agent will be installed, but this deployment cannot start a shared Beta node until Evechain publishes the canonical Beta trust package.</p> : null}
+            </div>
+          ) : null}
+          {launchResult.job ? (
+            <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-slate-950 dark:text-white">Temporary deployment accepted</h3>
+                <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-800 dark:bg-blue-950/40 dark:text-blue-300">{String(launchResult.job.status || "queued").replaceAll("_", " ")}</span>
+              </div>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">Deployment ID · {launchResult.job.id}</p>
+              {launchResult.job.stage ? <p className="text-[10px] text-slate-600 dark:text-slate-300">Stage · {String(launchResult.job.stage).replaceAll("_", " ")}</p> : null}
+              {launchResult.job.message ? <p className="text-xs leading-5 text-slate-700 dark:text-slate-200">{launchResult.job.message}</p> : null}
+              <button type="button" onClick={() => void loadWorkspace(true)} className="mt-1 inline-flex min-h-9 items-center gap-2 justify-self-start rounded-lg border border-slate-200 px-3 text-[10px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
+                <RefreshCw size={12}/> Refresh deployment status
+              </button>
             </div>
           ) : null}
           {launchResult.deployment ? (
