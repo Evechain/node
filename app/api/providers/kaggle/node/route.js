@@ -57,6 +57,7 @@ function presentJob(row) {
     status: row.status,
     stage: row.stage,
     message: row.message,
+    quotaRetryCount: Number(row.quota_retry_count || 0),
     notebookUrl: "https://www.kaggle.com/code/" + String(row.resource_id || "").split("/").map(encodeURIComponent).join("/"),
     manageSessionsUrl: row.provider === "kaggle" && row.status === "blocked" && row.stage === "kaggle_compute_quota"
       ? "https://www.kaggle.com/code"
@@ -69,21 +70,21 @@ function presentJob(row) {
 
 async function latestJob(db, accountId) {
   return db.prepare(
-    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count " +
+    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count,quota_retry_count " +
     "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' ORDER BY created_at DESC LIMIT 1"
   ).bind(accountId).first();
 }
 
 async function getJob(db, accountId, jobId) {
   return db.prepare(
-    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count " +
+    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count,quota_retry_count " +
     "FROM temporary_runtime_node_jobs WHERE account_id=? AND job_id=? LIMIT 1"
   ).bind(accountId, jobId).first();
 }
 
 async function listJobs(db, accountId) {
   const result = await db.prepare(
-    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count " +
+    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count,quota_retry_count " +
     "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' ORDER BY created_at DESC LIMIT 50"
   ).bind(accountId).all();
   return result.results || [];
@@ -231,7 +232,9 @@ export async function GET(request) {
         try {
           if (row.status === "blocked" && row.stage === "kaggle_compute_quota") {
             const lastUpdated = Date.parse(String(row.updated_at || row.created_at || ""));
-            if (Number.isFinite(lastUpdated) && Date.now() - lastUpdated < 60000) return;
+            const quotaRetryCount = Number(row.quota_retry_count || 0);
+            const retryDelayMs = quotaRetryCount <= 0 ? 60000 : quotaRetryCount === 1 ? 5 * 60000 : 15 * 60000;
+            if (Number.isFinite(lastUpdated) && Date.now() - lastUpdated < retryDelayMs) return;
 
             const otherRunner = await env.DB.prepare(
               "SELECT job_id,resource_id,status,stage,updated_at FROM temporary_runtime_node_jobs " +
@@ -296,14 +299,23 @@ export async function GET(request) {
               return;
             }
 
+            if (quotaRetryCount >= 3) {
+              const message = "Kaggle still reports that its batch CPU slot is unavailable, but its public notebook APIs have not exposed the session holding it. To avoid creating more rejected notebook records, Eve has paused automatic re-submissions after three attempts. Open Kaggle's notebooks page and stop an unused batch CPU session; Eve will continue checking the account's visible sessions.";
+              await env.DB.prepare(
+                "UPDATE temporary_runtime_node_jobs SET message=?,updated_at=? " +
+                "WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota'"
+              ).bind(message, new Date().toISOString(), row.job_id).run().catch(() => {});
+              return;
+            }
+
             const callbackToken = [...crypto.getRandomValues(new Uint8Array(32))]
               .map(value => value.toString(16).padStart(2, "0")).join("");
             const callbackHash = [...new Uint8Array(await crypto.subtle.digest(
               "SHA-256", new TextEncoder().encode(callbackToken)
             ))].map(value => value.toString(16).padStart(2, "0")).join("");
             const retryClaim = await env.DB.prepare(
-              "UPDATE temporary_runtime_node_jobs SET bootstrap_token_hash=?,status='running',stage='kaggle_slot_retry_submitting',message=?,updated_at=?,completed_at=NULL " +
-              "WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota'"
+              "UPDATE temporary_runtime_node_jobs SET quota_retry_count=quota_retry_count+1,bootstrap_token_hash=?,status='running',stage='kaggle_slot_retry_submitting',message=?,updated_at=?,completed_at=NULL " +
+              "WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota' AND quota_retry_count<3"
             ).bind(
               callbackHash,
               "Kaggle's batch CPU slot is now available. Eve is submitting one fresh private notebook for this deployment.",
@@ -486,7 +498,7 @@ export async function POST(request) {
       throw fail("A valid deployment request ID is required. Refresh the preflight and retry.", 400);
     }
     const repeatedRequest = await env.DB.prepare(
-      "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count " +
+      "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count,quota_retry_count " +
       "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' AND request_key=? LIMIT 1"
     ).bind(auth.account.id, requestKey).first();
     if (repeatedRequest) {
@@ -494,7 +506,7 @@ export async function POST(request) {
     }
 
     const waitingQuotaJob = await env.DB.prepare(
-      "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count " +
+      "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count,quota_retry_count " +
       "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota' " +
       "ORDER BY created_at DESC LIMIT 1"
     ).bind(auth.account.id).first();
@@ -540,7 +552,7 @@ export async function POST(request) {
       ).run();
     } catch (insertError) {
       const concurrent = await env.DB.prepare(
-        "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count " +
+        "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count,quota_retry_count " +
         "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' AND request_key=? LIMIT 1"
       ).bind(auth.account.id, requestKey).first();
       if (concurrent) {
@@ -552,7 +564,7 @@ export async function POST(request) {
         }, 202);
       }
       const existingQuota = await env.DB.prepare(
-        "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count " +
+        "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count,quota_retry_count " +
         "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota' " +
         "ORDER BY created_at DESC LIMIT 1"
       ).bind(auth.account.id).first();
@@ -566,7 +578,7 @@ export async function POST(request) {
         }, 202);
       }
       const existingRunner = await env.DB.prepare(
-        "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count " +
+        "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count,quota_retry_count " +
         "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' AND status IN ('queued','running','ready') " +
         "ORDER BY created_at DESC LIMIT 1"
       ).bind(auth.account.id).first();
