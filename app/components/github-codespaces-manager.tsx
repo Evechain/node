@@ -53,6 +53,8 @@ function stageLabel(stage: string) {
     recovering_agent: "Recovering the deployment agent",
     agent_wake_retry: "Retrying agent startup",
     agent_not_started: "Agent could not be started",
+    replacing_codespace: "Preparing a replacement workspace",
+    agent_replacement_failed: "Replacement workspace could not be created",
     queue_expired: "Deployment request expired",
     preparing_runtime: "Preparing the node runtime",
     building_core: "Building Evechain Core",
@@ -217,7 +219,13 @@ export default function GitHubCodespacesManager({
         );
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || "Deployment status could not be refreshed.");
-        if (active && data.job) setJob(data.job as DeploymentJob);
+        if (active && data.job) {
+          setJob(data.job as DeploymentJob);
+          if (data.job.codespaceName !== job.codespaceName) {
+            setSelectedName(data.job.codespaceName);
+            void refresh().then(() => setSelectedName(data.job.codespaceName));
+          }
+        }
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "Deployment status could not be refreshed.");
       }
@@ -227,7 +235,7 @@ export default function GitHubCodespacesManager({
       active = false;
       window.clearInterval(timer);
     };
-  }, [job?.id, job?.status, job?.updatedAt, terminalJob]);
+  }, [job?.id, job?.codespaceName, job?.status, job?.updatedAt, terminalJob]);
 
   const overlayBusy = refreshing || deploying;
   const overlayStatus = overlayBusy ? "running" : error ? "error" : notice ? "success" : null;
