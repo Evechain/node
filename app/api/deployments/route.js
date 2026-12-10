@@ -154,6 +154,7 @@ function presentCodespacesJob(row) {
     diagnosticOutput: row.diagnostic_output || "",
     diagnosticSource: row.diagnostic_source || "",
     diagnosticUpdatedAt: Number(row.diagnostic_updated_at || 0) || null,
+    stageStartedAt: Number(row.stage_started_at || 0) || null,
     createdAt,
     updatedAt,
     completedAt: terminal ? updatedAt : null,
@@ -346,7 +347,7 @@ export async function GET(request) {
       listProviderConnections(env.DB, account.id),
       deploymentCapabilities(env),
       env.DB.prepare(
-        "SELECT job_id,codespace_name,status,stage,message,diagnostic_output,diagnostic_source,diagnostic_updated_at,created_at,updated_at " +
+        "SELECT job_id,codespace_name,status,stage,message,diagnostic_output,diagnostic_source,diagnostic_updated_at,stage_started_at,created_at,updated_at " +
         "FROM evechain_codespaces_node_jobs WHERE account_id=? ORDER BY CASE WHEN status IN ('queued','running') THEN 0 WHEN status='ready' THEN 1 ELSE 2 END, updated_at DESC, created_at DESC LIMIT ?"
       ).bind(account.id, limit).all().catch(error => {
         const message = error instanceof Error ? error.message : String(error || "");
