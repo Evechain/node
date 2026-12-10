@@ -25,17 +25,28 @@ function forward(stream, chunk) {
 child.stdout?.on("data", chunk => forward("stdout", chunk));
 child.stderr?.on("data", chunk => forward("stderr", chunk));
 
-function safeOutput() {
-  return outputTail
+function sanitizeOutput(value, maximum = 8000) {
+  return String(value || "")
+    .replace(/\\u001B\\[[0-?]*[ -/]*[@-~]/g, "")
     .replace(/gh[pousr]_[A-Za-z0-9_]{16,}/g, "[redacted GitHub token]")
     .replace(/github_pat_[A-Za-z0-9_]{16,}/g, "[redacted GitHub token]")
-    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
-    .split(/\r?\n/)
+    .replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
+    .replace(/\\b(?:dtn_|sk-|xox[baprs]-)[A-Za-z0-9_-]{8,}\\b/g, "[redacted secret]")
+    .replace(/((?:EVECHAIN_|GITHUB_|GH_|DAYTONA_)?[A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|API_KEY)[A-Z0-9_]*\\s*=\\s*)[^\\s,;]+/gi, "$1[redacted]")
+    .replace(/([?&](?:token|key|secret|code)=)[^&\\s]+/gi, "$1[redacted]")
+    .replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/g, " ")
+    .trim()
+    .slice(-maximum);
+}
+
+function safeOutput() {
+  return sanitizeOutput(outputTail, 8000)
+    .split(/\\r?\\n/)
     .map(line => line.trim())
     .filter(Boolean)
     .slice(-6)
     .join(" | ")
-    .replace(/\s+/g, " ")
+    .replace(/\\s+/g, " ")
     .slice(-300);
 }
 
@@ -44,6 +55,7 @@ async function reportFailure(code, signal) {
     process.stderr.write("[Evechain] Could not report lifecycle failure because CODESPACE_NAME is unavailable.\n");
     return;
   }
+  const diagnosticOutput = sanitizeOutput(outputTail, 8000);
   const tail = safeOutput();
   const message = [
     "Initial Codespaces " + action + " setup exited with " + (signal ? "signal " + signal : "code " + code) + ".",
@@ -61,7 +73,8 @@ async function reportFailure(code, signal) {
           action: "supervisor",
           codespaceName,
           state: "setup_failed",
-          message
+          message,
+          diagnosticOutput
         }),
         signal: AbortSignal.timeout(8000)
       });
