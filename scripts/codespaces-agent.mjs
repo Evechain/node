@@ -39,27 +39,40 @@ async function request(action, payload = {}) {
   return data;
 }
 
-async function update(jobId, status, stage, message) {
-  return request("stage", { jobId, status, stage, message });
+async function update(jobId, status, stage, message, diagnosticOutput = "") {
+  const details = diagnosticOutput
+    ? { diagnosticOutput: sanitizeDiagnosticOutput(diagnosticOutput) }
+    : {};
+  return request("stage", { jobId, status, stage, message, ...details });
 }
 
 function timeoutFor(stage) {
   return STAGE_TIMEOUTS[stage] || DEFAULT_STAGE_TIMEOUT_MS;
 }
 
-function summarizeOutput(value) {
+function sanitizeDiagnosticOutput(value, maximum = 10000) {
   return String(value || "")
+    .replace(/\\u001B\\[[0-?]*[ -/]*[@-~]/g, "")
     .replace(/gh[pousr]_[A-Za-z0-9_]{16,}/g, "[redacted GitHub token]")
     .replace(/github_pat_[A-Za-z0-9_]{16,}/g, "[redacted GitHub token]")
-    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
-    .replace(/(EVECHAIN_[A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD)[^=\s]*=)[^\s]+/gi, "$1[redacted]")
-    .split(/\r?\n/)
+    .replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
+    .replace(/\\b(?:dtn_|sk-|xox[baprs]-)[A-Za-z0-9_-]{8,}\\b/g, "[redacted secret]")
+    .replace(/((?:EVECHAIN_|GITHUB_|GH_|DAYTONA_)?[A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|API_KEY)[A-Z0-9_]*\\s*=\\s*)[^\\s,;]+/gi, "$1[redacted]")
+    .replace(/([?&](?:token|key|secret|code)=)[^&\\s]+/gi, "$1[redacted]")
+    .replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/g, " ")
+    .trim()
+    .slice(-maximum);
+}
+
+function summarizeOutput(value) {
+  return sanitizeDiagnosticOutput(value, 12000)
+    .split(/\\r?\\n/)
     .map(line => line.trim())
     .filter(Boolean)
-    .slice(-6)
+    .slice(-8)
     .join(" | ")
-    .replace(/\s+/g, " ")
-    .slice(-260);
+    .replace(/\\s+/g, " ")
+    .slice(-600);
 }
 
 function signalProcessTree(child, signal) {
@@ -95,7 +108,7 @@ async function runDeploymentAttempt(job) {
   let outputTail = "";
   const capture = (stream, chunk) => {
     const value = chunk.toString();
-    outputTail = (outputTail + value).slice(-12_000);
+    outputTail = (outputTail + "\\n[" + stream + "]\\n" + value).slice(-14_000);
     (stream === "stderr" ? process.stderr : process.stdout).write(value);
   };
   child.stdout?.on("data", chunk => capture("stdout", chunk));
@@ -171,9 +184,9 @@ async function deploy(job) {
     if (attempt >= MAX_DEPLOY_ATTEMPTS) {
       await update(
         job.id, "failed", result.timedOut ? "deployment_timeout" : "deployment_attempts_exhausted",
-        "Evechain stopped after " + MAX_DEPLOY_ATTEMPTS + " deployment attempts. Last failure: " + reason +
-          " Check the Node Console deployment logs before starting a new request."
-      ).catch(error => log("Could not save final failure: " + error.message));
+        "Evechain stopped after " + MAX_DEPLOY_ATTEMPTS + " deployment attempts. Last failure: " + reason,
+        result.output
+      ).catch(error => log("Could not save final failure and terminal diagnostics: " + error.message));
       return;
     }
 
@@ -183,7 +196,8 @@ async function deploy(job) {
       const saved = await update(
         job.id, "running", "deployment_retry_wait",
         "Deployment attempt " + attempt + " did not complete: " + reason +
-          " Evechain will retry automatically in " + Math.round(delay / 1000) + " seconds."
+          " Evechain will retry automatically in " + Math.round(delay / 1000) + " seconds.",
+        result.output
       );
       attempt = Math.max(attempt + 1, Number(saved.deployAttempts || 0));
     } catch (error) {
