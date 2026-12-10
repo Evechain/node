@@ -327,6 +327,7 @@ test("permanent VM deployment retains capacity checks while temporary node runti
   assert.match(workspace, /Deploy node on /);
   assert.doesNotMatch(workspace, /Not a VPS host/);
   assert.match(workspace, /Deploying · /);
+  assert.match(workspace, /\["queued", "running", "ready"\]\.includes\(item\.status\)/);
   assert.match(route, /if \(!provider\.serverProvisioning\)/);
   assert.match(route, /PROVIDER_VM_LIFECYCLE_NOT_IMPLEMENTED/);
   assert.match(route, /MINIMUM_NODE/);
