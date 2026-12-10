@@ -97,6 +97,9 @@ function timeLabel(value?: string | number | null) {
 }
 
 function isDeploymentInProgress(item: Deployment) {
+  if (item.provider === "kaggle" && item.status === "blocked" && item.stage === "kaggle_compute_quota") {
+    return true;
+  }
   return new Set([
     "queued",
     "running",
@@ -251,7 +254,8 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
   );
   const activeDeployments = activeDeploymentItems.length;
   const needsAttention = deployments.filter(item =>
-    ["failed", "blocked", "cleanup_required"].includes(item.status)
+    ["failed", "cleanup_required"].includes(item.status) ||
+    (item.status === "blocked" && !(item.provider === "kaggle" && item.stage === "kaggle_compute_quota"))
   ).length;
 
   const readinessChecks = [
@@ -562,9 +566,11 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                   : <Zap size={14}/>}
                 {creatingDeployment
                   ? "Starting node…"
-                  : launchResult.job && ["queued", "running", "ready"].includes(String(launchResult.job.status))
-                    ? launchResult.job.status === "ready" ? "Node is running" : "Deployment already active"
-                    : "Deploy node on " + (launchResult.runtimeKind === "daytona" ? "Daytona" : launchResult.runtimeKind === "github-codespaces" ? "GitHub Codespaces" : "Kaggle Compute")}
+                  : launchResult.job?.status === "blocked" && launchResult.job?.stage === "kaggle_compute_quota"
+                    ? "Waiting for Kaggle compute"
+                    : launchResult.job && ["queued", "running", "ready"].includes(String(launchResult.job.status))
+                      ? launchResult.job.status === "ready" ? "Node is running" : "Deployment already active"
+                      : "Deploy node on " + (launchResult.runtimeKind === "daytona" ? "Daytona" : launchResult.runtimeKind === "github-codespaces" ? "GitHub Codespaces" : "Kaggle Compute")}
               </button>
             </div>
           ) : null}
