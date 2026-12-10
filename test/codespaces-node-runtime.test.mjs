@@ -14,6 +14,7 @@ const migration = await read("migrations/0011_codespaces_node_jobs.sql");
 const recoveryMigration = await read("migrations/0012_codespaces_agent_recovery.sql");
 const backgroundMigration = await read("migrations/0013_codespaces_recovery_heartbeat.sql");
 const retryTimeoutMigration = await read("migrations/0014_codespaces_retry_timeouts.sql");
+const kaggleRuntimeMigration = await read("migrations/0017_temporary_runtime_allow_kaggle.sql");
 const supervisorMigration = await read("migrations/0016_codespaces_supervisor_heartbeat.sql");
 const recoveryModule = await read("lib/codespaces-recovery.mjs");
 const temporaryCallback = await read("app/api/providers/temporary/node/callback/route.js");
@@ -127,6 +128,9 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(recoveryModule, /recoverQueuedCodespaces/);
   assert.match(recoveryModule, /startKaggleBuildFallback/);
   assert.match(recoveryModule, /KAGGLE_FALLBACK_AFTER_MS/);
+  assert.match(kaggleRuntimeMigration, /CHECK\\(provider IN \\('daytona','kaggle'\\)\\)/);
+  assert.match(kaggleRuntimeMigration, /INSERT INTO temporary_runtime_node_jobs_rebuild/);
+  assert.match(kaggleRuntimeMigration, /DROP TABLE temporary_runtime_node_jobs/);
   assert.match(recoveryModule, /String\(value \\?\\? ""\)\.trim\(\)/);
   assert.match(recoveryModule, /setting\.length > maximum/);
   assert.match(recoveryModule, /\[a-f0-9\]\{40\}/);
