@@ -27,7 +27,7 @@ function validName(value) {
   return name;
 }
 
-async function verifyLinkedCodespace(env, accountId, githubUser, codespaceName) {
+async function verifyLinkedCodespace(env, accountId, codespaceName) {
   const savedToken = await getProviderConnectionCredential(env.DB, env, accountId, "github-codespaces");
   // These independent GitHub reads run concurrently so a slow upstream
   // response does not consume the entire agent heartbeat window twice.
@@ -35,13 +35,10 @@ async function verifyLinkedCodespace(env, accountId, githubUser, codespaceName) 
     validateGitHubCodespacesToken(savedToken),
     getGitHubCodespace(savedToken, codespaceName)
   ]);
-  if (String(profile.username).toLowerCase() !== String(githubUser || "").toLowerCase()) {
-    throw fail("The Codespace user does not match the GitHub account connected to Evechain.", 403);
-  }
-
-  // The account's encrypted OAuth credential has the Codespaces scope. Use it
-  // to verify the workspace owner and repository; never forward the broader
-  // OAuth credential into the Codespace.
+  // GitHub's /user/codespaces/{name} endpoint is scoped to the connected
+  // account's encrypted OAuth credential. That proves workspace ownership
+  // server-side; the Codespace agent does not need to provide a user identity
+  // or receive the account's OAuth token.
   if (!codespace || codespace.status !== "available" ||
       String(codespace.repository || "").toLowerCase() !== "evechain/node" ||
       branchName(codespace.branch) !== "main") {
@@ -59,8 +56,6 @@ export async function POST(request) {
     if (Number.isFinite(length) && length > 4096) throw fail("Agent request is too large.", 413);
     const body = await request.json().catch(() => ({}));
     const name = validName(body.codespaceName);
-    const githubUser = String(body.githubUser || "").trim();
-    if (!/^[A-Za-z0-9-]{1,39}$/.test(githubUser)) throw fail("GitHub Codespaces user identity is missing.", 401);
     const action = String(body.action || "");
     if (action !== "poll" && action !== "stage") throw fail("Unsupported Codespaces agent action.");
 
@@ -89,7 +84,7 @@ export async function POST(request) {
       }
       if (!row) return json({ agentVerified: true, job: null });
 
-      const identity = await verifyLinkedCodespace(env, row.account_id, githubUser, name);
+      const identity = await verifyLinkedCodespace(env, row.account_id, name);
       if (String(row.github_user_id) !== String(identity.profile.id)) {
         throw fail("The deployment request belongs to a different GitHub user.", 403);
       }
@@ -145,7 +140,7 @@ export async function POST(request) {
       throw fail("This deployment job is already finished or has not been claimed by its Codespace agent.", 409);
     }
 
-    const identity = await verifyLinkedCodespace(env, row.account_id, githubUser, name);
+    const identity = await verifyLinkedCodespace(env, row.account_id, name);
     if (String(row.github_user_id) !== String(identity.profile.id)) throw fail("GitHub identity does not match this deployment request.", 403);
 
     const status = String(body.status || "running");
