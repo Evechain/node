@@ -138,6 +138,13 @@ test("operator console uses the account control plane and keeps Agent credential
   assert.match(component, /Agent bearer credentials stay in page memory/);
   assert.match(component, /Delete cloud server/);
   assert.match(component, /providerFilter/);
+  assert.match(component, /type ConsoleTab = "overview" \\| "deployments" \\| "nodes" \\| "activity"/);
+  assert.match(component, /aria-label="Operator console sections"/);
+  assert.match(component, /Overview/);
+  assert.match(component, /Node operations/);
+  assert.match(component, /activeTab === "deployments"/);
+  assert.match(component, /setActiveTab\\("nodes"\\)/);
+  assert.match(component, /setActiveTab\\("deployments"\\)/);
   assert.match(component, /runtimeFilter/);
   assert.match(component, /sortMode/);
   assert.match(component, /Pause updates/);
