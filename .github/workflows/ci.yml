@@ -67,7 +67,7 @@ jobs:
       - name: Install pinned Worker tooling
         run: npm install --no-audit --no-fund
       - name: Build Next.js app and compile Cloudflare Worker without deploying
-        run: npm run build:worker
+        run: npm run build:worker && npx wrangler deploy --dry-run
       - name: Upload compiled Cloudflare Worker bundle
         if: success()
         uses: actions/upload-artifact@v4
