@@ -60,21 +60,21 @@ function presentJob(row) {
 
 async function latestJob(db, accountId) {
   return db.prepare(
-    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
+    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count " +
     "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' ORDER BY created_at DESC LIMIT 1"
   ).bind(accountId).first();
 }
 
 async function getJob(db, accountId, jobId) {
   return db.prepare(
-    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
+    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count " +
     "FROM temporary_runtime_node_jobs WHERE account_id=? AND job_id=? LIMIT 1"
   ).bind(accountId, jobId).first();
 }
 
 async function listJobs(db, accountId) {
   const result = await db.prepare(
-    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
+    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count " +
     "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' ORDER BY created_at DESC LIMIT 50"
   ).bind(accountId).all();
   return result.results || [];
@@ -200,26 +200,36 @@ export async function GET(request) {
                 ? "Kaggle's outbound DNS lookup failed and the runner stopped before Evechain could confirm node health. Status callbacks now use longer transient-network retries; a persistent Kaggle DNS outage must clear before the bootstrap can download its dependencies."
                 : rawDetail.replace(/[\r\n\0]+/g, " ").slice(0, 500);
 
-            // Restart the same private notebook once after a confirmed transient
-            // DNS failure. Persist the attempt in stage so page refreshes cannot
-            // create an unbounded loop or consume unlimited Kaggle compute.
-            const previousRetry = /^kaggle_dns_retry_(\d+)$/.exec(String(row.stage || ""));
-            const retryCount = previousRetry ? Number(previousRetry[1]) : 0;
+            // Claim one automatic restart atomically. The dedicated counter survives
+            // status callbacks, page refreshes, and changes to the displayed stage.
+            const retryCount = Number(row.retry_count || 0);
             if (networkUnavailable && !betaBlocked && retryCount < 1) {
-              try {
-                await runProviderSessionAction("kaggle", credential, "startSession", row.resource_id);
-                const retryAt = new Date().toISOString();
-                await env.DB.prepare(
-                  "UPDATE temporary_runtime_node_jobs SET status='running',stage='kaggle_dns_retry_1',message=?,updated_at=?,completed_at=NULL " +
-                  "WHERE job_id=? AND provider='kaggle' AND status IN ('queued','running','ready')"
-                ).bind(
-                  "Kaggle reported a transient DNS failure. Eve automatically restarted the same private notebook once and is checking the new session.",
-                  retryAt, row.job_id
-                ).run();
+              const retryAt = new Date().toISOString();
+              const retryClaim = await env.DB.prepare(
+                "UPDATE temporary_runtime_node_jobs SET retry_count=retry_count+1,status='running',stage='kaggle_dns_retry_1',message=?,updated_at=?,completed_at=NULL " +
+                "WHERE job_id=? AND provider='kaggle' AND retry_count<1 AND status IN ('queued','running','ready')"
+              ).bind(
+                "Kaggle reported a transient DNS failure. Eve is claiming one automatic restart of the same private notebook.",
+                retryAt, row.job_id
+              ).run();
+              if (Number(retryClaim.meta?.changes || 0) > 0) {
+                try {
+                  await runProviderSessionAction("kaggle", credential, "startSession", row.resource_id);
+                  await env.DB.prepare(
+                    "UPDATE temporary_runtime_node_jobs SET message=?,updated_at=? " +
+                    "WHERE job_id=? AND provider='kaggle' AND status='running' AND retry_count=1"
+                  ).bind(
+                    "Kaggle reported a transient DNS failure. Eve automatically restarted the same private notebook once and is checking the new session.",
+                    new Date().toISOString(), row.job_id
+                  ).run();
+                  return;
+                } catch (retryError) {
+                  const retryMessage = retryError instanceof Error ? retryError.message : "Kaggle did not accept the automatic session restart.";
+                  detail += " Automatic restart could not be started: " + retryMessage.replace(/[\r\n\0]+/g, " ").slice(0, 160);
+                }
+              } else {
+                // Another concurrent status request already claimed this retry.
                 return;
-              } catch (retryError) {
-                const retryMessage = retryError instanceof Error ? retryError.message : "Kaggle did not accept the automatic session restart.";
-                detail += " Automatic restart could not be started: " + retryMessage.replace(/[\r\n\0]+/g, " ").slice(0, 160);
               }
             }
             const finalStatus = betaBlocked ? "blocked" : "failed";
@@ -269,7 +279,7 @@ export async function POST(request) {
       throw fail("A valid deployment request ID is required. Refresh the preflight and retry.", 400);
     }
     const repeatedRequest = await env.DB.prepare(
-      "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
+      "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count " +
       "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' AND request_key=? LIMIT 1"
     ).bind(auth.account.id, requestKey).first();
     if (repeatedRequest) {
@@ -334,7 +344,7 @@ export async function POST(request) {
       ).run();
     } catch (insertError) {
       const concurrent = await env.DB.prepare(
-        "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
+        "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count " +
         "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' AND request_key=? LIMIT 1"
       ).bind(auth.account.id, requestKey).first();
       if (concurrent) {
