@@ -57,6 +57,9 @@ function presentJob(row) {
     stage: row.stage,
     message: row.message,
     notebookUrl: "https://www.kaggle.com/code/" + String(row.resource_id || "").split("/").map(encodeURIComponent).join("/"),
+    manageSessionsUrl: row.provider === "kaggle" && row.status === "blocked" && row.stage === "kaggle_compute_quota"
+      ? "https://www.kaggle.com/code"
+      : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     completedAt: row.completed_at
