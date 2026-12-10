@@ -165,7 +165,10 @@ write_agent_env() {
 
 start_agent() {
   if curl --silent --fail --max-time 2 "http://127.0.0.1:$PORT/api/healthz" >/dev/null 2>&1; then return 0; fi
-  [ -f "$AGENT_ENV" ] || fail "Node Agent settings are missing. Run install first."
+  [ -f "$AGENT_ENV" ] || {
+    log "Node Agent settings are missing. Its service will be retried after runtime configuration is restored."
+    return 1
+  }
   mkdir -p "$STATE_DIR"
   (
     set -a
@@ -183,7 +186,8 @@ start_agent() {
     sleep 1
   done
   tail -n 60 "$AGENT_LOG" >&2 || true
-  fail "Node Agent did not start; inspect $AGENT_LOG."
+  log "Node Agent did not pass its health check. Continuing with the independent Codespaces deployment agent."
+  return 1
 }
 
 agent_alive() {
@@ -332,7 +336,7 @@ case "$ACTION" in
     resolve_source
     prepare_agent_runtime
     write_agent_env
-    start_agent
+    start_agent || log "Node Agent is unavailable; continuing with the independent deployment agent."
     start_watchdog
     start_deployment_agent || true
     log "Runtime controller installed. Core compilation and node creation are held until the user selects this Codespace and presses Deploy node in Evechain."
@@ -345,7 +349,7 @@ case "$ACTION" in
     if [ -f "$CONFIG_DIR/public-network-enabled" ] && command -v gh >/dev/null 2>&1; then
       gh codespace ports visibility 8787:public 8080:public 9000:public -c "$CODESPACE_NAME" || log "Recheck public port visibility in Codespaces."
     fi
-    start_agent
+    start_agent || log "Node Agent is unavailable; continuing with the independent deployment agent."
     start_watchdog
     start_deployment_agent || true
     ;;
@@ -398,7 +402,7 @@ case "$ACTION" in
     require_codespaces
     resolve_source
     public_ports
-    start_agent
+    start_agent || log "Node Agent is unavailable; continuing with the independent deployment agent."
     start_watchdog
     start_deployment_agent || true
     ;;
