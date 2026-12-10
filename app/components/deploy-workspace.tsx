@@ -175,7 +175,10 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
         nextDeployments
           .filter(item =>
             ["queued", "running", "ready"].includes(item.status) ||
-            (item.provider === "kaggle" && item.status === "failed" && item.stage === "network_unavailable")
+            (item.provider === "kaggle" && (
+              (item.status === "failed" && item.stage === "network_unavailable") ||
+              (item.status === "blocked" && item.stage === "kaggle_compute_quota")
+            ))
           )
           .map(item => item.provider)
       );
