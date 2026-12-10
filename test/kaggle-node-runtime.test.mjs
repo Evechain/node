@@ -74,6 +74,8 @@ test("Kaggle respects its single batch CPU session and waits before retrying", a
   assert.match(provider, /kaggleBatchSlotError/);
   assert.match(provider, /KAGGLE_BATCH_SLOT_UNVERIFIED/);
   assert.match(provider, /KAGGLE_BATCH_CPU_SLOT_BUSY/);
+  assert.match(provider, /accessible notebooks across/);
+  assert.match(provider, /Eve will not create another notebook until the session check is conclusive/);
   assert.match(provider, /providerMessage/);
   assert.match(provider, /stop one unused CPU batch session/);
   assert.match(provider, /listKaggleActiveSessions\(credentials, username\)/);
@@ -99,6 +101,11 @@ test("Kaggle respects its single batch CPU session and waits before retrying", a
   assert.doesNotMatch(route, /retry_count=CASE WHEN \?='blocked'/);
   assert.doesNotMatch(route, /SET retry_count=0,status='blocked',stage='kaggle_compute_quota'/);
   assert.match(route, /kaggle_slot_retry_submitting/);
+  assert.match(route, /quotaRetryCount >= 3/);
+  assert.match(route, /15 \* 60000/);
+  assert.match(route, /quota_retry_count=quota_retry_count\+1/);
+  const quotaRetryMigration = await read("migrations/0025_kaggle_quota_retry_count.sql");
+  assert.match(quotaRetryMigration, /ADD COLUMN quota_retry_count INTEGER NOT NULL DEFAULT 0/);
   assert.ok(route.includes("waitingForCompute: true"));
   assert.ok(!route.includes("waitingForCompute: true, error:"));
   assert.match(route, /freshSuffix/);
