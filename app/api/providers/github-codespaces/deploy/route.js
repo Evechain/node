@@ -70,7 +70,10 @@ export async function GET(request) {
   try {
     const { env, account, credential } = await authorized(request, "github-codespaces-deploy-status", 40);
     const requestedName = new URL(request.url).searchParams.get("codespaceName");
-    const row = await getCodespacesJob(env, account.id, requestedName ? validCodespaceName(requestedName) : "");
+    let row = await getCodespacesJob(env, account.id, requestedName ? validCodespaceName(requestedName) : "");
+    // A stuck Codespace can be replaced automatically. Keep the same job
+    // discoverable when the browser is still polling its former workspace name.
+    if (!row) row = await getCodespacesJob(env, account.id, "");
     if (!row) return json({ job: null });
     let current = await refreshExpiredCodespacesJob(env, row);
     if (current?.status === "queued") {
