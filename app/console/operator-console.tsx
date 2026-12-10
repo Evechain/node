@@ -81,7 +81,7 @@ const tone = (status: string) => status === "ready" ? "border-emerald-200 bg-eme
   status === "deleted" ? "border-slate-200 bg-slate-100 text-slate-500" : "border-blue-200 bg-blue-50 text-blue-800";
 function csvCell(value: unknown) {
   let text = String(value ?? "");
-  if (/^[\\t\\r ]*[=+\\-@]/.test(text)) text = "'" + text;
+  if (/^[\t\r ]*[=+\-@]/.test(text)) text = "'" + text;
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
@@ -100,7 +100,7 @@ function exportDeployments(rows: Deployment[]) {
       item.createdAt, item.updatedAt, item.errorCode, item.errorMessage, item.events?.length || 0
     ].map(csvCell).join(","))
   ];
-  const blob = new Blob(["\\uFEFF" + lines.join("\\n")], { type: "text/csv;charset=utf-8" });
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
@@ -180,6 +180,7 @@ export default function OperatorConsole() {
   const [agentMode, setAgentMode] = useState<AgentMode>("idle");
   const [agentError, setAgentError] = useState("");
   const [agentNotice, setAgentNotice] = useState("");
+  const [clipboardNotice, setClipboardNotice] = useState("");
   const [recoveryEnabled, setRecoveryEnabled] = useState(false);
   const [agentToken, setAgentToken] = useState("");
   const [password, setPassword] = useState("");
@@ -287,9 +288,9 @@ export default function OperatorConsole() {
     try {
       await navigator.clipboard.writeText(value);
       setAgentError("");
-      setAgentNotice(label + " copied to clipboard.");
+      setClipboardNotice(label + " copied to clipboard.");
     } catch {
-      setAgentError("Clipboard access is unavailable in this browser.");
+      setClipboardNotice("Clipboard access is unavailable in this browser.");
     }
   }
 
@@ -515,6 +516,7 @@ export default function OperatorConsole() {
       </div>
       {agentError ? <p className="mx-4 mt-3 text-[10px] leading-5 text-rose-700 sm:mx-5" role="alert">{agentError}</p> : null}
       {agentNotice ? <p className="mx-4 mt-3 text-[10px] leading-5 text-emerald-700 sm:mx-5" role="status">{agentNotice}</p> : null}
+      {clipboardNotice ? <p className="mx-4 mt-2 text-[10px] leading-5 text-slate-500 sm:mx-5" role="status">{clipboardNotice}</p> : null}
       {agentError || agentNotice ? <div className="border-t border-slate-100 px-4 pb-4 pt-3 sm:px-5"><EveIntelligenceInsight kind={agentError ? "error" : "success"} title={agentError ? "Node Agent operation needs attention" : "Node Agent operation confirmed"} message={agentError || agentNotice} page="/console" context={{ source: "operator_console", nodeId: node?.nodeId || null, networkId: node?.networkId || null, profile: node?.profile || null, provisioned: node?.provisioned === true, running: node?.running === true }} compact/></div> : null}
     </section>
 

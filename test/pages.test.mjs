@@ -144,7 +144,9 @@ test("operator console uses the account control plane and keeps Agent credential
   assert.match(component, /Export filtered CSV/);
   assert.match(component, /Fleet events/);
   assert.match(component, /downloadLogs/);
-  assert.match(component, /Copy node ID/);
+  assert.match(component, /copyIdentity/);
+  assert.match(component, /exportDeployments/);
+  assert.match(component, /Recent operations/);
   assert.match(component, /EveIntelligenceInsight/);
   assert.match(component, /page="\/console"/);
   assert.doesNotMatch(component, /localStorage|operator-controller|operator-console-markup|console\.css/);
