@@ -219,23 +219,30 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
     setLaunchResult(null);
     setLaunchError("");
     try {
-      if (provider.id === "daytona" || provider.id === "github-codespaces") {
+      if (provider.id === "daytona" || provider.id === "github-codespaces" || provider.id === "kaggle") {
         const endpoint = provider.id === "daytona"
           ? "/api/providers/daytona/sandboxes"
-          : "/api/providers/github-codespaces/codespaces";
-        const response = await fetch(endpoint, {
-          cache: "no-store",
-          headers: { accept: "application/json" }
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data?.error || "The temporary runtime list could not be loaded.");
-        const all = Array.isArray(data.sandboxes) ? data.sandboxes : [];
-        const sandboxes = provider.id === "github-codespaces"
-          ? all.filter((item: any) =>
-              String(item.repository || "").toLowerCase() === "evechain/node" &&
-              String(item.branch || "").replace("refs/heads/", "") === "main"
-            )
-          : all.filter((item: any) => Boolean(item.id) && !["deleted", "deleting", "error"].includes(String(item.status || "").toLowerCase()));
+          : provider.id === "github-codespaces"
+            ? "/api/providers/github-codespaces/codespaces"
+            : null;
+        let sandboxes: any[] = [];
+        if (endpoint) {
+          const response = await fetch(endpoint, {
+            cache: "no-store",
+            headers: { accept: "application/json" }
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data?.error || "The temporary runtime list could not be loaded.");
+          const all = Array.isArray(data.sandboxes) ? data.sandboxes : [];
+          sandboxes = provider.id === "github-codespaces"
+            ? all.filter((item: any) =>
+                String(item.repository || "").toLowerCase() === "evechain/node" &&
+                String(item.branch || "").replace("refs/heads/", "") === "main"
+              )
+            : all.filter((item: any) => Boolean(item.id) && !["deleted", "deleting", "error"].includes(String(item.status || "").toLowerCase()));
+        } else {
+          sandboxes = [{ id: "kaggle-private-runner", name: "Private Kaggle script runner", status: "Create on deploy" }];
+        }
         const selected = sandboxes[0];
         setSelectedRuntimeId(String(selected?.id || selected?.name || ""));
         setBillingAcknowledged(false);
@@ -248,7 +255,9 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
           sandboxes,
           runtimeWarning: provider.id === "daytona"
             ? "Daytona can run the real Core process inside a temporary Linux sandbox. The sandbox may pause or stop, and its HTTP preview does not guarantee inbound P2P TCP connectivity. Use a public VPS when reliable peer reachability matters."
-            : "GitHub Codespaces can build and run the real Core process, but it is temporary compute with a maximum 12-hour lifetime. Public port forwarding does not guarantee inbound P2P reachability."
+            : provider.id === "github-codespaces"
+              ? "GitHub Codespaces can build and run the real Core process, but it is temporary compute with a maximum 12-hour lifetime. Public port forwarding does not guarantee inbound P2P reachability."
+              : "Kaggle creates a private script notebook to run the real Core process temporarily. Kaggle sessions can end automatically (up to 12 hours); it has no public inbound P2P or RPC listener."
         });
         await loadWorkspace(true);
         return;
@@ -293,7 +302,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
     if (!launchResult?.provider || creatingDeployment) return;
     if (launchResult.runtimeKind) {
       if (!selectedRuntimeId) return;
-      if (launchResult.runtimeKind === "daytona" && !billingAcknowledged) return;
+      if (["daytona", "kaggle"].includes(launchResult.runtimeKind) && !billingAcknowledged) return;
     } else if (!selectedRegion || !selectedPlan || !billingAcknowledged) {
       return;
     }
@@ -301,14 +310,19 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
     setCreatingDeployment(true);
     setLaunchError("");
     try {
-      if (launchResult.runtimeKind === "daytona" || launchResult.runtimeKind === "github-codespaces") {
+      if (["daytona", "github-codespaces", "kaggle"].includes(launchResult.runtimeKind)) {
         const isDaytona = launchResult.runtimeKind === "daytona";
+        const isCodespaces = launchResult.runtimeKind === "github-codespaces";
         const endpoint = isDaytona
           ? "/api/providers/daytona/node"
-          : "/api/providers/github-codespaces/deploy";
+          : isCodespaces
+            ? "/api/providers/github-codespaces/deploy"
+            : "/api/providers/kaggle/node";
         const body = isDaytona
           ? { sandboxId: selectedRuntimeId, acknowledgeUsageBilling: true }
-          : { codespaceName: selectedRuntimeId };
+          : isCodespaces
+            ? { codespaceName: selectedRuntimeId }
+            : { acknowledgeUsageBilling: true };
         const response = await fetch(endpoint, {
           method: "POST",
           headers: { "content-type": "application/json", accept: "application/json" },
@@ -508,12 +522,12 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                   </p>
                   {(provider.catalogMode === "notebooks" || provider.catalogMode === "sandboxes") ? (
                     <p className="mt-2 text-[10px] text-amber-700 dark:text-amber-300">
-                      {provider.catalogMode === "notebooks" ? "Notebook runtime · no inbound P2P service" : provider.id === "github-codespaces" ? "Temporary compute · max 12 hours" : "Temporary Linux runtime · may pause"}
+                      {provider.catalogMode === "notebooks" ? "Private notebook · max 12 hours" : provider.id === "github-codespaces" ? "Temporary compute · max 12 hours" : "Temporary Linux runtime · may pause"}
                     </p>
                   ) : null}
                   <div className="mt-3 grid grid-cols-[minmax(0,1fr)_40px] gap-2">
                     {(() => {
-                      const temporaryRuntime = provider.id === "daytona" || provider.id === "github-codespaces";
+                      const temporaryRuntime = ["daytona", "github-codespaces", "kaggle"].includes(provider.id);
                       const runtimeAllowed = provider.serverProvisioning === true || temporaryRuntime;
                       const activeDeployment = deployments.find(item =>
                         item.provider === provider.id &&
@@ -521,7 +535,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                          ["creating_server", "server_created", "bootstrapping_os", "installing_dependencies", "building_core", "installing_node_agent", "verifying_beta_network", "creating_node_identity", "waiting_for_beta_trust", "waiting_for_sync"].includes(item.status))
                       );
                       const activeLabel = activeDeployment?.status === "ready"
-                        ? "Node running · view status"
+                        ? "Node running"
                         : activeDeployment
                           ? "Deploying · " + String(activeDeployment.stage || activeDeployment.status).replaceAll("_", " ")
                           : "";
@@ -640,12 +654,14 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                 <p className="mt-1 text-[10px] leading-5 text-slate-500 dark:text-slate-400">
                   {launchResult.runtimeKind === "daytona"
                     ? "Evechain will build Core inside this Linux sandbox and start the node process there."
-                    : "Evechain will reuse the selected Evechain/node Codespace and its startup agent. No second Codespace will be created."}
+                    : launchResult.runtimeKind === "github-codespaces"
+                      ? "Evechain will reuse the selected Evechain/node Codespace and its startup agent. No second Codespace will be created."
+                      : "Evechain will create a new private script notebook in your Kaggle account and run the temporary Core process there."}
                 </p>
               </div>
               {launchResult.sandboxes.length ? (
                 <label className="grid gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  {launchResult.runtimeKind === "daytona" ? "Daytona sandbox" : "GitHub Codespace"}
+                  {launchResult.runtimeKind === "daytona" ? "Daytona sandbox" : launchResult.runtimeKind === "github-codespaces" ? "GitHub Codespace" : "Kaggle runner"}
                   <select value={selectedRuntimeId} onChange={event => setSelectedRuntimeId(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
                     {launchResult.sandboxes.map((sandbox: any) => (
                       <option key={sandbox.id || sandbox.name} value={sandbox.id || sandbox.name}>
@@ -660,15 +676,19 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                   <p className="mt-1 text-[10px] leading-5 text-slate-600 dark:text-slate-300">
                     {launchResult.runtimeKind === "daytona"
                       ? "Create a Linux sandbox in Daytona, then refresh this list."
-                      : "Create one Codespace from Evechain/node on main, then refresh this list."}
+                      : launchResult.runtimeKind === "github-codespaces"
+                        ? "Create one Codespace from Evechain/node on main, then refresh this list."
+                        : "Evechain will create this private notebook automatically when you deploy."}
                   </p>
-                  <a href={launchResult.runtimeKind === "daytona" ? "https://app.daytona.io" : "https://github.com/codespaces"} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-[10px] font-semibold text-blue-700 underline underline-offset-2 dark:text-blue-300">Open provider <ExternalLink size={11}/></a>
+                  <a href={launchResult.runtimeKind === "daytona" ? "https://app.daytona.io" : launchResult.runtimeKind === "github-codespaces" ? "https://github.com/codespaces" : "https://www.kaggle.com/code"} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-[10px] font-semibold text-blue-700 underline underline-offset-2 dark:text-blue-300">Open provider <ExternalLink size={11}/></a>
                 </div>
               )}
-              {launchResult.runtimeKind === "daytona" ? (
+              {["daytona", "kaggle"].includes(launchResult.runtimeKind) ? (
                 <label className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
                   <input type="checkbox" checked={billingAcknowledged} onChange={event => setBillingAcknowledged(event.target.checked)} className="mt-1 size-4 shrink-0 accent-blue-700"/>
-                  <span>I approve using this Daytona sandbox and understand its compute, storage and network usage may be billed by Daytona.</span>
+                  <span>{launchResult.runtimeKind === "daytona"
+                    ? "I approve using this Daytona sandbox and understand its compute, storage and network usage may be billed by Daytona."
+                    : "I approve creating and running a private Kaggle script notebook and understand Kaggle usage quotas and session limits apply."}</span>
                 </label>
               ) : null}
               <button
@@ -677,7 +697,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                 disabled={
                   !selectedRuntimeId ||
                   creatingDeployment ||
-                  (launchResult.runtimeKind === "daytona" && !billingAcknowledged) ||
+                  (["daytona", "kaggle"].includes(launchResult.runtimeKind) && !billingAcknowledged) ||
                   Boolean(launchResult.job && ["queued", "running", "ready"].includes(String(launchResult.job.status)))
                 }
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
@@ -689,7 +709,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                   ? "Starting node…"
                   : launchResult.job && ["queued", "running", "ready"].includes(String(launchResult.job.status))
                     ? launchResult.job.status === "ready" ? "Node is running" : "Deployment already active"
-                    : "Deploy node on " + (launchResult.runtimeKind === "daytona" ? "Daytona" : "GitHub Codespaces")}
+                    : "Deploy node on " + (launchResult.runtimeKind === "daytona" ? "Daytona" : launchResult.runtimeKind === "github-codespaces" ? "GitHub Codespaces" : "Kaggle Compute")}
               </button>
             </div>
           ) : null}
