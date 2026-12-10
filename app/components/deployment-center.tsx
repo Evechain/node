@@ -970,7 +970,7 @@ export default function DeploymentCenter() {
                   <p className="mt-1 text-[10px] leading-5 text-slate-500">Progress for this {providerName} runtime only. Other node deployments keep their own independent status.</p>
                 </div>
                 <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[9px] font-semibold tabular-nums text-slate-600">
-                  {(live ? TEMPORARY_RUNTIME_STEPS.length : stepIndex)} of {TEMPORARY_RUNTIME_STEPS.length} complete
+                  {(live ? TEMPORARY_RUNTIME_STEPS.length : Math.max(0, stepIndex))} of {TEMPORARY_RUNTIME_STEPS.length} complete
                 </span>
               </div>
               <ol className="mt-4 space-y-3">
