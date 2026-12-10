@@ -7,7 +7,7 @@ import { inspectProvider, runProviderSessionAction } from "../../../../../lib/cl
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const TEMPORARY_BOOTSTRAP_COMMIT = "96338ae4b8f7bd48a542365f96adb71527fe8be3";
+const TEMPORARY_BOOTSTRAP_COMMIT = "d218b8ad18026aa64beacc1f98d8dbc067317b22";
 const NODE_AGENT_COMMIT = "40b10564cc4c7adc2b1cf0a41a1a73dee731d876";
 const DEFAULT_CORE_COMMIT = "c77bd134df87e6770772377771905f41d591f9d9";
 const NODE_API_PORT = 8081;
