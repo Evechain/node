@@ -462,7 +462,10 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
   }
 
 
-  const launchResultError = String(launchResult?.error || "");
+  const quotaWaiting = launchResult?.job?.provider === "kaggle" &&
+    launchResult.job?.status === "blocked" &&
+    launchResult.job?.stage === "kaggle_compute_quota";
+  const launchResultError = quotaWaiting ? "" : String(launchResult?.error || "");
   const selectedMachine = launchResult?.plans?.find((plan: any) => String(plan.id) === selectedPlan) || null;
   const selectedRegionRate = selectedMachine?.priceByRegion
     ? selectedMachine.priceByRegion[selectedRegion]
@@ -641,6 +644,16 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
               <p className="text-[10px] text-slate-500 dark:text-slate-400">Deployment ID · {launchResult.job.id}</p>
               {launchResult.job.stage ? <p className="text-[10px] text-slate-600 dark:text-slate-300">Stage · {String(launchResult.job.stage).replaceAll("_", " ")}</p> : null}
               {launchResult.job.message ? <p className="text-xs leading-5 text-slate-700 dark:text-slate-200">{launchResult.job.message}</p> : null}
+              {launchResult.job.manageSessionsUrl && launchResult.job.status === "blocked" && launchResult.job.stage === "kaggle_compute_quota" ? (
+                <a
+                  href={launchResult.job.manageSessionsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-9 items-center gap-2 justify-self-start rounded-lg border border-slate-200 px-3 text-[10px] font-semibold text-slate-700 underline-offset-2 transition hover:bg-slate-50 hover:underline dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <ExternalLink size={12}/> Open Kaggle to stop an unused CPU session
+                </a>
+              ) : null}
               <button type="button" onClick={() => void loadWorkspace(true)} className="mt-1 inline-flex min-h-9 items-center gap-2 justify-self-start rounded-lg border border-slate-200 px-3 text-[10px] font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
                 <RefreshCw size={12}/> Refresh deployment status
               </button>
