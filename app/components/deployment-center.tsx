@@ -851,7 +851,6 @@ export default function DeploymentCenter() {
                           <span className={"shrink-0 text-[9px] font-bold uppercase tracking-[.08em] " + stateTone}>{stateLabel}</span>
                         </div>
                         <p className="mt-1 text-[10px] leading-5 text-slate-500">{step.description}</p>
-                        <span className="mt-1.5 inline-flex items-center gap-1 text-[9px] font-semibold text-blue-700">Ask Eve about this step <ArrowRight size={10}/></span>
                       </button>
                     </li>
                   );
@@ -995,7 +994,6 @@ export default function DeploymentCenter() {
                           <span className={"text-[9px] font-semibold uppercase tracking-[.08em] " + tone}>{state}</span>
                         </div>
                         <p className="mt-0.5 text-[10px] leading-5 text-slate-500">{step.description}</p>
-                        <span className="mt-1 inline-flex items-center gap-1 text-[9px] font-semibold text-blue-700">Ask Eve about this step <ArrowRight size={10}/></span>
                       </button>
                     </li>
                   );
@@ -1121,7 +1119,6 @@ export default function DeploymentCenter() {
                         >
                           <span className={"block text-[11px] font-semibold " + (complete || current ? "text-slate-900" : "text-slate-500")}>{step.label}</span>
                           <span className="mt-0.5 block text-[9px] font-medium uppercase tracking-[.08em] text-slate-400">{complete ? "Complete" : current ? "In progress" : failed && currentIndex === index ? "Failed" : "Waiting"}</span>
-                          <span className="mt-1 block text-[9px] font-semibold text-blue-700">Ask Eve about this step →</span>
                         </button>
                       </li>
                     );
