@@ -156,6 +156,23 @@ export async function POST(request) {
       if (String(row.github_user_id) !== String(identity.profile.id)) {
         throw fail("The deployment request belongs to a different GitHub user.", 403);
       }
+      // An old build watcher must not claim a job that recovery has re-queued.
+      // It should stop its orphaned child; the agent's main polling loop will
+      // claim the queued attempt and launch a fresh build.
+      if (body.execution === true && !isMonitor) {
+        return json({
+          agentVerified: true,
+          job: {
+            id: row.job_id,
+            codespaceName: row.codespace_name,
+            stage: row.stage,
+            message: row.message,
+            status: row.status,
+            monitor: false
+          }
+        });
+      }
+
       const heartbeatAt = Date.now();
       const executionHeartbeat = body.execution === true;
       await env.DB.prepare(
