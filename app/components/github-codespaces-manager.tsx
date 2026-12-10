@@ -72,6 +72,7 @@ function stageLabel(stage: string) {
     waiting_for_bootstrap_network: "Waiting for the bootstrap download",
     kaggle_bootstrap_failed: "Temporary build runner could not fetch the bootstrap",
     agent_timeout: "Deployment agent timed out",
+    runtime_setup_failed: "Codespaces runtime setup failed",
     queue_expired: "Deployment request expired",
     deployment_retry_wait: "Retrying the deployment",
     deployment_timeout: "Deployment stage timed out",
