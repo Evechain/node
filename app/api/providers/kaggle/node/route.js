@@ -1,0 +1,274 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { accountSchemaReady, getAccountFromRequest, requireSameOrigin } from "../../../../../lib/account-auth.mjs";
+import { enforceRateLimit } from "../../../../../lib/deployment-runtime.mjs";
+import { getProviderConnectionCredential } from "../../../../../lib/provider-connections.mjs";
+import { inspectProvider, runProviderSessionAction } from "../../../../../lib/cloud-providers.mjs";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const TEMPORARY_BOOTSTRAP_COMMIT = "96338ae4b8f7bd48a542365f96adb71527fe8be3";
+const NODE_AGENT_COMMIT = "40b10564cc4c7adc2b1cf0a41a1a73dee731d876";
+const DEFAULT_CORE_COMMIT = "c77bd134df87e6770772377771905f41d591f9d9";
+const NODE_API_PORT = 8081;
+
+function json(payload, status = 200) {
+  return Response.json(payload, {
+    status,
+    headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
+  });
+}
+
+function fail(message, status = 400) {
+  return Object.assign(new Error(message), { status });
+}
+
+function safeValue(value, name, maximum = 8192) {
+  const result = String(value || "");
+  if (result.length > maximum || /[\r\n\0]/.test(result)) {
+    throw fail("The server-side " + name + " setting is invalid.", 503);
+  }
+  return result;
+}
+
+async function authorized(request, scope, maximum) {
+  const { env } = getCloudflareContext();
+  if (!await accountSchemaReady(env.DB)) throw fail("Evechain account storage is unavailable.", 503);
+  const account = await getAccountFromRequest(env.DB, request);
+  if (!account) throw fail("Sign in to Evechain before deploying a Kaggle node.", 401);
+  await enforceRateLimit(request, env.DB, scope, maximum);
+  const credential = await getProviderConnectionCredential(env.DB, env, account.id, "kaggle");
+  if (!credential) throw fail("Connect and verify Kaggle before starting a temporary node.", 409);
+  return { env, account, credential };
+}
+
+function presentJob(row) {
+  if (!row) return null;
+  return {
+    id: row.job_id,
+    provider: row.provider,
+    resourceId: row.resource_id,
+    status: row.status,
+    stage: row.stage,
+    message: row.message,
+    notebookUrl: "https://www.kaggle.com/code/" + String(row.resource_id || "").replace("/", "/"),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    completedAt: row.completed_at
+  };
+}
+
+async function latestJob(db, accountId) {
+  return db.prepare(
+    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
+    "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' ORDER BY created_at DESC LIMIT 1"
+  ).bind(accountId).first();
+}
+
+function buildNotebookSource(config) {
+  const encoded = Buffer.from(JSON.stringify(config), "utf8").toString("base64");
+  return [
+    "import base64, json, os, pathlib, subprocess, time, urllib.request",
+    "CONFIG = json.loads(base64.b64decode(" + JSON.stringify(encoded) + ").decode('utf-8'))",
+    "os.environ.update({str(key): str(value) for key, value in CONFIG.items()})",
+    "",
+    "def report(status, stage, message):",
+    "    payload = json.dumps({'jobId': CONFIG['EVECHAIN_DEPLOYMENT_ID'], 'status': status, 'stage': stage, 'message': str(message)[:480]}).encode('utf-8')",
+    "    request = urllib.request.Request(CONFIG['EVECHAIN_BOOTSTRAP_CALLBACK_URL'], data=payload, headers={'Authorization': 'Bearer ' + CONFIG['EVECHAIN_BOOTSTRAP_TOKEN'], 'Content-Type': 'application/json'}, method='POST')",
+    "    try:",
+    "        with urllib.request.urlopen(request, timeout=12) as response:",
+    "            response.read()",
+    "    except Exception as error:",
+    "        print('[Evechain] Status callback could not be delivered:', error, flush=True)",
+    "",
+    "bootstrap_path = pathlib.Path('/tmp/evechain-kaggle-bootstrap.sh')",
+    "try:",
+    "    with urllib.request.urlopen(CONFIG['EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL'], timeout=90) as response:",
+    "        bootstrap_path.write_bytes(response.read())",
+    "    bootstrap_path.chmod(0o700)",
+    "    print('[Evechain] Starting the pinned Core build in this private Kaggle runtime.', flush=True)",
+    "    child = subprocess.Popen(['bash', str(bootstrap_path)], env=os.environ.copy())",
+    "    exit_code = child.wait()",
+    "    if exit_code != 0:",
+    "        raise RuntimeError('The Evechain temporary-runtime bootstrap exited with code ' + str(exit_code))",
+    "except Exception as error:",
+    "    report('failed', 'kaggle_bootstrap_failed', str(error))",
+    "    raise",
+    "",
+    "print('[Evechain] The bootstrap completed. Keeping this Kaggle session alive while the node health endpoint responds.', flush=True)",
+    "while True:",
+    "    try:",
+    "        with urllib.request.urlopen('http://127.0.0.1:' + CONFIG['EVECHAIN_NODE_API_PORT'] + '/healthz', timeout=8) as response:",
+    "            if response.status >= 400:",
+    "                raise RuntimeError('Node health endpoint returned HTTP ' + str(response.status))",
+    "    except Exception as error:",
+    "        report('failed', 'node_process_stopped', 'The temporary Kaggle node process is no longer healthy: ' + str(error))",
+    "        raise",
+    "    time.sleep(20)",
+    ""
+  ].join("\n");
+}
+
+export async function GET(request) {
+  try {
+    const { env, account, credential } = await authorized(request, "kaggle-node-deploy-status", 30);
+    let row = await latestJob(env.DB, account.id);
+    if (!row) return json({ job: null });
+
+    if (!["failed", "blocked"].includes(String(row.status))) {
+      try {
+        const statusResult = await runProviderSessionAction(
+          "kaggle", credential, "sessionStatus", row.resource_id
+        );
+        const status = String(statusResult.status || "UNKNOWN").toUpperCase();
+        const now = new Date().toISOString();
+        if (status === "RUNNING" && row.status === "queued") {
+          await env.DB.prepare(
+            "UPDATE temporary_runtime_node_jobs SET status='running',stage='notebook_running',message=?,updated_at=? WHERE job_id=? AND status='queued'"
+          ).bind(
+            "Kaggle started the private Evechain runner. It is building or operating the node inside a temporary notebook session.",
+            now, row.job_id
+          ).run();
+        } else if (["COMPLETE", "ERROR", "CANCEL_REQUESTED", "CANCEL_ACKNOWLEDGED"].includes(status)) {
+          const detail = statusResult.failureMessage || "Kaggle ended the temporary notebook session. The node process is no longer hosted by this runtime.";
+          await env.DB.prepare(
+            "UPDATE temporary_runtime_node_jobs SET status='failed',stage='kaggle_session_ended',message=?,updated_at=?,completed_at=? WHERE job_id=? AND status IN ('queued','running','ready')"
+          ).bind(String(detail).slice(0, 500), now, now, row.job_id).run();
+        }
+        row = await latestJob(env.DB, account.id);
+      } catch (statusError) {
+        if (String(row.status) !== "ready") {
+          row = {
+            ...row,
+            message: "The Kaggle session status could not be refreshed. " +
+              String(statusError instanceof Error ? statusError.message : statusError).slice(0, 220)
+          };
+        }
+      }
+    }
+
+    return json({ job: presentJob(row) });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Kaggle node deployment status is unavailable.";
+    return json({ error: message }, error.status || 503);
+  }
+}
+
+export async function POST(request) {
+  let env;
+  let jobId = "";
+  try {
+    requireSameOrigin(request);
+    const auth = await authorized(request, "kaggle-node-deploy", 4);
+    env = auth.env;
+    const length = Number(request.headers.get("content-length") || 0);
+    if (Number.isFinite(length) && length > 4096) throw fail("The Kaggle deployment request is too large.", 413);
+    const body = await request.json().catch(() => ({}));
+    if (body.acknowledgeUsageBilling !== true) {
+      throw fail("Confirm that Kaggle compute quotas and temporary notebook-session limits may apply before starting the node.", 400);
+    }
+
+    const active = await env.DB.prepare(
+      "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
+      "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' AND status IN ('queued','running','ready') " +
+      "ORDER BY created_at DESC LIMIT 1"
+    ).bind(auth.account.id).first();
+    if (active) {
+      return json({
+        accepted: true,
+        reused: true,
+        job: presentJob(active),
+        message: "Evechain already has a Kaggle node runner for this account. The existing session is being reused; no second notebook was created."
+      }, 202);
+    }
+
+    const provider = await inspectProvider("kaggle", auth.credential);
+    const username = String(provider.account?.username || provider.account?.account || "").trim();
+    if (!/^[a-z0-9_-]{2,100}$/i.test(username)) {
+      throw fail("Kaggle verified the credentials but did not return a valid account username.", 502);
+    }
+
+    const deploymentId = crypto.randomUUID();
+    jobId = deploymentId;
+    const suffix = deploymentId.replace(/-/g, "").slice(0, 16);
+    const notebookSlug = username + "/evechain-node-" + suffix;
+    const notebookTitle = "evechain-node-" + suffix;
+    const callbackToken = [...crypto.getRandomValues(new Uint8Array(32))]
+      .map(value => value.toString(16).padStart(2, "0")).join("");
+    const callbackHash = [...new Uint8Array(await crypto.subtle.digest(
+      "SHA-256", new TextEncoder().encode(callbackToken)
+    ))].map(value => value.toString(16).padStart(2, "0")).join("");
+    const now = new Date().toISOString();
+    const appOrigin = new URL(String(env.PUBLIC_APP_URL || "https://node.evechain.org")).origin;
+    const callbackUrl = new URL("/api/providers/temporary/node/callback", appOrigin).toString();
+    const coreCommit = safeValue(env.EVECHAIN_CORE_COMMIT || DEFAULT_CORE_COMMIT, "Core commit pin", 40);
+    const nodeAgentCommit = safeValue(env.EVECHAIN_NODE_AGENT_COMMIT || NODE_AGENT_COMMIT, "Node Agent commit pin", 40);
+    if (!/^[a-f0-9]{40}$/i.test(coreCommit) || !/^[a-f0-9]{40}$/i.test(nodeAgentCommit)) {
+      throw fail("The pinned Core or Node Agent revision is invalid. No Kaggle notebook was created.", 503);
+    }
+
+    const runtimeHost = "kaggle-" + suffix + ".temporary.evechain.org";
+    const config = {
+      EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL: "https://raw.githubusercontent.com/Evechain/node/" + TEMPORARY_BOOTSTRAP_COMMIT + "/scripts/bootstrap-daytona-node.sh",
+      EVECHAIN_DEPLOYMENT_ID: deploymentId,
+      EVECHAIN_BOOTSTRAP_CALLBACK_URL: callbackUrl,
+      EVECHAIN_BOOTSTRAP_TOKEN: callbackToken,
+      EVECHAIN_CORE_COMMIT: coreCommit,
+      EVECHAIN_NODE_AGENT_COMMIT: nodeAgentCommit,
+      EVECHAIN_NODE_PUBLIC_HOST: runtimeHost,
+      EVECHAIN_NODE_PUBLIC_API_URL: "https://" + runtimeHost,
+      EVECHAIN_NODE_API_PORT: String(NODE_API_PORT),
+      EVECHAIN_NODE_P2P_PORT: "9000",
+      EVECHAIN_NODE_API_LISTEN_HOST: "127.0.0.1",
+      EVECHAIN_NODE_DISABLE_ADVERTISED_P2P: "true",
+      EVECHAIN_BETA_NETWORK_ID: safeValue(env.EVECHAIN_BETA_NETWORK_ID, "Beta network ID", 180),
+      EVECHAIN_BETA_GENESIS_URL: safeValue(env.EVECHAIN_BETA_GENESIS_URL, "Beta genesis URL", 2048),
+      EVECHAIN_BETA_GENESIS_COMMITMENT: safeValue(env.EVECHAIN_BETA_GENESIS_COMMITMENT, "Beta genesis commitment", 128),
+      EVECHAIN_BETA_BOOTSTRAP_PEERS: safeValue(env.EVECHAIN_BETA_BOOTSTRAP_PEERS, "Beta bootstrap peer list", 8192)
+    };
+    const source = buildNotebookSource(config);
+    const nowForInsert = new Date().toISOString();
+    await env.DB.prepare(
+      "INSERT INTO temporary_runtime_node_jobs " +
+      "(job_id,account_id,provider,resource_id,status,stage,message,bootstrap_token_hash,created_at,updated_at) " +
+      "VALUES (?,?,'kaggle',?,'queued','notebook_submitted',?,?,?,?)"
+    ).bind(
+      deploymentId, auth.account.id, notebookSlug,
+      "Evechain is preparing a new private Kaggle script notebook for the temporary node runner.",
+      callbackHash, nowForInsert, nowForInsert
+    ).run();
+
+    const accepted = await runProviderSessionAction("kaggle", auth.credential, "createNodeRunner", {
+      slug: notebookSlug,
+      title: notebookTitle,
+      source
+    });
+    await env.DB.prepare(
+      "UPDATE temporary_runtime_node_jobs SET status='running',stage='notebook_submitted',message=?,process_id=?,updated_at=? WHERE job_id=? AND status='queued'"
+    ).bind(
+      "Kaggle accepted the private Evechain node runner and started its temporary notebook session. The runtime can operate for up to 12 hours; inbound public P2P is unavailable.",
+      accepted.operation || (accepted.versionNumber ? String(accepted.versionNumber) : null),
+      new Date().toISOString(), deploymentId
+    ).run();
+
+    const row = await latestJob(env.DB, auth.account.id);
+    return json({
+      accepted: true,
+      reused: false,
+      provider: "kaggle",
+      providerName: "Kaggle Compute",
+      notebookUrl: accepted.notebookUrl,
+      runtimeWarning: "This node runs inside a private Kaggle script notebook. Kaggle CPU/GPU notebook sessions are temporary (up to 12 hours), and Kaggle does not provide a public inbound P2P listener or public RPC endpoint. The node can attempt outbound peer connections only; use a public VPS for reliable peer reachability.",
+      job: presentJob(row)
+    }, 202);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Kaggle could not start the temporary node runner.";
+    if (env?.DB && jobId) {
+      const now = new Date().toISOString();
+      await env.DB.prepare(
+        "UPDATE temporary_runtime_node_jobs SET status='failed',stage='launch_failed',message=?,updated_at=?,completed_at=? WHERE job_id=? AND status IN ('queued','running')"
+      ).bind(message.slice(0, 500), now, now, jobId).run().catch(() => {});
+    }
+    return json({ accepted: false, error: message }, error.status || 422);
+  }
+}
