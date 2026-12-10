@@ -76,9 +76,12 @@ test("Kaggle respects its single batch CPU session and waits before retrying", a
   assert.doesNotMatch(route, /retry_count=CASE WHEN \?='blocked'/);
   assert.doesNotMatch(route, /SET retry_count=0,status='blocked',stage='kaggle_compute_quota'/);
   assert.match(route, /kaggle_slot_retry_submitting/);
+  assert.ok(route.includes("waitingForCompute: true"));
+  assert.ok(!route.includes("waitingForCompute: true, error:"));
   assert.match(route, /freshSuffix/);
   assert.match(route, /resource_id=\?,bootstrap_token_hash=\?/);
   assert.match(workspace, /item\.status === "blocked" && item\.stage === "kaggle_compute_quota"/);
+  assert.ok(workspace.includes('"queued", "running", "ready", "blocked"'));
 });
 
 test("temporary runtime status refreshes every active runner independently", async () => {
