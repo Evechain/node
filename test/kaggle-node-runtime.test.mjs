@@ -31,10 +31,14 @@ test("Kaggle node runner retries transient DNS failures and reports network wait
 test("temporary runtime callbacks and Kaggle polling never write into Codespaces jobs", async () => {
   const kaggle = await read("app/api/providers/kaggle/node/route.js");
   const callback = await read("app/api/providers/temporary/node/callback/route.js");
+  const workspace = await read("app/components/deploy-workspace.tsx");
 
+  assert.match(workspace, /item\\.provider === "kaggle" && item\\.status === "failed" && item\\.stage === "network_unavailable"/);
   assert.doesNotMatch(kaggle, /evechain_codespaces_node_jobs/);
   assert.doesNotMatch(callback, /evechain_codespaces_node_jobs/);
   assert.match(kaggle, /stage='session_status_retrying'/);
+  assert.match(kaggle, /row\\.status === "failed" && row\\.stage === "network_unavailable"/);
+  assert.match(kaggle, /'eai_again'/);
   assert.match(kaggle, /kaggle_dns_retry_1/);
   assert.match(kaggle, /retry_count<1/);
   assert.match(kaggle, /retryClaim\.meta\?\.changes/);
