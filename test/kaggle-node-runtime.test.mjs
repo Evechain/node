@@ -62,11 +62,16 @@ test("Kaggle respects its single batch CPU session and waits before retrying", a
 
   assert.match(provider, /async function listKaggleActiveSessions/);
   assert.match(provider, /GetKernelSessionStatus/);
+  assert.match(provider, /sortBy: "DATE_RUN"/);
+  assert.match(provider, /page <= 10/);
+  assert.match(provider, /nextPageToken/);
   assert.match(provider, /kaggleBatchSlotError/);
   assert.match(provider, /KAGGLE_BATCH_CPU_SLOT_BUSY/);
   assert.match(provider, /const capacity = await listKaggleActiveSessions/);
   assert.ok(provider.includes("KernelsApiService/SaveKernel"));
   assert.ok(providerCore.includes('"listActiveSessions"'));
+  assert.match(provider, /manageSessionsUrl: "https:\/\/www\\.kaggle\\.com\/code"/);
+  assert.match(route, /manageSessionsUrl: row\\.provider === "kaggle"/);
   assert.match(route, /stage='kaggle_compute_quota'/);
   assert.match(route, /listActiveSessions/);
   assert.match(route, /activeSessions\[0\]\.title/);
@@ -85,6 +90,8 @@ test("Kaggle respects its single batch CPU session and waits before retrying", a
   assert.ok(workspace.includes('"Waiting for Kaggle compute"'));
   assert.ok(workspace.includes('item.provider === "kaggle" && item.status === "blocked" && item.stage === "kaggle_compute_quota"'));
   assert.ok(workspace.includes('"queued", "running", "ready", "blocked"'));
+  assert.ok(workspace.includes("const quotaWaiting = launchResult?.job?.provider === \"kaggle\""));
+  assert.ok(workspace.includes("Open Kaggle to stop an unused CPU session"));
 });
 
 test("temporary runtime status refreshes every active runner independently", async () => {
