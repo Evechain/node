@@ -16,8 +16,12 @@ test("Kaggle node runner retries transient DNS failures and reports network wait
   assert.match(route, /socket\.gaierror/);
   assert.match(route, /waiting_for_network/);
   assert.match(route, /network_unavailable/);
-  assert.match(route, /open_with_network_retry\(CONFIG\['EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL'\]/);
-  assert.match(provider, /enableInternet: true/);
+  assert.ok(route.includes("open_with_network_retry(CONFIG['EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL']"));
+  assert.ok(provider.includes("enableInternet: true"));
+  assert.ok(route.includes('const TEMPORARY_BOOTSTRAP_COMMIT = "d218b8ad18026aa64beacc1f98d8dbc067317b22"'));
+  const bootstrap = await read("scripts/bootstrap-daytona-node.sh");
+  assert.ok(bootstrap.includes("NETWORK_RETRY_ATTEMPTS=10"));
+  assert.ok(bootstrap.includes('retry_network "download Rustup installer"'));
 });
 
 test("temporary runtime status refreshes every active runner independently", async () => {
@@ -27,8 +31,8 @@ test("temporary runtime status refreshes every active runner independently", asy
   for (const route of [daytona, kaggle]) {
     assert.match(route, /async function listJobs/);
     assert.match(route, /const activeJobs = jobs\.filter/);
-    assert.match(route, /activeJobs\\.slice\\(offset, offset \\+ 5\\)/);
-    assert.match(route, /Promise\\.allSettled\\(batch\\.map/);
+    assert.ok(route.includes("activeJobs.slice(offset, offset + 5)"));
+    assert.ok(route.includes("Promise.allSettled(batch.map"));
     assert.match(route, /return json\(\{ job: presentJob\(jobs\[0\] \|\| null\), jobs: jobs\.map\(presentJob\) \}\)/);
   }
 });
