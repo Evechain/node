@@ -51,7 +51,7 @@ function presentJob(row) {
     status: row.status,
     stage: row.stage,
     message: row.message,
-    notebookUrl: "https://www.kaggle.com/code/" + String(row.resource_id || "").replace("/", "/"),
+    notebookUrl: "https://www.kaggle.com/code/" + String(row.resource_id || "").split("/").map(encodeURIComponent).join("/"),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     completedAt: row.completed_at
@@ -228,15 +228,32 @@ export async function POST(request) {
     };
     const source = buildNotebookSource(config);
     const nowForInsert = new Date().toISOString();
-    await env.DB.prepare(
-      "INSERT INTO temporary_runtime_node_jobs " +
-      "(job_id,account_id,provider,resource_id,status,stage,message,bootstrap_token_hash,created_at,updated_at) " +
-      "VALUES (?,?,'kaggle',?,'queued','notebook_submitted',?,?,?,?)"
-    ).bind(
-      deploymentId, auth.account.id, notebookSlug,
-      "Evechain is preparing a new private Kaggle script notebook for the temporary node runner.",
-      callbackHash, nowForInsert, nowForInsert
-    ).run();
+    try {
+      await env.DB.prepare(
+        "INSERT INTO temporary_runtime_node_jobs " +
+        "(job_id,account_id,provider,resource_id,status,stage,message,bootstrap_token_hash,created_at,updated_at) " +
+        "VALUES (?,?,'kaggle',?,'queued','notebook_submitted',?,?,?,?)"
+      ).bind(
+        deploymentId, auth.account.id, notebookSlug,
+        "Evechain is preparing a new private Kaggle script notebook for the temporary node runner.",
+        callbackHash, nowForInsert, nowForInsert
+      ).run();
+    } catch (insertError) {
+      const concurrent = await env.DB.prepare(
+        "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
+        "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' AND status IN ('queued','running','ready') " +
+        "ORDER BY created_at DESC LIMIT 1"
+      ).bind(auth.account.id).first();
+      if (concurrent) {
+        return json({
+          accepted: true,
+          reused: true,
+          job: presentJob(concurrent),
+          message: "Another request already started a Kaggle node runner. Evechain reused that deployment; no second notebook was created."
+        }, 202);
+      }
+      throw insertError;
+    }
 
     const accepted = await runProviderSessionAction("kaggle", auth.credential, "createNodeRunner", {
       slug: notebookSlug,
