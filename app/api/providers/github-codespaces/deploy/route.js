@@ -118,7 +118,7 @@ export async function POST(request) {
 
     const existing = await env.DB.prepare(
       "SELECT job_id,codespace_name,status,stage,message,created_at,updated_at,expires_at " +
-      "FROM evechain_codespaces_node_jobs WHERE account_id=? AND status IN ('queued','running') " +
+      "FROM evechain_codespaces_node_jobs WHERE account_id=? AND status IN ('queued','running','ready') " +
       "ORDER BY created_at DESC LIMIT 1"
     ).bind(account.id).first();
 
