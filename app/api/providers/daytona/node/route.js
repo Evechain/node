@@ -251,7 +251,7 @@ export async function POST(request) {
       EVECHAIN_BETA_GENESIS_COMMITMENT: safeValue(env.EVECHAIN_BETA_GENESIS_COMMITMENT, "Beta genesis commitment", 128),
       EVECHAIN_BETA_BOOTSTRAP_PEERS: safeValue(env.EVECHAIN_BETA_BOOTSTRAP_PEERS, "Beta bootstrap peer list", 8192)
     };
-    const command = 'curl --proto =https --tlsv1.2 -fsSL --retry 3 --max-time 60 "$EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL" -o /tmp/evechain-daytona-node-bootstrap.sh && chmod 0700 /tmp/evechain-daytona-node-bootstrap.sh && exec bash /tmp/evechain-daytona-node-bootstrap.sh';
+    const command = 'curl --proto =https --tlsv1.2 -fsSL --retry 10 --retry-all-errors --retry-delay 5 --retry-max-time 300 --connect-timeout 20 --max-time 90 "$EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL" -o /tmp/evechain-daytona-node-bootstrap.sh && chmod 0700 /tmp/evechain-daytona-node-bootstrap.sh && exec bash /tmp/evechain-daytona-node-bootstrap.sh';
 
     const process = await startDaytonaSandboxProcess(auth.credential, sandboxId, command, { env: processEnv });
     processLaunched = true;
