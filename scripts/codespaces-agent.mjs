@@ -135,7 +135,7 @@ async function runDeploymentAttempt(job) {
       ]);
       if (stopped) break;
       try {
-        const diagnosticOutput = sanitizeDiagnosticOutput(outputTail);
+        const diagnosticOutput = sanitizeDiagnosticOutput(outputTail, 4000);
         const pollPayload = { execution: true };
         if (diagnosticOutput && diagnosticOutput !== lastDiagnosticOutput) {
           pollPayload.diagnosticOutput = diagnosticOutput;
