@@ -95,34 +95,39 @@ export async function GET(request) {
     const { env, account, credential, options } = auth;
     let jobs = await listJobs(env.DB, account.id);
     const activeJobs = jobs.filter(job => ["queued", "running", "ready"].includes(String(job.status)));
-    for (const job of activeJobs) {
-      try {
-        const sandbox = await runProviderSessionAction(
-          "daytona", credential, "sandboxStatus", job.resource_id, options
-        );
-        const state = String(sandbox?.status || "").toLowerCase();
-        if (["paused", "stopped", "deleted", "deleting", "error", "failed"].includes(state)) {
-          const now = new Date().toISOString();
-          await env.DB.prepare(
-            "UPDATE temporary_runtime_node_jobs SET status='failed',stage='temporary_runtime_stopped',message=?,updated_at=?,completed_at=? " +
-            "WHERE job_id=? AND status IN ('queued','running','ready')"
-          ).bind(
-            "The Daytona sandbox is " + state + ". This temporary node runtime is no longer active; start a new deployment or move the node to a public VPS.",
-            now, now, job.job_id
-          ).run();
+    // Refresh several sandboxes concurrently in small batches. A slow or
+    // missing sandbox must not delay status updates for the other node jobs.
+    for (let offset = 0; offset < activeJobs.length; offset += 5) {
+      const batch = activeJobs.slice(offset, offset + 5);
+      await Promise.allSettled(batch.map(async job => {
+        try {
+          const sandbox = await runProviderSessionAction(
+            "daytona", credential, "sandboxStatus", job.resource_id, options
+          );
+          const state = String(sandbox?.status || "").toLowerCase();
+          if (["paused", "stopped", "deleted", "deleting", "error", "failed"].includes(state)) {
+            const now = new Date().toISOString();
+            await env.DB.prepare(
+              "UPDATE temporary_runtime_node_jobs SET status='failed',stage='temporary_runtime_stopped',message=?,updated_at=?,completed_at=? " +
+              "WHERE job_id=? AND status IN ('queued','running','ready')"
+            ).bind(
+              "The Daytona sandbox is " + state + ". This temporary node runtime is no longer active; start a new deployment or move the node to a public VPS.",
+              now, now, job.job_id
+            ).run();
+          }
+        } catch (statusError) {
+          if (Number(statusError?.status || 0) === 404) {
+            const now = new Date().toISOString();
+            await env.DB.prepare(
+              "UPDATE temporary_runtime_node_jobs SET status='failed',stage='temporary_runtime_missing',message=?,updated_at=?,completed_at=? " +
+              "WHERE job_id=? AND status IN ('queued','running','ready')"
+            ).bind(
+              "Daytona no longer has the selected sandbox. This temporary node runtime has ended and can be redeployed on another connected sandbox.",
+              now, now, job.job_id
+            ).run();
+          }
         }
-      } catch (statusError) {
-        if (Number(statusError?.status || 0) === 404) {
-          const now = new Date().toISOString();
-          await env.DB.prepare(
-            "UPDATE temporary_runtime_node_jobs SET status='failed',stage='temporary_runtime_missing',message=?,updated_at=?,completed_at=? " +
-            "WHERE job_id=? AND status IN ('queued','running','ready')"
-          ).bind(
-            "Daytona no longer has the selected sandbox. This temporary node runtime has ended and can be redeployed on another connected sandbox.",
-            now, now, job.job_id
-          ).run();
-        }
-      }
+      }));
     }
     jobs = await listJobs(env.DB, account.id);
     return json({ job: presentJob(jobs[0] || null), jobs: jobs.map(presentJob) });
