@@ -230,7 +230,7 @@ test("deployment history is private to the owning Evechain account", async () =>
   assert.match(panel, /Compiling Evechain Core/);
   assert.match(panel, /Setting up your RPC node/);
   assert.match(panel, /This node is live/);
-  assert.match(panel, /fetch\("\/api\/deployments\?limit=20"/);
+  assert.ok(panel.includes('fetch("/api/deployments?limit=50"'));
 });
 
 test("connected infrastructure appears in Dashboard and Deployments and runs a real provider preflight", async () => {
