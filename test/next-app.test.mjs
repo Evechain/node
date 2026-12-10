@@ -337,7 +337,7 @@ test("permanent VM deployment retains capacity checks while temporary node runti
   assert.match(codespacesRoute, /evechain_codespaces_node_jobs/);
   assert.match(runtime, /availableVmProviders/);
   assert.match(runtime, /nodeActivationEnabled/);
-});;
+});
 
 test("Daytona v0 and v2 expose persistent Linux compute with explicit usage acknowledgement", async () => {
   const provider = await fs.readFile(path.join(root, "lib/cloud-providers-extra.mjs"), "utf8");
