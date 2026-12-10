@@ -108,7 +108,8 @@ async function runDeploymentAttempt(job) {
   let outputTail = "";
   const capture = (stream, chunk) => {
     const value = chunk.toString();
-    outputTail = (outputTail + "\n[" + stream + "]\n" + value).slice(-14_000);
+    const streamLabel = stream === "stderr" ? "[stderr]" : "[stdout]";
+    outputTail = (outputTail + "\n" + streamLabel + "\n" + value).slice(-14_000);
     (stream === "stderr" ? process.stderr : process.stdout).write(value);
   };
   child.stdout?.on("data", chunk => capture("stdout", chunk));
