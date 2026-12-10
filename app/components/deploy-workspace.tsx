@@ -255,7 +255,8 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
   const activeDeployments = activeDeploymentItems.length;
   const needsAttention = deployments.filter(item =>
     ["failed", "cleanup_required"].includes(item.status) ||
-    (item.status === "blocked" && !(item.provider === "kaggle" && item.stage === "kaggle_compute_quota"))
+    (item.status === "blocked" &&
+      !(item.provider === "kaggle" && ["kaggle_compute_quota", "superseded_by_newer_quota_request"].includes(String(item.stage || ""))))
   ).length;
 
   const readinessChecks = [
