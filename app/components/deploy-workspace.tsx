@@ -225,7 +225,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
         const sandboxes = provider.id === "github-codespaces"
           ? all.filter((item: any) =>
               String(item.repository || "").toLowerCase() === "evechain/node" &&
-              String(item.branch || "").replace(/^refs\\/heads\\//, "") === "main"
+              String(item.branch || "").replace("refs/heads/", "") === "main"
             )
           : all.filter((item: any) => Boolean(item.id) && !["deleted", "deleting", "error"].includes(String(item.status || "").toLowerCase()));
         const selected = sandboxes[0];
