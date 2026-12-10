@@ -187,19 +187,20 @@ export async function POST(request) {
       now, account.id, now
     ).run();
 
-    const existing = await env.DB.prepare(
-      "SELECT job_id,codespace_name,status,stage,message,created_at,updated_at,expires_at " +
-      "FROM evechain_codespaces_node_jobs WHERE account_id=? AND status IN ('queued','running','ready') " +
-      "ORDER BY created_at DESC LIMIT 1"
-    ).bind(account.id).first();
+    const existingQuery = requestedName
+      ? env.DB.prepare(
+          "SELECT job_id,codespace_name,status,stage,message,created_at,updated_at,expires_at " +
+          "FROM evechain_codespaces_node_jobs WHERE account_id=? AND codespace_name=? AND status IN ('queued','running','ready') " +
+          "ORDER BY created_at DESC LIMIT 1"
+        ).bind(account.id, requestedName)
+      : env.DB.prepare(
+          "SELECT job_id,codespace_name,status,stage,message,created_at,updated_at,expires_at " +
+          "FROM evechain_codespaces_node_jobs WHERE account_id=? AND status IN ('queued','running','ready') " +
+          "ORDER BY created_at DESC LIMIT 1"
+        ).bind(account.id);
+    const existing = await existingQuery.first();
 
     if (existing) {
-      if (requestedName && existing.codespace_name !== requestedName) {
-        return json({
-          error: "There is already one active Evechain node deployment. Eve will keep working on that request first.",
-          activeJob: publicJob(existing)
-        }, 409);
-      }
       if (existing.status === "queued") {
         await env.DB.prepare(
           "UPDATE evechain_codespaces_node_jobs SET expires_at=MAX(expires_at,?),message=?,updated_at=? WHERE job_id=? AND status='queued'"
@@ -266,9 +267,9 @@ export async function POST(request) {
         now + QUEUE_TTL_MS
       ).run();
     } catch (error) {
-      // Protect against two tabs submitting at the same time. If the account
-      // already won the unique active-job insert, return that request.
-      const raced = await getCodespacesJob(env, account.id, "");
+      // Protect against two tabs submitting the same Codespace at once.
+      // Independent Codespaces can now deploy concurrently for this account.
+      const raced = await getCodespacesJob(env, account.id, codespace.name);
       if (raced && ["queued", "running", "ready"].includes(raced.status)) {
         return json({ accepted: true, job: publicJob(raced), reused: true }, 202);
       }
