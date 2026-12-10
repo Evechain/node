@@ -1370,6 +1370,9 @@ export default function DeploymentCenter() {
       : liveSyncState === "connecting"
         ? "CONNECTING"
         : "RECONNECTING";
+    const eveWorking = liveSyncState === "live" && current &&
+      isActive(deployment.status) && deployment.status !== "queued";
+    const evePresenceState = issue ? "issue" : eveWorking ? "working" : liveSyncState;
 
     const diagnosticAge = Date.now() - Number(deployment.diagnosticUpdatedAt || 0);
     const freshCodespacesOutput = deployment.deploymentType === "codespaces" &&
@@ -1384,19 +1387,22 @@ export default function DeploymentCenter() {
         <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 p-4 text-white shadow-sm sm:p-5" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/10 text-white"><Bot size={19}/></span>
+              <span className={"eve-live-presence eve-live-presence--" + evePresenceState} aria-hidden="true">
+                <span className="eve-live-presence__halo"/>
+                <span className="eve-live-presence__core"><Bot size={19}/></span>
+              </span>
               <div className="min-w-0">
                 <p className="text-[9px] font-extrabold uppercase tracking-[.17em] text-slate-400">Eve Intelligence</p>
-                <p className="mt-1 text-xs font-semibold text-white">{issue ? "I'm investigating a reported issue" : current ? "I'm monitoring this deployment" : "I'm watching the deployment status"}</p>
+                <p className="mt-1 text-xs font-semibold text-white">{issue ? "I'm investigating a reported issue" : eveWorking ? "I'm working through this deployment" : current ? "I'm monitoring this deployment" : "I'm watching the deployment status"}</p>
               </div>
             </div>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[9px] font-bold tracking-wide text-slate-200">
-              <span className={"size-1.5 rounded-full " + (liveSyncState === "live" ? "animate-pulse bg-emerald-400" : liveSyncState === "connecting" ? "animate-pulse bg-amber-300" : "bg-amber-400")}/>
+              <span className={"eve-live-feed-dot " + (liveSyncState === "live" ? "eve-live-feed-dot--live" : liveSyncState === "connecting" ? "eve-live-feed-dot--connecting" : "eve-live-feed-dot--reconnecting")}/>
               {liveConnectionLabel}
             </span>
           </div>
 
-          <p className="mt-5 text-[13px] leading-7 text-slate-100">{eveNarration}</p>
+          <p key={eveNarration} className="eve-live-narration mt-5 text-[13px] leading-7 text-slate-100">{eveNarration}</p>
 
           {freshCodespacesOutput ? (
             <div className="mt-5 border-t border-white/10 pt-4">
@@ -1404,7 +1410,7 @@ export default function DeploymentCenter() {
                 <p className="text-[9px] font-bold uppercase tracking-[.13em] text-slate-400">Live process output</p>
                 <span className="text-[9px] text-slate-500">{formatTime(new Date(Number(deployment.diagnosticUpdatedAt)).toISOString())}</span>
               </div>
-              <pre className="mt-3 max-h-[34dvh] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-black/50 p-3 font-mono text-[10px] leading-5 text-slate-200">{deployment.diagnosticOutput}</pre>
+              <pre key={deployment.diagnosticUpdatedAt} className="eve-live-output mt-3 max-h-[34dvh] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-black/50 p-3 font-mono text-[10px] leading-5 text-slate-200">{deployment.diagnosticOutput}</pre>
             </div>
           ) : null}
 
@@ -1414,7 +1420,10 @@ export default function DeploymentCenter() {
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[9px] text-slate-400">
             <span>{liveCheckedAt ? "Status checked " + formatTime(liveCheckedAt) : "Connecting to the live status feed…"}</span>
-            <span>{current ? "Monitoring current step" : "Current state only"} · 5-second refresh</span>
+            <span className="inline-flex items-center gap-2">
+              {eveWorking ? <span className="eve-live-waveform" aria-label="Eve is active"><i/><i/><i/><i/><i/></span> : null}
+              {current ? "Monitoring current step" : "Current state only"} · 5-second refresh
+            </span>
           </div>
         </section>
       </div>
