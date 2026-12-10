@@ -78,7 +78,7 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(agentRoute, /row\.github_user_id/);
   assert.match(deployRoute, /getGitHubCodespace/);
   assert.match(deployRoute, /Evechain\/node/);
-  assert.match(deployRoute, /status IN \('queued','running'\)/);
+  assert.match(deployRoute, /status IN \('queued','running','ready'\)/);
   assert.match(agentRoute, /verifyLinkedCodespace/);
   assert.match(agentRoute, /monitor: true/);
   assert.match(agentRoute, /agent_last_seen_at/);
