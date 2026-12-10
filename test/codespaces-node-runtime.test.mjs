@@ -165,7 +165,7 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(recoveryModule, /\[a-f0-9\]\{40\}/);
   assert.match(recoveryModule, /KAGGLE_BOOTSTRAP_COMMIT = "398795bea5977f694ccd5b85be5f7e1b63f361c5"/);
   assert.match(recoveryModule, /createNodeRunner/);
-  assert.match(recoveryModule, /\[\\r\\n\\0\]/);
+  assert.ok(recoveryModule.includes("[\\r\\n\\0]"));
   assert.match(recoveryModule, /createNodeRunner/);
   assert.match(recoveryModule, /temporary_runtime_node_jobs runtime/);
   assert.match(recoveryModule, /monitorKaggleRuntimeJobs/);
