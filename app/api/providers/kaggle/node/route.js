@@ -257,7 +257,7 @@ export async function GET(request) {
             ))].map(value => value.toString(16).padStart(2, "0")).join("");
             const retryClaim = await env.DB.prepare(
               "UPDATE temporary_runtime_node_jobs SET bootstrap_token_hash=?,status='running',stage='kaggle_slot_retry_submitting',message=?,updated_at=?,completed_at=NULL " +
-              "WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota'
+              "WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota'"
             ).bind(
               callbackHash,
               "Kaggle's batch CPU slot is now available. Eve is submitting one fresh private notebook for this deployment.",
@@ -277,7 +277,7 @@ export async function GET(request) {
               });
               await env.DB.prepare(
                 "UPDATE temporary_runtime_node_jobs SET status='running',stage='notebook_submitted',resource_id=?,bootstrap_token_hash=?,message=?,process_id=?,updated_at=?,completed_at=NULL " +
-                "WHERE job_id=? AND provider='kaggle' AND status='running' AND stage='kaggle_slot_retry_submitting'
+                "WHERE job_id=? AND provider='kaggle' AND status='running' AND stage='kaggle_slot_retry_submitting'"
               ).bind(
                 notebookSlug,
                 callbackHash,
