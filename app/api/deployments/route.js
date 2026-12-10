@@ -524,20 +524,6 @@ export async function POST(request) {
       }, 202);
     }
 
-    const activeProviderDeployment = await env.DB.prepare(
-      "SELECT id,provider,status,region,plan,provider_resource_id,public_ipv4,public_ipv6,node_agent_url,error_code,error_message,created_at,updated_at,completed_at,deleted_at " +
-      "FROM deployments WHERE account_id=? AND provider=? AND status NOT IN ('failed','cleanup_required','deleted') " +
-      "ORDER BY created_at DESC LIMIT 1"
-    ).bind(account.id, providerId).first();
-    if (activeProviderDeployment) {
-      return json({
-        accepted: true,
-        duplicateRequest: true,
-        deployment: presentDeployment(activeProviderDeployment),
-        message: "Evechain already has an active node deployment on this provider. The existing deployment is being reused; no second server was created."
-      }, 202);
-    }
-
     const regionId = String(body.region || "");
     const planId = String(body.plan || "");
     const selectedRegion = catalog.regions.find(item => String(item.id) === regionId);
