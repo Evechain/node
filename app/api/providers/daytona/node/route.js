@@ -8,6 +8,7 @@ import { exposeDaytonaSandboxPort, startDaytonaSandboxProcess } from "../../../.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const DAYTONA_BOOTSTRAP_COMMIT = "c018a000f09b0912839c3f9e10b55b28bd4849f6";
 const NODE_AGENT_COMMIT = "c018a000f09b0912839c3f9e10b55b28bd4849f6";
 const NODE_API_PORT = 8081;
 
@@ -141,7 +142,7 @@ export async function POST(request) {
     const now = new Date().toISOString();
     const appOrigin = new URL(String(env.PUBLIC_APP_URL || "https://node.evechain.org")).origin;
     const callbackUrl = new URL("/api/providers/daytona/node/callback", appOrigin).toString();
-    const scriptUrl = "https://raw.githubusercontent.com/Evechain/node/" + nodeAgentCommit + "/scripts/bootstrap-daytona-node.sh";
+    const scriptUrl = "https://raw.githubusercontent.com/Evechain/node/" + DAYTONA_BOOTSTRAP_COMMIT + "/scripts/bootstrap-daytona-node.sh";
 
     await env.DB.prepare(
       "INSERT INTO temporary_runtime_node_jobs " +
@@ -169,8 +170,7 @@ export async function POST(request) {
       EVECHAIN_BETA_GENESIS_COMMITMENT: safeValue(env.EVECHAIN_BETA_GENESIS_COMMITMENT, "Beta genesis commitment", 128),
       EVECHAIN_BETA_BOOTSTRAP_PEERS: safeValue(env.EVECHAIN_BETA_BOOTSTRAP_PEERS, "Beta bootstrap peer list", 8192)
     };
-    const command =
-      "bash -lc 'curl --proto "=https" --tlsv1.2 -fsSL --retry 3 --max-time 60 "$EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL" -o /tmp/evechain-daytona-node-bootstrap.sh && chmod 0700 /tmp/evechain-daytona-node-bootstrap.sh && exec bash /tmp/evechain-daytona-node-bootstrap.sh'";
+    const command = 'curl --proto =https --tlsv1.2 -fsSL --retry 3 --max-time 60 "$EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL" -o /tmp/evechain-daytona-node-bootstrap.sh && chmod 0700 /tmp/evechain-daytona-node-bootstrap.sh && exec bash /tmp/evechain-daytona-node-bootstrap.sh';
 
     const process = await startDaytonaSandboxProcess(auth.credential, sandboxId, command, { env: processEnv });
     await env.DB.prepare(
