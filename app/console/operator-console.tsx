@@ -235,8 +235,11 @@ export default function OperatorConsole() {
     setManifestBusy(true); setAgentError("");
     try {
       const manifestJson = await manifest.text();
-      await agentFetch(endpoint.replace(/\/$/, "") + "/api/node/manifest", { method: "POST", body: JSON.stringify({ manifestJson }) }, agentToken);
-      setManifest(null); setAgentNotice("The signed manifest passed the Node Agent verification step.");
+      const result = await agentFetch(endpoint.replace(/\/$/, "") + "/api/node/manifest", { method: "POST", body: JSON.stringify({ manifestJson }) }, agentToken);
+      setManifest(null);
+      setAgentNotice(result?.providerApproved === true
+        ? "The quorum-signed network manifest is installed and this exact RPC identity is approved."
+        : "The quorum-signed network manifest is installed. This Full Node is not listed as an approved RPC provider.");
       await refreshAgent(endpoint, agentToken);
     } catch (cause) { setAgentError(cause instanceof Error ? cause.message : "Manifest verification failed."); }
     finally { setManifestBusy(false); }

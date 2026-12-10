@@ -38,7 +38,11 @@ async function withCanonicalFiles(run) {
   const fakeCli = `#!/usr/bin/env node
 const args = process.argv.slice(2);
 if (args[0] === 'verify-genesis') process.stdout.write(JSON.stringify({valid:true,profile:'BETA',network_id:'evechain-beta',genesis_commitment:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',signer_set_hash:'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',active_signers:4,quorum_threshold_bps:6667}));
-else if (args[0] === 'verify-manifest') process.stdout.write(JSON.stringify({valid:true,profile:'BETA',network_id:'evechain-beta',genesis_commitment:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',manifest_hash:'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',sequence:1,quorum_threshold_bps:6667,rpc_provider_count:2,bootstrap_peer_count:2}));
+else if (args[0] === 'verify-manifest') {
+  const manifestPath = args[args.indexOf('--manifest-file') + 1];
+  const manifest = JSON.parse(require('node:fs').readFileSync(manifestPath, 'utf8'));
+  process.stdout.write(JSON.stringify({valid:true,profile:'BETA',network_id:'evechain-beta',genesis_commitment:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',manifest_hash:manifest.sequence === 1 ? 'c'.repeat(64) : 'd'.repeat(64),sequence:manifest.sequence,quorum_threshold_bps:6667,rpc_provider_count:2,bootstrap_peer_count:manifest.bootstrap_peers.length}));
+}
 else process.stdout.write('init-key verify-genesis verify-manifest');
 `;
   await fs.writeFile(binaryPath, fakeCli, { mode: 0o700 });
@@ -98,5 +102,87 @@ test('rejects mismatched network ID, manifest sequence and malformed signed peer
     manifest.bootstrap_peers = [peerA.slice(1), peerB];
     await fs.writeFile(manifestPath, JSON.stringify(manifest));
     await assert.rejects(() => manager.loadCanonicalNetwork(), /begin with a slash/);
+  });
+});
+
+
+test('accepts a chained signed manifest after the previous manifest expires without rolling back its pinned sequence', async () => {
+  await withCanonicalFiles(async ({ directory, genesisPath, manifestPath }) => {
+    const manager = new NodeManager({ dataDir: path.join(directory, 'state') });
+    const expiredPrevious = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
+    expiredPrevious.expires_at_ms = 1;
+    await fs.writeFile(manifestPath, JSON.stringify(expiredPrevious));
+    const nodePath = path.join(directory, 'node');
+    await fs.mkdir(nodePath);
+    manager.state = {
+      operatorId: 'my-operator',
+      nodeId: 'local-node',
+      peerId: 'local-peer',
+      publicApiUrl: 'https://rpc-local.evechain.net',
+      genesisPath,
+      genesisCommitment: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      networkId: 'evechain-beta',
+      nodePath,
+      networkManifestPath: manifestPath,
+      manifestHash: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+      manifestSequence: 1,
+      manifestApproved: false,
+      bootstrapPeers: [peerA, peerB],
+      desiredRunning: false
+    };
+    const nextManifest = {
+      manifest_version: 2, profile: 'BETA', network_id: 'evechain-beta',
+      genesis_commitment: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      protocol_version: 'vector-network/2.0.0', signer_epoch: 1,
+      signer_set_hash: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      quorum_threshold_bps: 6667, sequence: 2,
+      previous_manifest_hash: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+      issued_at_ms: 1, expires_at_ms: 4102444800000,
+      rpc_endpoints: [
+        { url: 'https://rpc-a.evechain.net', operator_id: 'operator-a', node_id: 'rpc-a', peer_id: 'peer-a' },
+        { url: 'https://rpc-b.evechain.net', operator_id: 'operator-b', node_id: 'rpc-b', peer_id: 'peer-b' }
+      ],
+      bootstrap_peers: [peerA, peerB], signatures: []
+    };
+    const result = await manager.installManifest(JSON.stringify(nextManifest));
+    assert.equal(result.installed, true);
+    assert.equal(result.providerApproved, false);
+    assert.equal(result.manifestHash, 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd');
+    assert.equal(result.sequence, 2);
+    assert.equal(manager.state.manifestApproved, false);
+    assert.equal(manager.state.manifestSequence, 2);
+    assert.equal(manager.state.networkManifestPath, path.join(nodePath, 'network-manifest.json'));
+  });
+});
+
+test('rejects a signed manifest that skips or breaks the persisted sequence chain', async () => {
+  await withCanonicalFiles(async ({ directory, genesisPath, manifestPath }) => {
+    const manager = new NodeManager({ dataDir: path.join(directory, 'state') });
+    const nodePath = path.join(directory, 'node');
+    await fs.mkdir(nodePath);
+    manager.state = {
+      operatorId: 'my-operator', nodeId: 'local-node', peerId: 'local-peer',
+      publicApiUrl: 'https://rpc-local.evechain.net', genesisPath,
+      genesisCommitment: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      networkId: 'evechain-beta', nodePath, networkManifestPath: manifestPath,
+      manifestHash: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+      manifestSequence: 1, manifestApproved: false,
+      bootstrapPeers: [peerA, peerB], desiredRunning: false
+    };
+    const wrong = {
+      manifest_version: 2, profile: 'BETA', network_id: 'evechain-beta',
+      genesis_commitment: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      protocol_version: 'vector-network/2.0.0', signer_epoch: 1,
+      signer_set_hash: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      quorum_threshold_bps: 6667, sequence: 3,
+      previous_manifest_hash: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+      issued_at_ms: 1, expires_at_ms: 4102444800000,
+      rpc_endpoints: [
+        { url: 'https://rpc-a.evechain.net', operator_id: 'operator-a', node_id: 'rpc-a', peer_id: 'peer-a' },
+        { url: 'https://rpc-b.evechain.net', operator_id: 'operator-b', node_id: 'rpc-b', peer_id: 'peer-b' }
+      ],
+      bootstrap_peers: [peerA, peerB], signatures: []
+    };
+    await assert.rejects(() => manager.installManifest(JSON.stringify(wrong)), /sequence by one/);
   });
 });

@@ -295,7 +295,7 @@ A running and synchronized node is not automatically an approved public RPC prov
 
 After the node has a stable public Node ID, Peer ID and HTTPS RPC URL, share only the **public provider record** from the Network Identity page with the authorized Beta coordinator. Never send the encrypted node key or passphrase.
 
-The signer quorum must approve a new NetworkManifest v2 containing this exact HTTPS URL, operator ID, Node ID and Peer ID. When the quorum-signed manifest is returned, open **Operations → Register this RPC provider** and upload the manifest. The controller verifies it against the canonical genesis and checks that it registers this exact node identity before installing it.
+The signer quorum approves NetworkManifest v2 updates. Upload the next signed sequence in **Operations → Signed network manifest**; the Node Agent checks the sequence and previous-manifest hash against its persisted trust anchor, then verifies it against the canonical genesis. A manifest is usable for network discovery even when this node is not one of its approved RPC providers. The console marks **Manifest approved** only when the manifest also registers this exact HTTPS URL, operator ID, Node ID and Peer ID.
 
 Until that approval is complete, the console shows **Registration pending**. Do not advertise the node as an approved RPC provider before the manifest is accepted.
 
