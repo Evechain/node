@@ -41,7 +41,7 @@ type Deployment = {
   completedAt?: string | null;
   deletedAt?: string | null;
   events: DeploymentEvent[];
-  deploymentType?: "codespaces";
+  deploymentType?: "codespaces" | "temporary_runtime";
   codespaceName?: string;
   stage?: string;
   message?: string;
@@ -98,6 +98,40 @@ const NODE_STEPS = [
   { id: "starting_node", label: "Starting your node", description: "Starting the non-signing Beta Full Node service" },
   { id: "waiting_for_sync", label: "Connecting and synchronizing", description: "Checking real peers, network identity and ledger synchronization" }
 ];
+
+const TEMPORARY_RUNTIME_STEPS = [
+  { id: "runtime", label: "Initialize temporary runtime", description: "Start the selected Daytona sandbox or private Kaggle notebook for this node deployment." },
+  { id: "network", label: "Resolve external network access", description: "Download the pinned bootstrap and recover from temporary DNS or network interruptions." },
+  { id: "environment", label: "Prepare the build environment", description: "Check the toolchain and install required runtime and system dependencies." },
+  { id: "sources", label: "Fetch pinned source revisions", description: "Retrieve the exact Evechain Core and Node Agent commits for this deployment." },
+  { id: "build", label: "Compile Evechain Core", description: "Build the pinned Core release binary inside this deployment's own runtime." },
+  { id: "trust", label: "Verify Beta network configuration", description: "Check the canonical network ID, genesis commitment and approved bootstrap peers." },
+  { id: "identity", label: "Create the node identity", description: "Create a non-signing node identity and initialize this node's local state." },
+  { id: "start", label: "Start and verify the node", description: "Start this node process and confirm its local health endpoint." }
+] as const;
+
+const TEMPORARY_RUNTIME_STAGE_INDEX: Record<string, number> = {
+  starting_runtime: 0,
+  notebook_submitted: 0,
+  notebook_running: 0,
+  waiting_for_network: 1,
+  waiting_for_bootstrap_network: 1,
+  network_unavailable: 1,
+  preparing_runtime: 2,
+  fetching_sources: 3,
+  building_core: 4,
+  verifying_beta_network: 5,
+  beta_trust_not_configured: 5,
+  creating_node_identity: 6,
+  node_running: 7,
+  node_process_stopped: 7,
+  temporary_runtime_stopped: 7,
+  temporary_runtime_missing: 7,
+  kaggle_session_ended: 1,
+  kaggle_bootstrap_failed: 1,
+  bootstrap_failed: 2,
+  launch_failed: 0
+};
 
 const STAGE_INDEX = new Map<string, number>(NODE_STEPS.map((step, index): [string, number] => [step.id, index]));
 
@@ -545,6 +579,15 @@ export default function DeploymentCenter() {
     deleted: deployments.filter(row => isDeleted(row.status)).length
   }), [deployments]);
 
+  const overviewDeploymentItems = useMemo(() => {
+    const active = deployments
+      .filter(row => isActive(row.status))
+      .sort((left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime());
+    const recentFinished = deployments.filter(row => !isActive(row.status)).slice(0, 4);
+    const seen = new Set(active.map(row => row.id));
+    return [...active, ...recentFinished.filter(row => !seen.has(row.id))];
+  }, [deployments]);
+
   const filteredDeployments = useMemo(() => {
     const needle = search.trim().toLowerCase();
     const rows = deployments.filter(row => {
@@ -789,8 +832,130 @@ export default function DeploymentCenter() {
     );
   }
 
+  function renderTemporaryRuntimeDeploymentCard(deployment: Deployment) {
+    const expanded = expandedDeployment === deployment.id;
+    const failed = isFailed(deployment.status);
+    const blocked = isBlocked(deployment.status);
+    const live = deployment.status === "ready";
+    const StatusIcon = statusIcon(deployment.status);
+    const currentIndex = TEMPORARY_RUNTIME_STAGE_INDEX[deployment.stage || ""] ??
+      (deployment.status === "queued" ? 0 : deployment.status === "running" ? 2 : -1);
+    const stepIndex = Math.max(0, currentIndex);
+    const providerName = deployment.provider === "daytona" ? "Daytona" : "Kaggle Compute";
+    const resourceLabel = deployment.providerResourceId || deployment.plan || "Temporary runtime";
+    const errorMessage = deployment.errorMessage || deployment.message || deployment.errorCode || "";
+
+    return (
+      <article key={deployment.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl border border-slate-100 bg-slate-50">
+                <ProviderLogo id={deployment.provider} name={providerName} size={23}/>
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-[.12em] text-slate-500">{providerName} · Temporary runtime</span>
+                  <span className={"inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-bold " + statusClasses(deployment.status)}>
+                    <StatusIcon size={11} className={isActive(deployment.status) ? "animate-spin" : ""}/>
+                    {displayStatus(deployment.status)}
+                  </span>
+                </div>
+                <h3 className="mt-1 break-all text-sm font-semibold text-slate-950">{resourceLabel}</h3>
+                <p className="mt-1 break-all text-[10px] text-slate-500">Deployment {deployment.id} <span className="px-1">·</span> {timeAgo(deployment.updatedAt)}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setExpandedDeployment(expanded ? null : deployment.id)}
+              aria-expanded={expanded}
+              className="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              {expanded ? "Hide details" : "Details"} <ChevronDown size={13} className={expanded ? "rotate-180" : ""}/>
+            </button>
+          </div>
+
+          <div className="mt-5">
+            <div className="flex items-center justify-between gap-3 text-[10px]">
+              <span className="font-semibold text-slate-600">
+                {live ? "Node process is ready" : failed ? "Deployment needs attention" : blocked ? "Waiting for trusted Beta configuration" : TEMPORARY_RUNTIME_STEPS[stepIndex]?.label || displayStatus(deployment.status)}
+              </span>
+              <span className="font-bold tabular-nums text-slate-700">{deployment.progress}%</span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+              <div className={"h-full rounded-full transition-[width] duration-500 " + (live ? "bg-emerald-500" : failed ? "bg-rose-500" : blocked ? "bg-amber-500" : "bg-blue-600")} style={{ width: Math.max(0, Math.min(100, deployment.progress)) + "%" }}/>
+            </div>
+            <div className="mt-2 flex flex-wrap justify-between gap-2 text-[9px] tabular-nums text-slate-400">
+              <span>Created {formatDate(deployment.createdAt)}</span>
+              <span>Updated {formatDate(deployment.updatedAt)}</span>
+            </div>
+          </div>
+
+          {deployment.message ? <p className="mt-4 text-[11px] leading-5 text-slate-700">{deployment.message}</p> : null}
+          {blocked ? <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[10px] leading-5 text-amber-900">Core can be built, but node activation remains blocked until the canonical Beta trust package is configured.</p> : null}
+          {failed && errorMessage ? (
+            <button
+              type="button"
+              onClick={() => setSelectedError({ title: providerName + " deployment failed · " + deployment.id, message: [deployment.errorCode, errorMessage].filter(Boolean).join(": ") })}
+              className="mt-3 flex min-h-10 w-full items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-left text-[11px] font-semibold text-rose-800 hover:bg-rose-100"
+            >
+              <AlertTriangle size={14} className="shrink-0"/>
+              <span className="min-w-0 flex-1">View this deployment's error details</span>
+              <Copy size={13} className="shrink-0"/>
+            </button>
+          ) : null}
+        </div>
+
+        {expanded ? (
+          <div className="border-t border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+            <section aria-label="Temporary node deployment roadmap" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h4 className="text-xs font-semibold text-slate-950">Deployment roadmap</h4>
+                  <p className="mt-1 text-[10px] leading-5 text-slate-500">Progress for this {providerName} runtime only. Other node deployments keep their own independent status.</p>
+                </div>
+                <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[9px] font-semibold tabular-nums text-slate-600">
+                  {(live ? TEMPORARY_RUNTIME_STEPS.length : stepIndex)} of {TEMPORARY_RUNTIME_STEPS.length} complete
+                </span>
+              </div>
+              <ol className="mt-4 space-y-3">
+                {TEMPORARY_RUNTIME_STEPS.map((step, index) => {
+                  const complete = live || (!failed && !blocked && currentIndex > index);
+                  const current = !live && index === currentIndex;
+                  const issue = current && (failed || blocked);
+                  const StepIcon = complete ? CheckCircle2 : issue ? (blocked ? AlertTriangle : XCircle) : current ? LoaderCircle : Circle;
+                  const state = complete ? "Complete" : issue ? (blocked ? "Blocked" : "Failed") : current ? (deployment.status === "queued" ? "Queued" : "In progress") : "Up next";
+                  const tone = complete ? "text-emerald-700" : issue ? (blocked ? "text-amber-700" : "text-rose-700") : current ? "text-blue-700" : "text-slate-400";
+                  return (
+                    <li key={step.id} className="flex items-start gap-3">
+                      <span className={"mt-0.5 " + tone}><StepIcon size={14} className={current && !issue ? "animate-spin" : ""}/></span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-[11px] font-semibold text-slate-800">{step.label}</p>
+                          <span className={"text-[9px] font-semibold uppercase tracking-[.08em] " + tone}>{state}</span>
+                        </div>
+                        <p className="mt-0.5 text-[10px] leading-5 text-slate-500">{step.description}</p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+            <div className="mt-4 grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-2">
+              <div><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Provider resource</p><p className="mt-1 break-all text-[10px] font-medium text-slate-700">{deployment.providerResourceId || "Not assigned"}</p></div>
+              <div><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Deployment ID</p><p className="mt-1 break-all text-[10px] font-medium text-slate-700">{deployment.id}</p></div>
+              <div><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Current stage</p><p className="mt-1 text-[10px] font-medium text-slate-700">{deployment.stage?.replaceAll("_", " ") || "—"}</p></div>
+              <div><p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Last update</p><p className="mt-1 text-[10px] font-medium text-slate-700">{formatDate(deployment.updatedAt)}</p></div>
+            </div>
+          </div>
+        ) : null}
+      </article>
+    );
+  }
+
   function renderDeploymentCard(deployment: Deployment) {
     if (deployment.deploymentType === "codespaces") return renderCodespacesDeploymentCard(deployment);
+    if (deployment.deploymentType === "temporary_runtime") return renderTemporaryRuntimeDeploymentCard(deployment);
     const currentIndex = stageIndex(deployment.status);
     const failed = isFailed(deployment.status);
     const deleted = isDeleted(deployment.status);
@@ -1097,10 +1262,10 @@ export default function DeploymentCenter() {
             <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(300px,.75fr)]">
               <article className="min-w-0">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                  <div><h2 className="text-sm font-semibold text-slate-950">Recent deployments</h2><p className="mt-1 text-[10px] text-slate-500">VPS deployments and Codespaces node jobs</p></div>
+                  <div><h2 className="text-sm font-semibold text-slate-950">Recent deployments</h2><p className="mt-1 text-[10px] text-slate-500">Every active deployment, plus the four most recent finished jobs</p></div>
                   <button type="button" onClick={() => setActiveTab("deployments")} className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700">Open deployment workbench <ArrowRight size={12}/></button>
                 </div>
-                {deployments.length ? <div className="space-y-3">{deployments.slice(0, 4).map(renderDeploymentCard)}</div> : (
+                {deployments.length ? <div className="space-y-3">{overviewDeploymentItems.map(renderDeploymentCard)}</div> : (
                   <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-8 text-center">
                     <span className="mx-auto grid size-11 place-items-center rounded-xl bg-slate-100 text-slate-500"><Server size={19}/></span>
                     <h3 className="mt-3 text-sm font-semibold text-slate-900">No deployment jobs yet</h3>
