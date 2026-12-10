@@ -337,15 +337,12 @@ function roadmapStepsFor(deployment: Deployment): readonly RoadmapStep[] {
 function roadmapIndexFor(deployment: Deployment): number {
   if (deployment.status === "ready") return roadmapStepsFor(deployment).length;
   if (deployment.deploymentType === "codespaces") {
-    const index = codespacesRoadmapIndex(deployment.stage || "");
-    return index >= 0 ? index : isActive(deployment.status) ? 0 : -1;
+    return codespacesRoadmapIndex(deployment.stage || "");
   }
   if (deployment.deploymentType === "temporary_runtime") {
     const index = TEMPORARY_RUNTIME_STAGE_INDEX[deployment.stage || ""];
     if (typeof index === "number") return index;
-    if (deployment.status === "queued") return 0;
-    if (deployment.status === "running") return 2;
-    return -1;
+    return deployment.status === "queued" ? 0 : -1;
   }
   const direct = stageIndex(deployment.status);
   if (direct >= 0) return direct;
@@ -353,7 +350,7 @@ function roadmapIndexFor(deployment: Deployment): number {
     const eventIndex = STAGE_INDEX.get(deployment.events[index].type);
     if (eventIndex !== undefined) return eventIndex;
   }
-  return isActive(deployment.status) ? 0 : -1;
+  return -1;
 }
 
 const CODESPACES_ATTENTION_STAGES = new Set(["port_visibility_manual", "node_health_degraded"]);
@@ -728,7 +725,7 @@ export default function DeploymentCenter() {
     const failed = isFailed(deployment.status);
     const live = deployment.status === "ready";
     const roadmapIndex = codespacesRoadmapIndex(deployment.stage || "");
-    const activeRoadmapIndex = live ? -1 : roadmapIndex >= 0 ? roadmapIndex : active ? 0 : -1;
+    const activeRoadmapIndex = live ? -1 : roadmapIndex;
     const completedRoadmapCount = live ? CODESPACES_ROADMAP.length : Math.max(0, activeRoadmapIndex);
     const agentUrl = deployment.codespaceName
       ? "https://" + deployment.codespaceName + "-8787.app.github.dev"
@@ -885,8 +882,8 @@ export default function DeploymentCenter() {
     const live = deployment.status === "ready";
     const StatusIcon = statusIcon(deployment.status);
     const currentIndex = TEMPORARY_RUNTIME_STAGE_INDEX[deployment.stage || ""] ??
-      (deployment.status === "queued" ? 0 : deployment.status === "running" ? 2 : -1);
-    const stepIndex = Math.max(0, currentIndex);
+      (deployment.status === "queued" ? 0 : -1);
+    const stepIndex = currentIndex;
     const providerName = deployment.provider === "daytona" ? "Daytona" : "Kaggle Compute";
     const resourceLabel = deployment.providerResourceId || deployment.plan || "Temporary runtime";
     const errorMessage = deployment.errorMessage || deployment.message || deployment.errorCode || "";
