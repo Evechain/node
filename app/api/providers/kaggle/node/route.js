@@ -150,38 +150,41 @@ export async function GET(request) {
     const { env, account, credential } = await authorized(request, "kaggle-node-deploy-status", 30);
     let jobs = await listJobs(env.DB, account.id);
     const activeJobs = jobs.filter(row => ["queued", "running", "ready"].includes(String(row.status)));
-    for (const row of activeJobs) {
-      try {
-        const statusResult = await runProviderSessionAction(
-          "kaggle", credential, "sessionStatus", row.resource_id
-        );
-        const status = String(statusResult.status || "UNKNOWN").toUpperCase();
-        const now = new Date().toISOString();
-        if (status === "RUNNING" && row.status === "queued") {
-          await env.DB.prepare(
-            "UPDATE temporary_runtime_node_jobs SET status='running',stage='notebook_running',message=?,updated_at=? WHERE job_id=? AND status='queued'"
-          ).bind(
-            "Kaggle started the private Evechain runner. It is building or operating the node inside a temporary notebook session.",
-            now, row.job_id
-          ).run();
-        } else if (["COMPLETE", "ERROR", "CANCEL_REQUESTED", "CANCEL_ACKNOWLEDGED"].includes(status)) {
-          const detail = String(statusResult.failureMessage || statusResult.log || "Kaggle ended the private Evechain runner without a health callback.").replace(/[\\r\\n\\0]+/g, " ").slice(0, 500);
-          const betaBlocked = /beta_trust_not_configured|canonical.{0,30}beta trust|EVECHAIN_BETA_GENESIS_COMMITMENT/i.test(detail);
-          const finalStatus = betaBlocked ? "blocked" : "failed";
-          const finalStage = betaBlocked ? "beta_trust_not_configured" : "kaggle_session_ended";
-          await env.DB.prepare(
-            "UPDATE temporary_runtime_node_jobs SET status=?,stage=?,message=?,updated_at=?,completed_at=? WHERE job_id=? AND status IN ('queued','running','ready')"
-          ).bind(finalStatus, finalStage, detail, now, now, row.job_id).run();
-          await env.DB.prepare(
-            "UPDATE evechain_codespaces_node_jobs SET status=?,stage=?,message=?,updated_at=?,stage_started_at=? WHERE job_id=? AND status IN ('queued','running')"
-          ).bind(finalStatus, finalStage, detail, Date.now(), Date.now(), row.job_id).run();
+    // Poll independent Kaggle notebooks concurrently in bounded batches so
+    // one slow session cannot hide the progress of other node deployments.
+    for (let offset = 0; offset < activeJobs.length; offset += 5) {
+      const batch = activeJobs.slice(offset, offset + 5);
+      await Promise.allSettled(batch.map(async row => {
+        try {
+          const statusResult = await runProviderSessionAction(
+            "kaggle", credential, "sessionStatus", row.resource_id
+          );
+          const status = String(statusResult.status || "UNKNOWN").toUpperCase();
+          const now = new Date().toISOString();
+          if (status === "RUNNING" && row.status === "queued") {
+            await env.DB.prepare(
+              "UPDATE temporary_runtime_node_jobs SET status='running',stage='notebook_running',message=?,updated_at=? WHERE job_id=? AND status='queued'"
+            ).bind(
+              "Kaggle started the private Evechain runner. It is building or operating the node inside a temporary notebook session.",
+              now, row.job_id
+            ).run();
+          } else if (["COMPLETE", "ERROR", "CANCEL_REQUESTED", "CANCEL_ACKNOWLEDGED"].includes(status)) {
+            const detail = String(statusResult.failureMessage || statusResult.log || "Kaggle ended the private Evechain runner without a health callback.").replace(/[\\r\\n\\0]+/g, " ").slice(0, 500);
+            const betaBlocked = /beta_trust_not_configured|canonical.{0,30}beta trust|EVECHAIN_BETA_GENESIS_COMMITMENT/i.test(detail);
+            const finalStatus = betaBlocked ? "blocked" : "failed";
+            const finalStage = betaBlocked ? "beta_trust_not_configured" : "kaggle_session_ended";
+            await env.DB.prepare(
+              "UPDATE temporary_runtime_node_jobs SET status=?,stage=?,message=?,updated_at=?,completed_at=? WHERE job_id=? AND status IN ('queued','running','ready')"
+            ).bind(finalStatus, finalStage, detail, now, now, row.job_id).run();
+            await env.DB.prepare(
+              "UPDATE evechain_codespaces_node_jobs SET status=?,stage=?,message=?,updated_at=?,stage_started_at=? WHERE job_id=? AND status IN ('queued','running')"
+            ).bind(finalStatus, finalStage, detail, Date.now(), Date.now(), row.job_id).run();
+          }
+        } catch {
+          // Isolate this notebook's polling failure; the other batch jobs still update.
         }
-      } catch (statusError) {
-        // Keep the last known status for this particular notebook. Other jobs
-        // still refresh independently and are never hidden by one API error.
-      }
+      }));
     }
-
     jobs = await listJobs(env.DB, account.id);
     return json({ job: presentJob(jobs[0] || null), jobs: jobs.map(presentJob) });
   } catch (error) {
