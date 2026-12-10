@@ -14,7 +14,7 @@ test("Kaggle node runner retries transient DNS failures and reports network wait
   assert.ok(route.includes("def open_with_network_retry(url, timeout, label):"));
   assert.match(route, /attempts = 12/);
   assert.match(route, /callback_attempts = 7/);
-  assert.match(route, /for attempt in range\\(1, callback_attempts \\+ 1\\):/);
+  assert.match(route, /for attempt in range\(1, callback_attempts \+ 1\):/);
   assert.ok(route.includes("urllib.request.Request(CONFIG['EVECHAIN_BOOTSTRAP_CALLBACK_URL']"));
   assert.ok(route.includes("/socket\\.gaierror|eai_again"));
   assert.match(route, /socket\.gaierror/);
