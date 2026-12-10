@@ -3007,3 +3007,150 @@ html.dark .eve-error-text { color: #d1d8e0 !important; }
   color: #b5c4d2;
 }
 
+
+/* Live Eve presence: motion reflects the actual connection and execution state. */
+.eve-live-presence {
+  position: relative;
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 2.5rem;
+  place-items: center;
+  isolation: isolate;
+  border-radius: .9rem;
+  background: rgba(255,255,255,.08);
+  color: #f8fafc;
+}
+.eve-live-presence__core {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  width: 2.1rem;
+  height: 2.1rem;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: .72rem;
+  background: linear-gradient(145deg, rgba(148,163,184,.28), rgba(30,41,59,.9));
+  box-shadow: 0 0 0 1px rgba(255,255,255,.035), 0 5px 18px rgba(0,0,0,.24);
+}
+.eve-live-presence__halo {
+  position: absolute;
+  z-index: 1;
+  inset: 1px;
+  border: 1px solid rgba(148,163,184,.55);
+  border-radius: 1rem;
+  opacity: .5;
+  transform: scale(.92);
+}
+.eve-live-presence--working .eve-live-presence__halo {
+  border-color: rgba(125,211,252,.8);
+  animation: eve-presence-halo 2.2s ease-out infinite;
+}
+.eve-live-presence--working .eve-live-presence__core {
+  border-color: rgba(125,211,252,.45);
+  background: linear-gradient(145deg, rgba(14,116,144,.48), rgba(30,41,59,.96));
+  box-shadow: 0 0 24px rgba(14,165,233,.19), inset 0 1px 0 rgba(255,255,255,.1);
+  animation: eve-presence-core 3.4s ease-in-out infinite;
+}
+.eve-live-presence--connecting .eve-live-presence__halo,
+.eve-live-presence--reconnecting .eve-live-presence__halo {
+  border-color: rgba(251,191,36,.75);
+  animation: eve-presence-connecting 1.6s ease-in-out infinite;
+}
+.eve-live-presence--issue .eve-live-presence__halo {
+  border-color: rgba(251,113,133,.8);
+  opacity: .75;
+  animation: eve-presence-issue 2s ease-in-out infinite;
+}
+.eve-live-feed-dot {
+  display: inline-block;
+  width: .4rem;
+  height: .4rem;
+  flex: 0 0 .4rem;
+  border-radius: 999px;
+  background: #94a3b8;
+}
+.eve-live-feed-dot--live {
+  background: #34d399;
+  box-shadow: 0 0 0 0 rgba(52,211,153,.52);
+  animation: eve-feed-pulse 1.8s ease-out infinite;
+}
+.eve-live-feed-dot--connecting {
+  background: #fcd34d;
+  animation: eve-feed-blink .9s ease-in-out infinite alternate;
+}
+.eve-live-feed-dot--reconnecting {
+  background: #fbbf24;
+  animation: eve-feed-blink 1.5s ease-in-out infinite alternate;
+}
+.eve-live-waveform {
+  display: inline-flex;
+  height: .85rem;
+  align-items: center;
+  gap: 2px;
+}
+.eve-live-waveform i {
+  display: block;
+  width: 2px;
+  height: 30%;
+  border-radius: 4px;
+  background: #7dd3fc;
+  transform-origin: center;
+  animation: eve-waveform .9s ease-in-out infinite alternate;
+}
+.eve-live-waveform i:nth-child(2) { animation-delay: .14s; }
+.eve-live-waveform i:nth-child(3) { animation-delay: .28s; }
+.eve-live-waveform i:nth-child(4) { animation-delay: .08s; }
+.eve-live-waveform i:nth-child(5) { animation-delay: .22s; }
+.eve-live-narration {
+  animation: eve-narration-in .38s cubic-bezier(.2,.75,.25,1) both;
+}
+.eve-live-output {
+  animation: eve-output-in .3s ease-out both;
+}
+@keyframes eve-presence-halo {
+  0% { opacity: .72; transform: scale(.92); }
+  75%, 100% { opacity: 0; transform: scale(1.42); }
+}
+@keyframes eve-presence-core {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.5px); }
+}
+@keyframes eve-presence-connecting {
+  0%, 100% { opacity: .35; transform: scale(.94); }
+  50% { opacity: .9; transform: scale(1.04); }
+}
+@keyframes eve-presence-issue {
+  0%, 100% { opacity: .45; transform: scale(.94); }
+  50% { opacity: .9; transform: scale(1.08); }
+}
+@keyframes eve-feed-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(52,211,153,.48); }
+  70%, 100% { box-shadow: 0 0 0 5px rgba(52,211,153,0); }
+}
+@keyframes eve-feed-blink {
+  from { opacity: .45; }
+  to { opacity: 1; }
+}
+@keyframes eve-waveform {
+  from { height: 22%; }
+  to { height: 100%; }
+}
+@keyframes eve-narration-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes eve-output-in {
+  from { opacity: .45; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eve-live-presence__halo,
+  .eve-live-presence__core,
+  .eve-live-feed-dot,
+  .eve-live-waveform i,
+  .eve-live-narration,
+  .eve-live-output {
+    animation: none !important;
+  }
+}
