@@ -182,10 +182,16 @@ export async function GET(request) {
               now, row.job_id
             ).run();
           } else if (["COMPLETE", "ERROR", "CANCEL_REQUESTED", "CANCEL_ACKNOWLEDGED"].includes(status)) {
-            const detail = String(statusResult.failureMessage || statusResult.log || "Kaggle ended the private Evechain runner without a health callback.").replace(/[\\r\\n\\0]+/g, " ").slice(0, 500);
-            const betaBlocked = /beta_trust_not_configured|canonical.{0,30}beta trust|EVECHAIN_BETA_GENESIS_COMMITMENT/i.test(detail);
+            const rawDetail = String(statusResult.failureMessage || statusResult.log || "Kaggle ended the private Evechain runner without a health callback.");
+            const betaBlocked = /beta_trust_not_configured|canonical.{0,30}beta trust|EVECHAIN_BETA_GENESIS_COMMITMENT/i.test(rawDetail);
+            const networkUnavailable = /socket\\.gaierror|temporary failure in name resolution|name or service not known|could not resolve (?:host|proxy)|getaddrinfo failed/i.test(rawDetail);
+            const detail = betaBlocked
+              ? "The Core build completed, but Evechain's canonical Beta trust package is not configured. No untrusted network settings were used."
+              : networkUnavailable
+                ? "Kaggle ended this runner after an outbound DNS lookup failed. Evechain now enables notebook Internet, retries DNS/bootstrap requests with backoff, and retries progress callbacks. Start a fresh runner after the updated deployment is live."
+                : rawDetail.replace(/[\\r\\n\\0]+/g, " ").slice(0, 500);
             const finalStatus = betaBlocked ? "blocked" : "failed";
-            const finalStage = betaBlocked ? "beta_trust_not_configured" : "kaggle_session_ended";
+            const finalStage = betaBlocked ? "beta_trust_not_configured" : networkUnavailable ? "network_unavailable" : "kaggle_session_ended";
             await env.DB.prepare(
               "UPDATE temporary_runtime_node_jobs SET status=?,stage=?,message=?,updated_at=?,completed_at=? WHERE job_id=? AND status IN ('queued','running','ready')"
             ).bind(finalStatus, finalStage, detail, now, now, row.job_id).run();
