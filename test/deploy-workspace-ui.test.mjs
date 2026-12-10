@@ -30,6 +30,8 @@ test("Deploy workspace stays responsive and keeps operational details concise", 
   assert.match(source, /Deploy another/);
   assert.doesNotMatch(source, /Boolean\(activeDeployment\)/);
   assert.match(source, /alreadyActive/);
+  assert.match(source, /Every connected runtime of this type already has a node deployment/);
+  assert.match(source, /setSelectedRuntimeId\(selected \?/);
   assert.match(source, /requestKey/);
   assert.match(source, /setIdempotencyKey\(crypto\.randomUUID\(\)\)/);
   assert.match(source, /activeForProvider/);
