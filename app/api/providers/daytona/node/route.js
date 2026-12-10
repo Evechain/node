@@ -1,0 +1,202 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { accountSchemaReady, getAccountFromRequest, requireSameOrigin } from "../../../../../lib/account-auth.mjs";
+import { enforceRateLimit } from "../../../../../lib/deployment-runtime.mjs";
+import { getDaytonaApiCredential } from "../../../../../lib/daytona-oauth.mjs";
+import { runProviderSessionAction } from "../../../../../lib/cloud-providers.mjs";
+import { exposeDaytonaSandboxPort, startDaytonaSandboxProcess } from "../../../../../lib/cloud-providers-extra.mjs";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const NODE_AGENT_COMMIT = "c018a000f09b0912839c3f9e10b55b28bd4849f6";
+const NODE_API_PORT = 8081;
+
+function json(payload, status = 200) {
+  return Response.json(payload, {
+    status,
+    headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
+  });
+}
+
+function fail(message, status = 400) {
+  return Object.assign(new Error(message), { status });
+}
+
+async function readBody(request) {
+  const length = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(length) && length > 4096) throw fail("The temporary deployment request is too large.", 413);
+  const raw = await request.text();
+  if (raw.length > 4096) throw fail("The temporary deployment request is too large.", 413);
+  try { return JSON.parse(raw || "{}"); }
+  catch { throw fail("The deployment request must be valid JSON.", 400); }
+}
+
+async function authorized(request, rateLimit = 20) {
+  const { env } = getCloudflareContext();
+  if (!await accountSchemaReady(env.DB)) throw fail("Evechain account storage is unavailable.", 503);
+  const account = await getAccountFromRequest(env.DB, request);
+  if (!account) throw fail("Sign in to Evechain before deploying a node.", 401);
+  await enforceRateLimit(request, env.DB, "daytona-node-deploy", rateLimit);
+  const auth = await getDaytonaApiCredential(env.DB, env, account.id);
+  if (auth.options?.apiVersion !== "v2") {
+    throw fail("This Daytona connection uses the legacy API. Reconnect Daytona with its official sign-in flow or a v2 Project API key to enable managed node deployment.", 409);
+  }
+  return { env, account, ...auth };
+}
+
+function presentJob(row) {
+  if (!row) return null;
+  return {
+    id: row.job_id,
+    provider: row.provider,
+    resourceId: row.resource_id,
+    status: row.status,
+    stage: row.stage,
+    message: row.message,
+    processId: row.process_id || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    completedAt: row.completed_at
+  };
+}
+
+async function latestJob(db, accountId) {
+  return db.prepare(
+    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
+    "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='daytona' ORDER BY created_at DESC LIMIT 1"
+  ).bind(accountId).first();
+}
+
+function safeValue(value, name, maximum = 8192) {
+  const result = String(value || "");
+  if (result.length > maximum || /[\r\n\0]/.test(result)) throw fail("The server-side " + name + " setting is invalid.", 503);
+  return result;
+}
+
+export async function GET(request) {
+  try {
+    const { env, account } = await authorized(request, 30);
+    const job = await latestJob(env.DB, account.id);
+    return json({ job: presentJob(job) });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Daytona deployment status is unavailable.";
+    return json({ error: message }, error.status || 503);
+  }
+}
+
+export async function POST(request) {
+  let env;
+  let account;
+  let jobId = "";
+  try {
+    requireSameOrigin(request);
+    const auth = await authorized(request, 4);
+    env = auth.env;
+    account = auth.account;
+    const body = await readBody(request);
+    const sandboxId = String(body.sandboxId || "").trim();
+    if (!/^[A-Za-z0-9_-]{4,160}$/.test(sandboxId)) throw fail("Choose a valid connected Daytona sandbox.", 400);
+    if (body.acknowledgeUsageBilling !== true) {
+      throw fail("Confirm that Daytona may bill sandbox compute, storage and network usage before starting the node build.", 400);
+    }
+
+    const active = await env.DB.prepare(
+      "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
+      "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='daytona' AND status IN ('queued','running','ready') " +
+      "ORDER BY created_at DESC LIMIT 1"
+    ).bind(account.id).first();
+    if (active) {
+      return json({
+        accepted: true,
+        reused: true,
+        job: presentJob(active),
+        message: "Evechain already has a node deployment on this Daytona account. The existing deployment is being reused; no second node process was started."
+      }, 202);
+    }
+
+    const coreCommit = safeValue(env.EVECHAIN_CORE_COMMIT || "c77bd134df87e6770772377771905f41d591f9d9", "Core commit pin", 40);
+    const nodeAgentCommit = safeValue(env.EVECHAIN_NODE_AGENT_COMMIT || NODE_AGENT_COMMIT, "Node Agent commit pin", 40);
+    if (!/^[a-f0-9]{40}$/i.test(coreCommit) || !/^[a-f0-9]{40}$/i.test(nodeAgentCommit)) {
+      throw fail("The pinned Core or Node Agent revision is invalid. No command was sent to Daytona.", 503);
+    }
+
+    const statusResult = await runProviderSessionAction(
+      "daytona", auth.credential, "sandboxStatus", sandboxId, auth.options
+    );
+    const sandboxStatus = String(statusResult?.status || "").toLowerCase();
+    if (!["started", "running"].includes(sandboxStatus)) {
+      const resumeAction = sandboxStatus.includes("paused") ? "resumeSandbox" : "startSandbox";
+      await runProviderSessionAction("daytona", auth.credential, resumeAction, sandboxId, auth.options);
+    }
+
+    const preview = await exposeDaytonaSandboxPort(auth.credential, sandboxId, NODE_API_PORT);
+    const previewHost = new URL(preview.url).hostname;
+    const deploymentId = crypto.randomUUID();
+    jobId = deploymentId;
+    const callbackToken = [...crypto.getRandomValues(new Uint8Array(32))]
+      .map(value => value.toString(16).padStart(2, "0")).join("");
+    const callbackHash = [...new Uint8Array(await crypto.subtle.digest(
+      "SHA-256", new TextEncoder().encode(callbackToken)
+    ))].map(value => value.toString(16).padStart(2, "0")).join("");
+    const now = new Date().toISOString();
+    const appOrigin = new URL(String(env.PUBLIC_APP_URL || "https://node.evechain.org")).origin;
+    const callbackUrl = new URL("/api/providers/daytona/node/callback", appOrigin).toString();
+    const scriptUrl = "https://raw.githubusercontent.com/Evechain/node/" + nodeAgentCommit + "/scripts/bootstrap-daytona-node.sh";
+
+    await env.DB.prepare(
+      "INSERT INTO temporary_runtime_node_jobs " +
+      "(job_id,account_id,provider,resource_id,status,stage,message,bootstrap_token_hash,created_at,updated_at) " +
+      "VALUES (?,?,'daytona',?,'queued','starting_runtime',?,?,?,?)"
+    ).bind(
+      deploymentId, account.id, sandboxId,
+      "Evechain is preparing your selected Daytona sandbox for the Core build.",
+      callbackHash, now, now
+    ).run();
+
+    const processEnv = {
+      EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL: scriptUrl,
+      EVECHAIN_DEPLOYMENT_ID: deploymentId,
+      EVECHAIN_BOOTSTRAP_CALLBACK_URL: callbackUrl,
+      EVECHAIN_BOOTSTRAP_TOKEN: callbackToken,
+      EVECHAIN_CORE_COMMIT: coreCommit,
+      EVECHAIN_NODE_AGENT_COMMIT: nodeAgentCommit,
+      EVECHAIN_NODE_PUBLIC_HOST: previewHost,
+      EVECHAIN_NODE_PUBLIC_API_URL: preview.url,
+      EVECHAIN_NODE_API_PORT: String(NODE_API_PORT),
+      EVECHAIN_NODE_DATA_DIR: "$HOME/.local/share/evechain-node/data",
+      EVECHAIN_BETA_NETWORK_ID: safeValue(env.EVECHAIN_BETA_NETWORK_ID, "Beta network ID", 180),
+      EVECHAIN_BETA_GENESIS_URL: safeValue(env.EVECHAIN_BETA_GENESIS_URL, "Beta genesis URL", 2048),
+      EVECHAIN_BETA_GENESIS_COMMITMENT: safeValue(env.EVECHAIN_BETA_GENESIS_COMMITMENT, "Beta genesis commitment", 128),
+      EVECHAIN_BETA_BOOTSTRAP_PEERS: safeValue(env.EVECHAIN_BETA_BOOTSTRAP_PEERS, "Beta bootstrap peer list", 8192)
+    };
+    const command =
+      "bash -lc 'curl --proto "=https" --tlsv1.2 -fsSL --retry 3 --max-time 60 "$EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL" -o /tmp/evechain-daytona-node-bootstrap.sh && chmod 0700 /tmp/evechain-daytona-node-bootstrap.sh && exec bash /tmp/evechain-daytona-node-bootstrap.sh'";
+
+    const process = await startDaytonaSandboxProcess(auth.credential, sandboxId, command, { env: processEnv });
+    await env.DB.prepare(
+      "UPDATE temporary_runtime_node_jobs SET status='running',stage='preparing_runtime',message=?,process_id=?,updated_at=? WHERE job_id=?"
+    ).bind(
+      "Evechain started the Core build inside your existing Daytona sandbox. This is temporary compute; inbound public P2P is not guaranteed.",
+      process.processId, new Date().toISOString(), deploymentId
+    ).run();
+
+    const job = await latestJob(env.DB, account.id);
+    return json({
+      accepted: true,
+      reused: false,
+      provider: "daytona",
+      providerName: "Daytona",
+      previewUrl: preview.url,
+      runtimeWarning: "This node runs inside your selected Daytona sandbox. It can pause or stop under Daytona's lifecycle policy, and the public preview URL does not provide guaranteed inbound P2P TCP connectivity. Use a public VPS for reliable peer reachability and upgrade when needed.",
+      job: presentJob(job)
+    }, 202);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Daytona could not start the Evechain node build.";
+    if (env?.DB && jobId) {
+      await env.DB.prepare(
+        "UPDATE temporary_runtime_node_jobs SET status='failed',stage='launch_failed',message=?,updated_at=?,completed_at=? WHERE job_id=? AND status IN ('queued','running')"
+      ).bind(message.slice(0, 500), new Date().toISOString(), new Date().toISOString(), jobId).run().catch(() => {});
+    }
+    return json({ accepted: false, error: message }, error.status || (/Too many requests/i.test(message) ? 429 : 503));
+  }
+}
