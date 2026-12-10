@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
 import EveIntelligenceInsight from "./eve-intelligence-insight";
@@ -12,7 +12,7 @@ import {
   X
 } from "lucide-react";
 
-type OperationStatus = "running" | "error" | "success" | null;
+type OperationStatus = "running" | "error" | "success" | "preflight" | null;
 
 type OperationOverlayProps = {
   status: OperationStatus;
@@ -24,6 +24,7 @@ type OperationOverlayProps = {
   variant?: "standard" | "intelligence";
   insightContext?: Record<string, unknown>;
   insightKind?: "error" | "success" | "provider_setup" | "provider_check";
+  content?: ReactNode;
 };
 
 export default function OperationOverlay({
@@ -35,7 +36,8 @@ export default function OperationOverlay({
   onDismiss,
   variant = "standard",
   insightContext,
-  insightKind
+  insightKind,
+  content
 }: OperationOverlayProps) {
   const pathname = usePathname();
   const [dismissedKey, setDismissedKey] = useState("");
@@ -90,12 +92,13 @@ export default function OperationOverlay({
   const running = status === "running";
   const failed = status === "error";
   const completed = status === "success";
+  const preflight = status === "preflight";
   const intelligenceMode = variant === "intelligence";
   const identityLabel = intelligenceMode ? "EVE INTELLIGENCE" : "EVE OPERATIONS";
   const tone = {
     border: "border-slate-200 dark:border-slate-800",
     eyebrow: "text-slate-600 dark:text-slate-300",
-    status: running ? "WORKING" : failed ? "NEEDS ATTENTION" : "DONE",
+    status: running ? "WORKING" : failed ? "NEEDS ATTENTION" : preflight ? "PREFLIGHT" : "DONE",
     field: "border-slate-200 bg-slate-50/90 dark:border-slate-700 dark:bg-slate-900",
     body: "text-slate-700 dark:text-slate-200"
   };
@@ -209,7 +212,7 @@ export default function OperationOverlay({
               </div>
               <h2 id="eve-operation-title" className="mt-1.5 break-words text-lg font-semibold tracking-[-.035em] text-slate-950 dark:text-white sm:mt-2 sm:text-2xl">{title}</h2>
               <p className="mt-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 sm:text-sm">
-                {running ? "I'm working on this for you." : failed ? "I couldn't complete this operation. Here's what happened." : "I've completed this for you."}
+                {running ? "I'm working on this for you." : failed ? "I couldn't complete this operation. Here's what happened." : preflight ? "I've checked the provider. Review the details before starting your node." : "I've completed this for you."}
               </p>
             </div>
           </div>
@@ -225,7 +228,16 @@ export default function OperationOverlay({
         </header>
 
         <div className="eve-operation-content flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-5 sm:px-7 sm:py-6">
-          {running ? (
+          {preflight ? (
+            <div className="mx-auto grid w-full max-w-[820px] gap-4" aria-live="polite">
+              {message ? (
+                <p id="eve-operation-message" className="rounded-xl bg-amber-50 px-4 py-3 text-xs leading-6 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                  {message}
+                </p>
+              ) : null}
+              {content}
+            </div>
+          ) : running ? (
             intelligenceMode ? (
               <div className="mx-auto flex w-full max-w-[700px] flex-col items-center py-2 text-center sm:py-4">
                 <div className="eve-generation-preview" role="img" aria-label="EVE Intelligence is preparing an answer">
