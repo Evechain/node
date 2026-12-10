@@ -211,8 +211,8 @@ export async function GET(request) {
     const quotaRetryJob = jobs
       .filter(row => row.status === "blocked" && row.stage === "kaggle_compute_quota")
       .sort((left, right) =>
-        new Date(left.created_at || left.updated_at || 0).getTime() -
-        new Date(right.created_at || right.updated_at || 0).getTime()
+        new Date(right.created_at || right.updated_at || 0).getTime() -
+        new Date(left.created_at || left.updated_at || 0).getTime()
       )[0] || null;
     const activeJobs = jobs.filter(row =>
       (
@@ -231,6 +231,20 @@ export async function GET(request) {
           if (row.status === "blocked" && row.stage === "kaggle_compute_quota") {
             const lastUpdated = Date.parse(String(row.updated_at || row.created_at || ""));
             if (Number.isFinite(lastUpdated) && Date.now() - lastUpdated < 60000) return;
+
+            const otherRunner = await env.DB.prepare(
+              "SELECT job_id,resource_id,status,stage,updated_at FROM temporary_runtime_node_jobs " +
+              "WHERE account_id=? AND provider='kaggle' AND job_id<>? AND status IN ('queued','running','ready') " +
+              "ORDER BY created_at DESC LIMIT 1"
+            ).bind(account.id, row.job_id).first();
+            if (otherRunner) {
+              const message = "Eve is still monitoring another Kaggle deployment (" + otherRunner.status + ", " + otherRunner.job_id + "). It will not start a second node while that runner may still hold the account's only CPU session. Eve will retry this queued deployment when the existing runner has ended.";
+              await env.DB.prepare(
+                "UPDATE temporary_runtime_node_jobs SET message=?,updated_at=? " +
+                "WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota'"
+              ).bind(message, new Date().toISOString(), row.job_id).run().catch(() => {});
+              return;
+            }
 
             const callbackToken = [...crypto.getRandomValues(new Uint8Array(32))]
               .map(value => value.toString(16).padStart(2, "0")).join("");
@@ -485,6 +499,33 @@ export async function POST(request) {
           reused: true,
           job: presentJob(concurrent),
           message: "Another request already started a Kaggle node runner. Evechain reused that deployment; no second notebook was created."
+        }, 202);
+      }
+      const existingQuota = await env.DB.prepare(
+        "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count " +
+        "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota' " +
+        "ORDER BY created_at DESC LIMIT 1"
+      ).bind(auth.account.id).first();
+      if (existingQuota) {
+        return json({
+          accepted: true,
+          reused: true,
+          waitingForCompute: true,
+          message: "Eve reused the existing Kaggle deployment waiting for the account's single batch CPU slot. No duplicate notebook was created.",
+          job: presentJob(existingQuota)
+        }, 202);
+      }
+      const existingRunner = await env.DB.prepare(
+        "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count " +
+        "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' AND status IN ('queued','running','ready') " +
+        "ORDER BY created_at DESC LIMIT 1"
+      ).bind(auth.account.id).first();
+      if (existingRunner) {
+        return json({
+          accepted: true,
+          reused: true,
+          message: "Eve reused the account's existing Kaggle runner instead of submitting another CPU session.",
+          job: presentJob(existingRunner)
         }, 202);
       }
       throw insertError;
