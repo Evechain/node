@@ -140,7 +140,19 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
         throw new Error(providerData?.error || "Provider data is unavailable.");
       }
       setProviders(Array.isArray(providerData.providers) ? providerData.providers : []);
-      const nextDeployments = deploymentResponse.ok && Array.isArray(deploymentData.deployments) ? deploymentData.deployments : [];
+      let nextDeployments: Deployment[] = deploymentResponse.ok && Array.isArray(deploymentData.deployments) ? deploymentData.deployments : [];
+      if (nextDeployments.some(item => item.provider === "kaggle" && ["queued", "running", "ready"].includes(item.status))) {
+        try {
+          await fetch("/api/providers/kaggle/node", { cache: "no-store", headers: { accept: "application/json" } });
+          const refreshedResponse = await fetch("/api/deployments?limit=10", { cache: "no-store", headers: { accept: "application/json" } });
+          const refreshedData = await refreshedResponse.json().catch(() => ({}));
+          if (refreshedResponse.ok && Array.isArray(refreshedData.deployments)) {
+            nextDeployments = refreshedData.deployments;
+          }
+        } catch {
+          // Keep the last known deployment status visible when Kaggle cannot be reached.
+        }
+      }
       setDeployments(nextDeployments);
       setLaunchResult(previous => {
         if (!previous?.job?.id) return previous;
