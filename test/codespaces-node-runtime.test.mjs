@@ -108,6 +108,16 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(deployRoute, /actOnGitHubCodespace/);
   assert.match(deployRoute, /startCodespaceIfStopped/);
   assert.match(deployRoute, /recoverQueuedCodespaceAgent/);
+  assert.match(deployRoute, /createGitHubCodespace/);
+  assert.match(deployRoute, /listGitHubCodespaces/);
+  assert.match(deployRoute, /createIfMissing/);
+  assert.match(deployRoute, /acknowledgeLifecycle/);
+  assert.match(deployRoute, /Evechain Node - /);
+  assert.match(manager, /Deploy node with Eve/);
+  assert.match(manager, /createIfMissing: true/);
+  assert.doesNotMatch(manager, /github\.com\/codespaces/);
+  assert.doesNotMatch(manager, /Open Codespace terminal/);
+  assert.doesNotMatch(manager, /cat ~\/\.config\/evechain-node\/setup-token/);
   assert.match(recoveryModule, /AGENT_WAKE_LIMIT/);
   assert.match(recoveryModule, /"provisioning"/);
   assert.match(deployRoute, /"provisioning"/);

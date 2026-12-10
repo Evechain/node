@@ -16,7 +16,8 @@ type Codespace = {
   repository?: string;
   branch?: string;
   machineDisplayName?: string;
-  webUrl?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 };
 
 type DeploymentJob = {
@@ -40,6 +41,17 @@ function isRunning(codespace: Codespace) {
 function isEvechainWorkspace(codespace: Codespace) {
   return String(codespace.repository || "").toLowerCase() === "evechain/node" &&
     normalizeBranch(codespace.branch) === "main";
+}
+
+function preferredWorkspaceName(items: Codespace[]) {
+  const supported = items.filter(isEvechainWorkspace);
+  const active = supported.filter(isRunning);
+  const candidates = active.length ? active : supported;
+  return [...candidates].sort((a, b) => {
+    const aTime = Date.parse(String(a.updatedAt || a.createdAt || "")) || 0;
+    const bTime = Date.parse(String(b.updatedAt || b.createdAt || "")) || 0;
+    return bTime - aTime;
+  })[0]?.name || "";
 }
 
 function agentAddress(codespaceName: string) {
@@ -96,11 +108,7 @@ export default function GitHubCodespacesManager({
 }) {
   const [codespaces, setCodespaces] = useState<Codespace[]>(initialCodespaces);
   const [catalogWarning, setCatalogWarning] = useState(initialWarning || "");
-  const [selectedName, setSelectedName] = useState(() => {
-    const active = initialCodespaces.filter(item => isRunning(item) && isEvechainWorkspace(item));
-    const supported = initialCodespaces.filter(isEvechainWorkspace);
-    return active.length === 1 ? active[0].name : supported.length === 1 ? supported[0].name : "";
-  });
+  const [selectedName, setSelectedName] = useState(() => preferredWorkspaceName(initialCodespaces));
   const [acknowledgePublicPorts, setAcknowledgePublicPorts] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [deploying, setDeploying] = useState(false);
@@ -124,9 +132,7 @@ export default function GitHubCodespacesManager({
     setCatalogWarning(initialWarning || "");
     setSelectedName(current => {
       if (current && initialCodespaces.some(item => item.name === current && isEvechainWorkspace(item))) return current;
-      const active = initialCodespaces.filter(item => isRunning(item) && isEvechainWorkspace(item));
-      const supported = initialCodespaces.filter(isEvechainWorkspace);
-      return active.length === 1 ? active[0].name : supported.length === 1 ? supported[0].name : "";
+      return preferredWorkspaceName(initialCodespaces);
     });
   }, [initialCodespaces, initialWarning]);
 
@@ -179,9 +185,7 @@ export default function GitHubCodespacesManager({
       setCatalogWarning("");
       setSelectedName(current => {
         if (current && inventory.some(item => item.name === current && isEvechainWorkspace(item))) return current;
-        const active = inventory.filter(item => isRunning(item) && isEvechainWorkspace(item));
-        const supported = inventory.filter(isEvechainWorkspace);
-        return active.length === 1 ? active[0].name : supported.length === 1 ? supported[0].name : "";
+        return preferredWorkspaceName(inventory);
       });
       setNotice("GitHub authorization is valid. Evechain refreshed the Codespaces inventory.");
       window.dispatchEvent(new Event("evechain-provider-connections-changed"));
@@ -193,7 +197,7 @@ export default function GitHubCodespacesManager({
   }
 
   async function deployNode() {
-    if (!selectedCodespace || !eligible || !acknowledgePublicPorts || deploying) return;
+    if (!acknowledgePublicPorts || deploying) return;
     setDeploying(true);
     setError("");
     setNotice("");
@@ -201,7 +205,11 @@ export default function GitHubCodespacesManager({
       const response = await fetch("/api/providers/github-codespaces/deploy", {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ codespaceName: selectedCodespace.name }),
+        body: JSON.stringify({
+          ...(selectedCodespace && eligible ? { codespaceName: selectedCodespace.name } : {}),
+          createIfMissing: true,
+          acknowledgeLifecycle: true
+        }),
         cache: "no-store"
       });
       const data = await response.json().catch(() => ({}));
@@ -210,7 +218,11 @@ export default function GitHubCodespacesManager({
         throw new Error(data.error || "Evechain could not start the Codespaces deployment.");
       }
       setJob(data.job as DeploymentJob);
-      setNotice("Deployment request accepted. Evechain will wake the selected workspace and recover its agent automatically.");
+      setSelectedName(data.job.codespaceName);
+      setNotice(data.createdWorkspace
+        ? "Eve has created your node workspace and is preparing it in the background."
+        : "Eve has accepted the deployment and is preparing your node workspace in the background.");
+      void refresh().then(() => setSelectedName(data.job.codespaceName));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Codespaces deployment could not be started.");
     } finally {
@@ -260,20 +272,20 @@ export default function GitHubCodespacesManager({
             ? "Starting Evechain node deployment"
             : error
               ? "Evechain needs your attention"
-              : "GitHub connection verified"}
+              : "Eve is ready"}
         message={refreshing
-          ? "I'm checking your connected GitHub account and active Codespaces."
+          ? "I'm verifying your connected GitHub account and the workspace Eve will manage."
           : deploying
-            ? "I'm sending one deployment request to the selected Codespace."
+            ? "I'm preparing or resuming one Evechain workspace, then I'll start the Core build when its agent checks in."
             : error || notice}
         onDismiss={() => { setError(""); setNotice(""); }}
       />
       <section className="mt-6 border-y border-slate-200 py-5" aria-labelledby="github-codespaces-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[.15em] text-slate-500">GitHub deployment</p>
-            <h3 id="github-codespaces-title" className="mt-1 text-base font-semibold text-slate-950">Deploy to one Codespace</h3>
-            <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600">Choose one Evechain/node Codespace on main. When you press Deploy, Evechain can resume the workspace and recover its startup agent automatically. No terminal command is required.</p>
+            <p className="text-[10px] font-bold uppercase tracking-[.15em] text-slate-500">EVE DEPLOYMENT</p>
+            <h3 id="github-codespaces-title" className="mt-1 text-base font-semibold text-slate-950">Let Eve prepare your node</h3>
+            <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600">Eve automatically reuses your latest Evechain workspace or creates one when needed. Deployment progress stays here in Evechain; you do not need to open GitHub or a terminal.</p>
           </div>
           <button type="button" onClick={() => void refresh()} disabled={refreshing || deploying} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 disabled:opacity-50">
             <RefreshCw size={13} className={refreshing ? "animate-spin" : ""}/> Refresh
@@ -322,7 +334,6 @@ export default function GitHubCodespacesManager({
                     <span className="mt-1 block break-all text-[10px] text-slate-500">{item.repository || "Repository unavailable"}{item.branch ? " · " + normalizeBranch(item.branch) : ""}{item.machineDisplayName ? " · " + item.machineDisplayName : ""}</span>
                     <span className="mt-1 block text-[10px] text-slate-600">{supported ? (running ? "Evechain deployment workspace" : "Evechain can resume this workspace automatically") : "Use Evechain/node on main for the automatic node deployment agent."}</span>
                   </span>
-                  {item.webUrl ? <a href={item.webUrl} target="_blank" rel="noreferrer" onClick={event => event.stopPropagation()} className="inline-flex min-h-8 shrink-0 items-center gap-1 text-[10px] font-semibold text-slate-600 underline underline-offset-2">Open <ExternalLink size={10}/></a> : null}
                 </label>
               );
             })}
@@ -330,9 +341,8 @@ export default function GitHubCodespacesManager({
         ) : (
           <div className="mt-5 border-y border-slate-100 py-6 text-center">
             <Server size={20} className="mx-auto text-slate-400"/>
-            <p className="mt-2 text-xs font-semibold text-slate-800">No Codespaces found yet</p>
-            <p className="mt-1 text-[11px] leading-5 text-slate-500">Create one Codespace from Evechain/node on main. Evechain will resume it and start the deployment agent when you submit a deployment request.</p>
-            <a href="https://github.com/codespaces" target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 underline underline-offset-2">Open GitHub Codespaces <ExternalLink size={12}/></a>
+            <p className="mt-2 text-xs font-semibold text-slate-800">Eve will prepare the workspace</p>
+            <p className="mt-1 text-[11px] leading-5 text-slate-500">No manual Codespaces setup is needed. When you deploy, Eve creates the Evechain runtime and watches it start from this screen.</p>
           </div>
         )}
 
@@ -341,16 +351,16 @@ export default function GitHubCodespacesManager({
           <p className="mt-1 text-[11px] leading-5 text-slate-600">GitHub can stop a Codespace after inactivity and enforces a 12-hour active lifetime. Deploying requests public visibility for the Node Agent, RPC and P2P forwarded ports so external peers can attempt to connect. GitHub organization policy or its forwarding network may still prevent inbound P2P connectivity.</p>
           <label className="mt-3 flex items-start gap-2 text-[11px] leading-5 text-slate-700">
             <input type="checkbox" checked={acknowledgePublicPorts} onChange={event => setAcknowledgePublicPorts(event.target.checked)} className="mt-1 size-4 shrink-0 accent-slate-900"/>
-            <span>I understand these forwarded ports will be requested as Public, that anyone with their URLs may access them, and that GitHub controls Codespace uptime and billing.</span>
+            <span>I authorize Eve to create or resume one temporary GitHub workspace. GitHub may bill usage after included quota is used, and anyone with the public forwarded service URLs may access them. GitHub controls workspace uptime.</span>
           </label>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => void deployNode()} disabled={!eligible || !acknowledgePublicPorts || deploying || refreshing || Boolean(job && !terminalJob)} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-slate-950 px-4 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40">
+          <button type="button" onClick={() => void deployNode()} disabled={!acknowledgePublicPorts || deploying || refreshing || Boolean(job && !terminalJob)} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-slate-950 px-4 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40">
             {deploying ? <LoaderCircle size={14} className="animate-spin"/> : <Activity size={14}/>}
-            Deploy node on GitHub Codespaces
+            Deploy node with Eve
           </button>
-          {selectedCodespace && !eligible ? <span className="text-[10px] text-amber-800">Select a running Evechain/node Codespace on main.</span> : null}
+          {selectedCodespace && !eligible ? <span className="text-[10px] text-amber-800">Eve will create a clean Evechain workspace instead.</span> : null}
           {job && terminalJob ? <button type="button" onClick={() => setJob(null)} className="min-h-9 text-xs font-semibold text-slate-600 underline underline-offset-2">Dismiss deployment result</button> : null}
         </div>
 
@@ -372,16 +382,15 @@ export default function GitHubCodespacesManager({
             {job.status === "queued" ? <p className="mt-2 text-[10px] leading-5 text-slate-500">Evechain is keeping the selected workspace available and automatically recovering its agent. You do not need to run terminal commands.</p> : null}
             {job.status === "running" ? <p className="mt-2 text-[10px] leading-5 text-slate-500">This job is running inside your Codespace. GitHub must keep the workspace active for the build and node process to continue.</p> : null}
             {job.status === "blocked" ? <p className="mt-2 text-[10px] leading-5 text-amber-900">The Core build may have completed, but Evechain did not create a shared Beta node because canonical network trust settings are missing or invalid.</p> : null}
-            {job.status === "failed" ? <p className="mt-2 text-[10px] leading-5 text-amber-900">The Codespace could not complete deployment. Open its terminal to inspect the bootstrap log, then retry after resolving the reported issue.</p> : null}
+            {job.status === "failed" ? <p className="mt-2 text-[10px] leading-5 text-amber-900">Eve could not finish this deployment. Review the reported reason above, then retry here. You do not need to open the workspace or run terminal commands.</p> : null}
             <div className="mt-3 flex flex-wrap gap-3">
               <Link href="/deployments?tab=deployments" className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-blue-700 underline underline-offset-2">View in Deployments <ExternalLink size={11}/></Link>
               <a href={"/console?agent=" + encodeURIComponent(agentAddress(job.codespaceName))} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-700 underline underline-offset-2">Open Node Console <ExternalLink size={11}/></a>
-              {selectedCodespace?.webUrl ? <a href={selectedCodespace.webUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-700 underline underline-offset-2">Open Codespace terminal <ExternalLink size={11}/></a> : null}
             </div>
-            <p className="mt-3 rounded-lg bg-slate-50 p-3 text-[10px] leading-5 text-slate-600">First-time Console setup: in the Codespace terminal run <code className="rounded bg-white px-1.5 py-0.5 font-mono text-slate-800">cat ~/.config/evechain-node/setup-token</code>, then paste the one-time token into the Console setup screen and create your administrator password. The token stays inside the Codespace and is removed from the Agent environment after setup.</p>
+            <p className="mt-3 rounded-lg bg-slate-50 p-3 text-[10px] leading-5 text-slate-600">When the node agent is ready, continue administrator setup inside the Evechain Console. Eve will keep deployment progress and connection guidance in this app.</p>
           </div>
         ) : null}
-        <p className="mt-4 text-[10px] leading-5 text-slate-500">Evechain never creates a Codespace here. It verifies the one you started, queues one deployment for that workspace and waits for its local agent to build Core after you tap Deploy.</p>
+        <p className="mt-4 text-[10px] leading-5 text-slate-500">Eve creates or resumes one temporary workspace in the background and reports each verified stage here. You stay in Evechain while GitHub provides the underlying compute.</p>
       </section>
     </>
   );
