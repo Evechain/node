@@ -95,7 +95,7 @@ test("the twenty-two-provider compute showcase is progressive and appears in one
   assert.ok(deployWorkspace.includes("/api/deployments?limit=10"));
   assert.ok(deployWorkspace.includes("/api/deployment/capabilities"));
   assert.ok(deployWorkspace.includes("setInterval"));
-  assert.ok(deployWorkspace.includes("Run a node on "));
+  assert.ok(deployWorkspace.includes("Deploy node on "));
   assert.ok(deployWorkspace.includes("noServerCreated"));
   assert.ok(deployWorkspace.includes("chargesIncurred"));
   assert.ok(dashboard.includes("Connected providers"));
@@ -316,20 +316,28 @@ test("Daytona v0 organization keys and v2 project keys use their matching APIs",
   assert.match(route, /acknowledgeUsageBilling/);
   assert.match(route, /createSandbox/);
 });
-test("full-node deployment is limited to real public VM providers and enforces build capacity", async () => {
+test("permanent VM deployment retains capacity checks while temporary node runtimes remain deployable", async () => {
   const workspace = await fs.readFile(path.join(root, "app/components/deploy-workspace.tsx"), "utf8");
   const route = await fs.readFile(path.join(root, "app/api/deployments/route.js"), "utf8");
+  const daytonaRoute = await fs.readFile(path.join(root, "app/api/providers/daytona/node/route.js"), "utf8");
+  const codespacesRoute = await fs.readFile(path.join(root, "app/api/providers/github-codespaces/deploy/route.js"), "utf8");
   const runtime = await fs.readFile(path.join(root, "lib/deployment-runtime.mjs"), "utf8");
   assert.match(workspace, /provider\.serverProvisioning === true/);
-  assert.match(workspace, /Not a VPS host/);
+  assert.match(workspace, /provider\.id === "daytona" \|\| provider\.id === "github-codespaces"/);
+  assert.match(workspace, /Deploy node on /);
+  assert.doesNotMatch(workspace, /Not a VPS host/);
+  assert.match(workspace, /Deploying · /);
   assert.match(route, /if \(!provider\.serverProvisioning\)/);
   assert.match(route, /PROVIDER_VM_LIFECYCLE_NOT_IMPLEMENTED/);
   assert.match(route, /MINIMUM_NODE/);
   assert.match(route, /metrics\.vcpus < MINIMUM_NODE\.vcpus/);
   assert.match(route, /BILLING_ACKNOWLEDGEMENT_REQUIRED/);
+  assert.match(daytonaRoute, /startDaytonaSandboxProcess/);
+  assert.match(daytonaRoute, /temporary_runtime_node_jobs/);
+  assert.match(codespacesRoute, /evechain_codespaces_node_jobs/);
   assert.match(runtime, /availableVmProviders/);
   assert.match(runtime, /nodeActivationEnabled/);
-});
+});;
 
 test("Daytona v0 and v2 expose persistent Linux compute with explicit usage acknowledgement", async () => {
   const provider = await fs.readFile(path.join(root, "lib/cloud-providers-extra.mjs"), "utf8");
