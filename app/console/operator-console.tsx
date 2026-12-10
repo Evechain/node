@@ -6,7 +6,7 @@ import {
   Activity, AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, CircleAlert,
   Cloud, Copy, Database, ExternalLink, FileCheck2, HardDrive, LoaderCircle,
   LockKeyhole, LogOut, Network, Pause, Play, RefreshCw, RotateCw, Search,
-  Server, ShieldCheck, Terminal, Wifi, X, Zap
+  Server, ShieldCheck, Terminal, Wifi, Zap
 } from "lucide-react";
 import ProviderLogo from "../components/provider-logo";
 
@@ -141,7 +141,6 @@ export default function OperatorConsole() {
   const [agentMode, setAgentMode] = useState<AgentMode>("idle");
   const [agentError, setAgentError] = useState("");
   const [agentNotice, setAgentNotice] = useState("");
-  const [adminConfigured, setAdminConfigured] = useState(false);
   const [recoveryEnabled, setRecoveryEnabled] = useState(false);
   const [agentToken, setAgentToken] = useState("");
   const [password, setPassword] = useState("");
@@ -237,7 +236,6 @@ export default function OperatorConsole() {
         throw new Error("This address is not a compatible Evechain Node Agent endpoint.");
       }
       const session = await agentFetch<AgentStatus>(root + "/api/session");
-      setAdminConfigured(session.adminConfigured === true);
       setRecoveryEnabled(session.recoveryEnabled === true);
       if (session.authenticated) { await refreshAgent(root, ""); }
       else setAgentMode(session.adminConfigured ? "login" : session.setupEnabled ? "setup" : "error");
@@ -352,7 +350,7 @@ export default function OperatorConsole() {
           const isOpen = expanded === item.id;
           const addr = agentAddress(item);
           return <article key={item.id} className="p-4 sm:p-5">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between"><div className="flex min-w-0 items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100"><ProviderLogo id={item.provider} name={item.provider} size={22}/></span><div className="min-w-0 flex-1">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between"><div className="flex min-w-0 items-start gap-3"><div className="shrink-0"><ProviderLogo id={item.provider} name={item.provider} size={22}/></div><div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2"><span className="text-[10px] font-bold uppercase tracking-[.1em] text-slate-500">{item.provider}</span>{item.deploymentType === "codespaces" ? <span className="rounded-full bg-violet-50 px-2 py-1 text-[9px] font-semibold text-violet-700">Temporary runtime</span> : null}<span className={"rounded-full border px-2.5 py-1 text-[9px] font-bold " + tone(item.status)}>{label(item.status)}</span></div>
               <div className="mt-1 flex flex-wrap items-center gap-2"><h3 className="break-all text-xs font-semibold text-slate-950">{item.id}</h3><button type="button" onClick={() => void navigator.clipboard?.writeText(item.id)} className="text-[9px] font-semibold text-slate-500 hover:text-slate-900"><Copy size={10} className="inline"/> Copy ID</button></div>
               <p className="mt-1 text-[10px] text-slate-500">{item.region || "Region pending"} · {item.plan || item.codespaceName || "Machine not recorded"} · Updated {ago(item.updatedAt)}</p>
