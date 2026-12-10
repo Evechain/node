@@ -73,6 +73,7 @@ test("Kaggle respects its single batch CPU session and waits before retrying", a
   assert.match(route, /quotaRetryJob && row\.job_id === quotaRetryJob\.job_id/);
   assert.doesNotMatch(route, /SET retry_count=1,bootstrap_token_hash/);
   assert.doesNotMatch(route, /retry_count=CASE WHEN \?='blocked'/);
+  assert.doesNotMatch(route, /SET retry_count=0,status='blocked',stage='kaggle_compute_quota'/);
   assert.match(route, /kaggle_slot_retry_submitting/);
   assert.match(route, /freshSuffix/);
   assert.match(route, /resource_id=\?,bootstrap_token_hash=\?/);
