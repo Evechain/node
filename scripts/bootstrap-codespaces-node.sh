@@ -377,17 +377,20 @@ case "$ACTION" in
     # shellcheck disable=SC1090
     source "$AGENT_ENV"
     set +a
-    if [ -z "${EVECHAIN_BETA_NETWORK_ID:-}" ] || [ -z "${EVECHAIN_BETA_GENESIS_FILE:-}" ] ||
+    if [ -z "${EVECHAIN_BETA_NETWORK_ID:-}" ] ||
+       [ -z "${EVECHAIN_BETA_GENESIS_FILE:-}" ] ||
        [ ! -s "${EVECHAIN_BETA_GENESIS_FILE:-/nonexistent}" ] ||
        ! [[ "${EVECHAIN_BETA_GENESIS_COMMITMENT:-}" =~ ^[a-f0-9]{64}$ ]] ||
-       [ -z "${EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE:-}" ] ||
-       [ ! -s "${EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE:-/nonexistent}" ]; then
-      report_stage blocked beta_trust_not_configured "Core compiled successfully, but shared Beta node creation is blocked because this Codespace has no canonical network ID, verified genesis commitment and approved peer package. Evechain will not invent network trust data."
+       [ -z "${EVECHAIN_BETA_MANIFEST_FILE:-}" ] ||
+       [ ! -s "${EVECHAIN_BETA_MANIFEST_FILE:-/nonexistent}" ] ||
+       ! [[ "${EVECHAIN_BETA_MANIFEST_HASH:-}" =~ ^[a-f0-9]{64}$ ]] ||
+       ! [[ "${EVECHAIN_BETA_MANIFEST_SEQUENCE:-}" =~ ^[1-9][0-9]{0,17}$ ]]; then
+      report_stage blocked beta_trust_not_configured "Core compiled successfully, but Beta node creation is blocked until this Codespace has the canonical network ID, genesis commitment, quorum-signed NetworkManifest v2, independently pinned manifest hash and sequence. Evechain will not invent network trust data."
       exit 0
     fi
-    report_stage running exposing_network_ports "Canonical Beta settings are present. Enabling the Agent, RPC and P2P forwarded ports for this deployment."
+    report_stage running exposing_network_ports "The pinned Beta genesis and signed manifest are present. Enabling the Agent, RPC and P2P forwarded ports."
     public_ports
-    report_stage running verifying_beta_network "Verifying the canonical Beta genesis, protocol, signer set and approved bootstrap peers."
+    report_stage running verifying_beta_network "Core is verifying the canonical genesis, signer quorum, manifest sequence, manifest hash and signed bootstrap peers."
     if ! maybe_create_beta_node; then
       report_stage running beta_node_creation_failed_retryable "Core built, but the Beta node could not be provisioned. Inspect the Codespace deployment-agent log and Node Agent logs."
       exit 1
