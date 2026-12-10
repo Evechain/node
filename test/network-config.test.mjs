@@ -8,11 +8,35 @@ import { NodeManager } from '../lib/node-manager.mjs';
 const peerA = '/dns4/seed-a.evechain.net/tcp/9000/p2p/QmYwAPJzv5CZsnAzt8auVTLV7E4g6C3zG5C7P4uR7JX9f1';
 const peerB = '/dns4/seed-b.evechain.net/tcp/9000/p2p/QmYwAPJzv5CZsnAzt8auVTLV7E4g6C3zG5C7P4uR7JX9f2';
 
+const fakeCoreTools = {
+  inspectCore: async () => ({ ready: true, protocolVersion: 'vector-network/2.0.0' }),
+  verifyGenesis: async genesisPath => {
+    const genesis = JSON.parse(await fs.readFile(genesisPath, 'utf8'));
+    return {
+      valid: true, profile: genesis.profile, network_id: genesis.network_id,
+      genesis_commitment: 'a'.repeat(64), signer_set_hash: 'b'.repeat(64),
+      active_signers: 4, quorum_threshold_bps: 6667
+    };
+  },
+  verifyManifest: async (genesisPath, manifestPath) => {
+    const [genesis, manifest] = await Promise.all([
+      fs.readFile(genesisPath, 'utf8').then(JSON.parse),
+      fs.readFile(manifestPath, 'utf8').then(JSON.parse)
+    ]);
+    return {
+      valid: true, profile: genesis.profile, network_id: genesis.network_id,
+      genesis_commitment: manifest.genesis_commitment,
+      manifest_hash: manifest.sequence === 1 ? 'c'.repeat(64) : 'd'.repeat(64),
+      sequence: manifest.sequence, quorum_threshold_bps: 6667,
+      rpc_provider_count: 2, bootstrap_peer_count: manifest.bootstrap_peers.length
+    };
+  }
+};
+
 async function withCanonicalFiles(run) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'evechain-network-config-test-'));
   const genesisPath = path.join(directory, 'genesis.json');
   const manifestPath = path.join(directory, 'network-manifest.json');
-  const binaryPath = path.join(directory, 'evechain-node');
   const genesis = {
     profile: 'BETA', network_id: 'evechain-beta', protocol_version: 'vector-network/2.0.0',
     network_name: 'Evechain Beta',
@@ -35,18 +59,7 @@ async function withCanonicalFiles(run) {
   };
   await fs.writeFile(genesisPath, JSON.stringify(genesis));
   await fs.writeFile(manifestPath, JSON.stringify(manifest));
-  const fakeCli = `#!/usr/bin/env node
-const args = process.argv.slice(2);
-if (args[0] === 'verify-genesis') process.stdout.write(JSON.stringify({valid:true,profile:'BETA',network_id:'evechain-beta',genesis_commitment:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',signer_set_hash:'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',active_signers:4,quorum_threshold_bps:6667}));
-else if (args[0] === 'verify-manifest') {
-  const manifestPath = args[args.indexOf('--manifest-file') + 1];
-  const manifest = JSON.parse(require('node:fs').readFileSync(manifestPath, 'utf8'));
-  process.stdout.write(JSON.stringify({valid:true,profile:'BETA',network_id:'evechain-beta',genesis_commitment:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',manifest_hash:manifest.sequence === 1 ? 'c'.repeat(64) : 'd'.repeat(64),sequence:manifest.sequence,quorum_threshold_bps:6667,rpc_provider_count:2,bootstrap_peer_count:manifest.bootstrap_peers.length}));
-}
-else process.stdout.write('init-key verify-genesis verify-manifest');
-`;
-  await fs.writeFile(binaryPath, fakeCli, { mode: 0o700 });
-  const names = ['EVECHAIN_BETA_NETWORK_ID','EVECHAIN_BETA_GENESIS_FILE','EVECHAIN_BETA_GENESIS_COMMITMENT','EVECHAIN_BETA_MANIFEST_FILE','EVECHAIN_BETA_MANIFEST_HASH','EVECHAIN_BETA_MANIFEST_SEQUENCE','EVECHAIN_NODE_BIN','EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE'];
+  const names = ['EVECHAIN_BETA_NETWORK_ID','EVECHAIN_BETA_GENESIS_FILE','EVECHAIN_BETA_GENESIS_COMMITMENT','EVECHAIN_BETA_MANIFEST_FILE','EVECHAIN_BETA_MANIFEST_HASH','EVECHAIN_BETA_MANIFEST_SEQUENCE','EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE'];
   const previous = Object.fromEntries(names.map(name => [name, process.env[name]]));
   process.env.EVECHAIN_BETA_NETWORK_ID = 'evechain-beta';
   process.env.EVECHAIN_BETA_GENESIS_FILE = genesisPath;
@@ -54,8 +67,11 @@ else process.stdout.write('init-key verify-genesis verify-manifest');
   process.env.EVECHAIN_BETA_MANIFEST_FILE = manifestPath;
   process.env.EVECHAIN_BETA_MANIFEST_HASH = 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
   process.env.EVECHAIN_BETA_MANIFEST_SEQUENCE = '1';
-  process.env.EVECHAIN_NODE_BIN = binaryPath;
-  try { await run({ directory, genesisPath, manifestPath }); }
+  const createManager = () => new NodeManager({
+    dataDir: path.join(directory, 'state'),
+    coreTools: fakeCoreTools
+  });
+  try { await run({ directory, genesisPath, manifestPath, createManager }); }
   finally {
     for (const name of names) {
       if (previous[name] === undefined) delete process.env[name];
@@ -66,8 +82,8 @@ else process.stdout.write('init-key verify-genesis verify-manifest');
 }
 
 test('loads only bootstrap peers contained in the independently hash-pinned NetworkManifest v2', async () => {
-  await withCanonicalFiles(async ({ directory }) => {
-    const manager = new NodeManager({ dataDir: path.join(directory, 'state') });
+  await withCanonicalFiles(async ({ directory, createManager }) => {
+    const manager = createManager();
     const result = await manager.loadCanonicalNetwork();
     assert.equal(result.network.networkId, 'evechain-beta');
     assert.equal(result.genesisCommitment, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
@@ -80,8 +96,8 @@ test('loads only bootstrap peers contained in the independently hash-pinned Netw
 });
 
 test('rejects a missing manifest trust pin even when legacy unsigned peer-list variables exist', async () => {
-  await withCanonicalFiles(async ({ directory }) => {
-    const manager = new NodeManager({ dataDir: path.join(directory, 'state') });
+  await withCanonicalFiles(async ({ directory, createManager }) => {
+    const manager = createManager();
     delete process.env.EVECHAIN_BETA_MANIFEST_HASH;
     process.env.EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE = '/tmp/old-peers.json';
     await assert.rejects(() => manager.loadCanonicalNetwork(), /quorum-signed NetworkManifest v2/);
@@ -89,8 +105,8 @@ test('rejects a missing manifest trust pin even when legacy unsigned peer-list v
 });
 
 test('rejects mismatched network ID, manifest sequence and malformed signed peers', async () => {
-  await withCanonicalFiles(async ({ directory, manifestPath }) => {
-    const manager = new NodeManager({ dataDir: path.join(directory, 'state') });
+  await withCanonicalFiles(async ({ directory, manifestPath, createManager }) => {
+    const manager = createManager();
     process.env.EVECHAIN_BETA_NETWORK_ID = 'another-beta';
     await assert.rejects(() => manager.loadCanonicalNetwork(), /does not match/);
     process.env.EVECHAIN_BETA_NETWORK_ID = 'evechain-beta';
@@ -107,8 +123,8 @@ test('rejects mismatched network ID, manifest sequence and malformed signed peer
 
 
 test('accepts a chained signed manifest after the previous manifest expires without rolling back its pinned sequence', async () => {
-  await withCanonicalFiles(async ({ directory, genesisPath, manifestPath }) => {
-    const manager = new NodeManager({ dataDir: path.join(directory, 'state') });
+  await withCanonicalFiles(async ({ directory, genesisPath, manifestPath, createManager }) => {
+    const manager = createManager();
     const expiredPrevious = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
     expiredPrevious.expires_at_ms = 1;
     await fs.writeFile(manifestPath, JSON.stringify(expiredPrevious));
@@ -157,8 +173,8 @@ test('accepts a chained signed manifest after the previous manifest expires with
 });
 
 test('rejects a signed manifest that skips or breaks the persisted sequence chain', async () => {
-  await withCanonicalFiles(async ({ directory, genesisPath, manifestPath }) => {
-    const manager = new NodeManager({ dataDir: path.join(directory, 'state') });
+  await withCanonicalFiles(async ({ directory, genesisPath, manifestPath, createManager }) => {
+    const manager = createManager();
     const nodePath = path.join(directory, 'node');
     await fs.mkdir(nodePath);
     manager.state = {
