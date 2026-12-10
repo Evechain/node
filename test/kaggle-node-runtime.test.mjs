@@ -36,7 +36,11 @@ test("temporary runtime callbacks and Kaggle polling never write into Codespaces
   assert.doesNotMatch(callback, /evechain_codespaces_node_jobs/);
   assert.match(kaggle, /stage='session_status_retrying'/);
   assert.match(kaggle, /kaggle_dns_retry_1/);
+  assert.match(kaggle, /retry_count<1/);
+  assert.match(kaggle, /retryClaim\\.meta\\?\\.changes/);
   assert.ok(kaggle.includes('"kaggle", credential, "startSession", row.resource_id'));
+  const migration = await read("migrations/0023_temporary_runtime_retry_count.sql");
+  assert.match(migration, /ADD COLUMN retry_count INTEGER NOT NULL DEFAULT 0/);
   assert.ok(callback.includes("provider IN ('daytona','kaggle')"));
   assert.ok(callback.includes("WHERE job_id=? AND provider=?"));
 });
