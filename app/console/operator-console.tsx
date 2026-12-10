@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, CircleAlert,
-  Cloud, Copy, Database, ExternalLink, FileCheck2, HardDrive, LoaderCircle,
+  Cloud, Copy, Database, Download, ExternalLink, FileCheck2, HardDrive, LoaderCircle,
   LockKeyhole, LogOut, Network, Pause, Play, RefreshCw, RotateCw, Search,
   Server, ShieldCheck, Terminal, Wifi, Zap
 } from "lucide-react";
@@ -50,7 +50,9 @@ type AgentNode = {
 };
 type AgentMetadata = { node_id?: string; peer_id?: string; operator_id?: string };
 type AgentMode = "idle" | "checking" | "login" | "setup" | "recover" | "ready" | "error";
-type Filter = "all" | "active" | "ready" | "attention";
+type Filter = "all" | "active" | "ready" | "attention" | "deleted";
+type SortMode = "newest" | "oldest" | "progress";
+type RuntimeFilter = "all" | "cloud" | "temporary";
 
 const when = (value?: string | null) => {
   if (!value) return "—";
@@ -77,6 +79,38 @@ const attention = (item: Deployment) => ["failed", "cleanup_required", "blocked"
 const tone = (status: string) => status === "ready" ? "border-emerald-200 bg-emerald-50 text-emerald-800" :
   ["failed", "cleanup_required", "blocked"].includes(status) ? "border-rose-200 bg-rose-50 text-rose-800" :
   status === "deleted" ? "border-slate-200 bg-slate-100 text-slate-500" : "border-blue-200 bg-blue-50 text-blue-800";
+function csvCell(value: unknown) {
+  let text = String(value ?? "");
+  if (/^[\\t\\r ]*[=+\\-@]/.test(text)) text = "'" + text;
+  return '"' + text.replaceAll('"', '""') + '"';
+}
+
+function exportDeployments(rows: Deployment[]) {
+  const headers = [
+    "Deployment ID", "Runtime type", "Provider", "Status", "Progress",
+    "Region", "Plan", "Provider resource ID", "Public IPv4", "Public IPv6",
+    "Node Agent URL", "Created at", "Updated at", "Error code", "Error message", "Event count"
+  ];
+  const lines = [
+    headers.map(csvCell).join(","),
+    ...rows.map(item => [
+      item.id, item.deploymentType === "codespaces" ? "temporary" : "cloud",
+      item.provider, item.status, item.progress, item.region, item.plan,
+      item.providerResourceId, item.publicIpv4, item.publicIpv6, item.nodeAgentUrl,
+      item.createdAt, item.updatedAt, item.errorCode, item.errorMessage, item.events?.length || 0
+    ].map(csvCell).join(","))
+  ];
+  const blob = new Blob(["\\uFEFF" + lines.join("\\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "evechain-operator-deployments-" + new Date().toISOString().slice(0, 10) + ".csv";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function agentAddress(item: Deployment) {
   return item.nodeAgentUrl || (item.deploymentType === "codespaces" && item.codespaceName
     ? "https://" + item.codespaceName + "-8787.app.github.dev" : "");
@@ -137,6 +171,10 @@ export default function OperatorConsole() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [providerFilter, setProviderFilter] = useState("all");
+  const [runtimeFilter, setRuntimeFilter] = useState<RuntimeFilter>("all");
+  const [sortMode, setSortMode] = useState<SortMode>("newest");
+  const [autoRefresh, setAutoRefresh] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [endpoint, setEndpoint] = useState("");
   const [agentMode, setAgentMode] = useState<AgentMode>("idle");
@@ -187,11 +225,16 @@ export default function OperatorConsole() {
 
   useEffect(() => {
     void load();
-    const timer = window.setInterval(() => void load(), 15000);
     const changed = () => void load(true);
     window.addEventListener("evechain-provider-connections-changed", changed);
-    return () => { window.clearInterval(timer); window.removeEventListener("evechain-provider-connections-changed", changed); };
+    return () => window.removeEventListener("evechain-provider-connections-changed", changed);
   }, [load]);
+
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const timer = window.setInterval(() => void load(), 15000);
+    return () => window.clearInterval(timer);
+  }, [autoRefresh, load]);
 
   const stats = useMemo(() => ({
     all: deployments.length,
@@ -202,12 +245,53 @@ export default function OperatorConsole() {
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return deployments.filter(item => {
-      const hit = !q || [item.id, item.provider, item.region, item.plan, item.publicIpv4, item.codespaceName, item.stage, item.message]
+      const hit = !q || [item.id, item.provider, item.region, item.plan, item.publicIpv4, item.publicIpv6, item.codespaceName, item.stage, item.message]
         .some(v => String(v || "").toLowerCase().includes(q));
-      return hit && (filter === "all" || (filter === "active" && active(item)) ||
-        (filter === "ready" && item.status === "ready") || (filter === "attention" && attention(item)));
+      const providerMatch = providerFilter === "all" || item.provider === providerFilter;
+      const runtimeMatch = runtimeFilter === "all" ||
+        (runtimeFilter === "temporary" && item.deploymentType === "codespaces") ||
+        (runtimeFilter === "cloud" && item.deploymentType !== "codespaces");
+      const statusMatch = filter === "all" || (filter === "active" && active(item)) ||
+        (filter === "ready" && item.status === "ready") ||
+        (filter === "attention" && attention(item)) ||
+        (filter === "deleted" && item.status === "deleted");
+      return hit && providerMatch && runtimeMatch && statusMatch;
+    }).sort((left, right) => {
+      if (sortMode === "progress") return right.progress - left.progress;
+      const difference = new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime();
+      return sortMode === "oldest" ? difference : -difference;
     });
-  }, [deployments, search, filter]);
+  }, [deployments, search, filter, providerFilter, runtimeFilter, sortMode]);
+
+  const activity = useMemo(() => deployments.flatMap(item =>
+    (item.events || []).map(event => ({
+      ...event, deploymentId: item.id, provider: item.provider
+    }))
+  ).sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()).slice(0, 8), [deployments]);
+
+  function downloadLogs() {
+    if (!logs) return;
+    const blob = new Blob([logs], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "evechain-node-agent-logs-" + new Date().toISOString().replace(/[:.]/g, "-") + ".txt";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function copyIdentity(value: string, label: string) {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setAgentError("");
+      setAgentNotice(label + " copied to clipboard.");
+    } catch {
+      setAgentError("Clipboard access is unavailable in this browser.");
+    }
+  }
 
   async function refreshAgent(base = endpoint, token = agentToken) {
     setAgentBusy(true); setAgentError("");
@@ -309,6 +393,7 @@ export default function OperatorConsole() {
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Your deployment fleet, provider infrastructure and authenticated node operations.</p>
       </div>
       <div className="flex flex-wrap items-center gap-2"><span className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-[10px] font-semibold text-slate-600"><span className={"size-2 rounded-full " + (error ? "bg-amber-500" : "bg-emerald-500")}/>{error ? "Needs attention" : "Account connected"}</span>
+        <button type="button" onClick={() => setAutoRefresh(value => !value)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700"><span className={"size-2 rounded-full " + (autoRefresh ? "bg-emerald-500" : "bg-slate-300")}/>{autoRefresh ? "Pause updates" : "Resume updates"}</button>
         <button type="button" onClick={() => void load(true)} disabled={refreshing || loading} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 disabled:opacity-50"><RefreshCw size={14} className={refreshing ? "animate-spin" : ""}/> Refresh</button>
         <Link href="/deploy" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-slate-950 px-4 text-xs font-semibold text-white"><Zap size={14}/> Deploy node</Link>
       </div>
@@ -345,13 +430,13 @@ export default function OperatorConsole() {
     </section>
 
     <section className="mt-5 rounded-2xl border border-slate-200 bg-white">
-      <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"><div><div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.14em] text-slate-500"><Server size={14}/> Operator inventory</div><h2 className="mt-1.5 text-base font-semibold text-slate-950">Your node deployments</h2><p className="mt-1 text-[11px] text-slate-500">Cloud servers and temporary node jobs returned by your Evechain account.</p></div><Link href="/deployments" className="inline-flex min-h-9 items-center gap-2 self-start rounded-xl border border-slate-200 px-3 text-[10px] font-semibold text-slate-700">Full deployment workbench <ArrowRight size={12}/></Link></div>
-      <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:p-5"><div className="relative min-w-0 flex-1"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search provider, ID, region or IP" className="min-h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs outline-none focus:border-blue-500"/></div><div className="flex flex-wrap gap-1.5">{([["all","All"],["active","In progress"],["ready","Ready"],["attention","Attention"]] as [Filter,string][]).map(([key,text]) => <button key={key} type="button" onClick={() => setFilter(key)} aria-pressed={filter === key} className={"min-h-9 rounded-lg px-3 text-[10px] font-semibold " + (filter === key ? "bg-slate-950 text-white" : "bg-slate-100 text-slate-600")}>{text}</button>)}</div></div>
+      <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"><div><div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.14em] text-slate-500"><Server size={14}/> Operator inventory</div><h2 className="mt-1.5 text-base font-semibold text-slate-950">Your node deployments</h2><p className="mt-1 text-[11px] text-slate-500">Cloud servers and temporary node jobs returned by your Evechain account.</p></div><div className="flex flex-wrap gap-2"><button type="button" disabled={!visible.length} onClick={() => exportDeployments(visible)} className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-slate-200 px-3 text-[10px] font-semibold text-slate-700 disabled:opacity-40"><Download size={12}/> Export filtered CSV</button><Link href="/deployments" className="inline-flex min-h-9 items-center gap-2 self-start rounded-xl border border-slate-200 px-3 text-[10px] font-semibold text-slate-700">Full deployment workbench <ArrowRight size={12}/></Link></div></div>
+      <div className="space-y-3 border-b border-slate-100 p-4 sm:p-5"><div className="relative min-w-0"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search provider, ID, region, IP or deployment stage" className="min-h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs outline-none focus:border-blue-500"/></div><div className="grid gap-2 sm:grid-cols-3"><label className="text-[9px] font-semibold uppercase tracking-[.1em] text-slate-500">Provider<select value={providerFilter} onChange={event => setProviderFilter(event.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-normal normal-case tracking-normal text-slate-700"><option value="all">All providers</option>{Array.from(new Set(deployments.map(item => item.provider))).sort().map(provider => <option key={provider} value={provider}>{provider}</option>)}</select></label><label className="text-[9px] font-semibold uppercase tracking-[.1em] text-slate-500">Runtime<select value={runtimeFilter} onChange={event => setRuntimeFilter(event.target.value as RuntimeFilter)} className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-normal normal-case tracking-normal text-slate-700"><option value="all">All runtimes</option><option value="cloud">Cloud VM</option><option value="temporary">Temporary compute</option></select></label><label className="text-[9px] font-semibold uppercase tracking-[.1em] text-slate-500">Sort by<select value={sortMode} onChange={event => setSortMode(event.target.value as SortMode)} className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-normal normal-case tracking-normal text-slate-700"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="progress">Progress</option></select></label></div><div className="flex flex-wrap items-center gap-1.5">{([["all","All"],["active","In progress"],["ready","Ready"],["attention","Attention"],["deleted","Deleted"]] as [Filter,string][]).map(([key,text]) => <button key={key} type="button" onClick={() => setFilter(key)} aria-pressed={filter === key} className={"min-h-9 rounded-lg px-3 text-[10px] font-semibold " + (filter === key ? "bg-slate-950 text-white" : "bg-slate-100 text-slate-600")}>{text}</button>)}<span className="ml-auto text-[10px] tabular-nums text-slate-400">{visible.length} of {deployments.length} shown</span></div></div>
       {loading ? <div className="flex items-center justify-center gap-2 p-14 text-xs text-slate-500"><LoaderCircle size={15} className="animate-spin"/> Loading deployment inventory…</div> : visible.length ? <div className="divide-y divide-slate-100">
         {visible.map(item => {
           const isOpen = expanded === item.id;
           const addr = agentAddress(item);
-          return <article key={item.id} className="p-4 sm:p-5">
+          return <article id={"deployment-" + item.id} key={item.id} className="p-4 sm:p-5">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between"><div className="flex min-w-0 items-start gap-3"><div className="shrink-0"><ProviderLogo id={item.provider} name={item.provider} size={22}/></div><div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2"><span className="text-[10px] font-bold uppercase tracking-[.1em] text-slate-500">{item.provider}</span>{item.deploymentType === "codespaces" ? <span className="rounded-full bg-violet-50 px-2 py-1 text-[9px] font-semibold text-violet-700">Temporary runtime</span> : null}<span className={"rounded-full border px-2.5 py-1 text-[9px] font-bold " + tone(item.status)}>{label(item.status)}</span></div>
               <div className="mt-1 flex flex-wrap items-center gap-2"><h3 className="break-all text-xs font-semibold text-slate-950">{item.id}</h3><button type="button" onClick={() => void navigator.clipboard?.writeText(item.id)} className="text-[9px] font-semibold text-slate-500 hover:text-slate-900"><Copy size={10} className="inline"/> Copy ID</button></div>
@@ -369,8 +454,22 @@ export default function OperatorConsole() {
             </div><div><h4 className="text-[10px] font-bold uppercase tracking-[.12em] text-slate-500">Deployment activity · {item.events?.length || 0} events</h4>{item.events?.length ? <ol className="mt-3 space-y-3">{item.events.slice().reverse().map((event,i) => <li key={item.id+"-"+i} className="flex gap-2.5"><span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-blue-500"/><div><p className="text-[10px] leading-5 text-slate-700">{event.message}</p><p className="text-[9px] text-slate-400">{when(event.createdAt)} · {event.type.replaceAll("_"," ")}</p></div></li>)}</ol> : <p className="mt-3 text-[10px] text-slate-500">No event history has been recorded for this resource.</p>}</div></div> : null}
           </article>;
         })}
-      </div> : <div className="px-5 py-12 text-center"><Server size={22} className="mx-auto text-slate-300"/><h3 className="mt-3 text-sm font-semibold text-slate-900">{deployments.length ? "No matching deployments" : "No node deployments yet"}</h3><p className="mt-1 text-[11px] text-slate-500">{deployments.length ? "Try another search or status filter." : "Connect a provider and start a deployment. New jobs appear here as the control plane records progress."}</p><div className="mt-4 flex justify-center gap-2"><Link href="/providers" className="rounded-lg border border-slate-200 px-3 py-2 text-[10px] font-semibold">Connect provider</Link><Link href="/deploy" className="rounded-lg bg-slate-950 px-3 py-2 text-[10px] font-semibold text-white">Deploy node</Link></div></div>}
-      <div className="flex flex-wrap justify-between gap-2 border-t border-slate-100 px-4 py-3 text-[9px] text-slate-400"><span>Last updated {when(updatedAt)}</span><span>Automatic refresh · 15 seconds</span></div>
+      </div> : <div className="px-5 py-12 text-center"><Server size={22} className="mx-auto text-slate-300"/><h3 className="mt-3 text-sm font-semibold text-slate-900">{deployments.length ? "No matching deployments" : "No node deployments yet"}</h3><p className="mt-1 text-[11px] text-slate-500">{deployments.length ? "Try another search or status filter." : "Connect a provider and start a deployment. New jobs appear here as the control plane records progress."}</p>{deployments.length ? <button type="button" onClick={() => { setSearch(""); setFilter("all"); setProviderFilter("all"); setRuntimeFilter("all"); setSortMode("newest"); }} className="mt-3 text-[10px] font-semibold text-blue-700">Clear all filters</button> : <div className="mt-4 flex justify-center gap-2"><Link href="/providers" className="rounded-lg border border-slate-200 px-3 py-2 text-[10px] font-semibold">Connect provider</Link><Link href="/deploy" className="rounded-lg bg-slate-950 px-3 py-2 text-[10px] font-semibold text-white">Deploy node</Link></div>}</div>}
+      <div className="flex flex-wrap justify-between gap-2 border-t border-slate-100 px-4 py-3 text-[9px] text-slate-400"><span>Last updated {when(updatedAt)}</span><span>{autoRefresh ? "Automatic refresh · 15 seconds" : "Automatic refresh paused"}</span></div>
+    </section>
+
+    <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.14em] text-slate-500"><Activity size={14}/> Fleet events</div><h2 className="mt-1.5 text-base font-semibold text-slate-950">Recent operations</h2><p className="mt-1 text-[11px] text-slate-500">Latest events actually recorded by the deployment service.</p></div>
+        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[9px] font-semibold text-slate-600">{activity.length} latest events</span>
+      </div>
+      {activity.length ? <ol className="mt-4 divide-y divide-slate-100">
+        {activity.map((event, index) => <li key={event.deploymentId + "-" + event.createdAt + "-" + index} className="flex items-start gap-3 py-3 first:pt-1 last:pb-0">
+          <span className="mt-1.5 size-2 shrink-0 rounded-full bg-blue-500"/>
+          <div className="min-w-0 flex-1"><p className="text-[11px] leading-5 text-slate-800">{event.message}</p><p className="mt-1 text-[9px] text-slate-400">{event.provider} · {event.type.replaceAll("_", " ")} · {when(event.createdAt)}</p></div>
+          <button type="button" onClick={() => { setExpanded(event.deploymentId); document.getElementById("deployment-" + event.deploymentId)?.scrollIntoView({ behavior: "smooth", block: "center" }); }} className="shrink-0 text-[9px] font-semibold text-blue-700 hover:text-blue-900">View node</button>
+        </li>)}
+      </ol> : <p className="mt-4 rounded-xl bg-slate-50 px-3 py-5 text-center text-[10px] text-slate-500">The deployment service has not recorded any events yet.</p>}
     </section>
 
     <section id="agent-access" className="mt-5 scroll-mt-24 rounded-2xl border border-slate-200 bg-white">
@@ -405,11 +504,11 @@ export default function OperatorConsole() {
               <div className="rounded-xl border border-slate-200 p-3"><h4 className="flex items-center gap-2 text-[10px] font-bold uppercase text-slate-600"><Database size={13}/> Core & Beta trust</h4>
                 <div className="mt-3 space-y-2 text-[10px]"><div className="flex justify-between gap-2"><span className="text-slate-500">Core build</span><b className={bootstrap?.core?.ready ? "text-emerald-700" : "text-amber-700"}>{bootstrap?.core?.ready ? "Verified" : "Not ready"}</b></div><div className="flex justify-between gap-2"><span className="text-slate-500">Canonical Beta</span><b className={networkReady ? "text-emerald-700" : "text-amber-700"}>{networkReady ? "Verified" : "Pending"}</b></div><div className="flex justify-between gap-2"><span className="text-slate-500">Profile</span><b>{bootstrap?.network?.profile || node?.profile || "—"}</b></div><div className="flex justify-between gap-2"><span className="text-slate-500">Protocol</span><b>{bootstrap?.network?.protocolVersion || node?.protocolVersion || "—"}</b></div><div className="flex justify-between gap-2"><span className="text-slate-500">Genesis signers</span><b>{bootstrap?.network?.activeSigners ?? node?.activeSigners ?? "—"}</b></div><div className="break-all border-t border-slate-100 pt-2 text-slate-500">Genesis commitment <span className="font-mono text-[9px] text-slate-700">{bootstrap?.network?.genesisCommitment || node?.genesisCommitment || "Not verified"}</span></div>{bootstrap?.network?.reason || bootstrap?.core?.reason ? <p className="rounded-lg bg-amber-50 p-2 leading-5 text-amber-900">{bootstrap?.network?.reason || bootstrap?.core?.reason}</p> : null}</div>
               </div>
-              <div className="rounded-xl border border-slate-200 p-3"><h4 className="flex items-center gap-2 text-[10px] font-bold uppercase text-slate-600"><Network size={13}/> Node identity</h4>{node?.provisioned ? <div className="mt-3 space-y-2 text-[10px]"><div><p className="text-slate-500">Node ID</p><p className="break-all font-mono text-[9px]">{node.nodeId || metadata?.node_id || "—"}</p></div><div><p className="text-slate-500">Peer ID</p><p className="break-all font-mono text-[9px]">{node.peerId || metadata?.peer_id || "—"}</p></div><div className="flex justify-between gap-2 border-t border-slate-100 pt-2"><span className="text-slate-500">Manifest approved</span><b>{node.manifestApproved ? "Yes" : "No"}</b></div><div className="flex justify-between gap-2"><span className="text-slate-500">Storage / WAL</span><b className={node.health?.storage_ok === true && node.health?.wal_consistency_ok === true ? "text-emerald-700" : "text-amber-700"}>{node.health ? (node.health.storage_ok === true && node.health.wal_consistency_ok === true ? "Healthy" : "Check required") : "Unavailable"}</b></div></div> : <p className="mt-3 text-[10px] text-slate-500">No local node identity is provisioned on this Agent.</p>}</div>
+              <div className="rounded-xl border border-slate-200 p-3"><h4 className="flex items-center gap-2 text-[10px] font-bold uppercase text-slate-600"><Network size={13}/> Node identity</h4>{node?.provisioned ? <div className="mt-3 space-y-2 text-[10px]"><div><div className="flex items-center justify-between gap-2"><p className="text-slate-500">Node ID</p>{(node.nodeId || metadata?.node_id) ? <button type="button" onClick={() => void copyIdentity(node.nodeId || metadata?.node_id || "", "Node ID")} className="inline-flex items-center gap-1 text-[9px] font-semibold text-blue-700"><Copy size={10}/> Copy</button> : null}</div><p className="break-all font-mono text-[9px]">{node.nodeId || metadata?.node_id || "—"}</p></div><div><div className="flex items-center justify-between gap-2"><p className="text-slate-500">Peer ID</p>{(node.peerId || metadata?.peer_id) ? <button type="button" onClick={() => void copyIdentity(node.peerId || metadata?.peer_id || "", "Peer ID")} className="inline-flex items-center gap-1 text-[9px] font-semibold text-blue-700"><Copy size={10}/> Copy</button> : null}</div><p className="break-all font-mono text-[9px]">{node.peerId || metadata?.peer_id || "—"}</p></div><div className="flex justify-between gap-2 border-t border-slate-100 pt-2"><span className="text-slate-500">Manifest approved</span><b>{node.manifestApproved ? "Yes" : "No"}</b></div><div className="flex justify-between gap-2"><span className="text-slate-500">Storage / WAL</span><b className={node.health?.storage_ok === true && node.health?.wal_consistency_ok === true ? "text-emerald-700" : "text-amber-700"}>{node.health ? (node.health.storage_ok === true && node.health.wal_consistency_ok === true ? "Healthy" : "Check required") : "Unavailable"}</b></div></div> : <p className="mt-3 text-[10px] text-slate-500">No local node identity is provisioned on this Agent.</p>}</div>
             </div>
             {node?.lastError ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[10px] leading-5 text-amber-900"><b>Last node error</b><br/>{node.lastError}</p> : null}
             {node?.provisioned ? <div className="rounded-xl border border-slate-200 p-3"><div className="flex items-center justify-between gap-2"><div><h4 className="text-[10px] font-bold uppercase text-slate-600">Signed network manifest</h4><p className="mt-1 text-[10px] leading-5 text-slate-500">The Agent validates the manifest against this node’s genesis, identity and quorum approval before install.</p></div><FileCheck2 size={16} className="text-slate-400"/></div><div className="mt-3 flex flex-col gap-2 sm:flex-row"><input type="file" accept=".json,application/json" onChange={event => setManifest(event.target.files?.[0] || null)} className="min-h-10 min-w-0 flex-1 rounded-lg border border-slate-200 p-2 text-[10px]"/><button type="button" onClick={() => void installManifest()} disabled={!manifest || manifestBusy || agentBusy} className="min-h-10 rounded-lg border border-slate-200 px-3 text-[10px] font-semibold disabled:opacity-50">{manifestBusy ? "Verifying…" : "Verify & install"}</button></div></div> : null}
-            <div className="rounded-xl border border-slate-200 p-3"><div className="flex items-center justify-between"><h4 className="text-[10px] font-bold uppercase text-slate-600">Recent runtime logs</h4><button type="button" onClick={() => void refreshAgent()} className="text-[10px] font-semibold text-blue-700">Reload</button></div><pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-950 p-3 font-mono text-[9px] leading-5 text-slate-200">{logs ? logs.slice(-16000) : "No runtime logs returned by the Agent."}</pre></div>
+            <div className="rounded-xl border border-slate-200 p-3"><div className="flex items-center justify-between gap-2"><h4 className="text-[10px] font-bold uppercase text-slate-600">Recent runtime logs</h4><div className="flex items-center gap-3"><button type="button" onClick={downloadLogs} disabled={!logs} className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600 disabled:opacity-40"><Download size={11}/> Download</button><button type="button" onClick={() => void refreshAgent()} disabled={agentBusy} className="text-[10px] font-semibold text-blue-700">Reload</button></div></div><pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-950 p-3 font-mono text-[9px] leading-5 text-slate-200">{logs ? logs.slice(-16000) : "No runtime logs returned by the Agent."}</pre></div>
             {agentBusy ? <p className="flex items-center gap-2 text-[10px] text-slate-500"><LoaderCircle size={12} className="animate-spin"/> Waiting for the Node Agent…</p> : null}
           </div> : <div className="flex min-h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 px-5 py-8 text-center"><LockKeyhole size={22} className="text-slate-300"/><h3 className="mt-3 text-xs font-semibold text-slate-800">No host session connected</h3><p className="mt-1 max-w-md text-[10px] leading-5 text-slate-500">Choose a deployment above or enter an Agent address. Runtime metrics and process controls are shown only after the Agent accepts administrator authentication.</p></div>}
         </div>
