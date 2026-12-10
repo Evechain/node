@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS temporary_runtime_node_jobs (
   job_id TEXT PRIMARY KEY,
   account_id TEXT NOT NULL REFERENCES evechain_accounts(id) ON DELETE CASCADE,
-  provider TEXT NOT NULL CHECK(provider IN ('daytona')),
+  provider TEXT NOT NULL CHECK(provider IN ('daytona','kaggle')),
   resource_id TEXT NOT NULL,
   status TEXT NOT NULL CHECK(status IN ('queued','running','ready','blocked','failed')),
   stage TEXT NOT NULL,
