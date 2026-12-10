@@ -244,20 +244,20 @@ export async function GET(request) {
               return;
             }
 
-            const retryClaim = await env.DB.prepare(
-              "UPDATE temporary_runtime_node_jobs SET retry_count=1,status='running',stage='kaggle_slot_retry_submitting',message=?,updated_at=?,completed_at=NULL " +
-              "WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota' AND retry_count<1"
-            ).bind(
-              "Kaggle's batch CPU slot is now available. Eve is submitting one fresh private notebook for this deployment.",
-              new Date().toISOString(), row.job_id
-            ).run();
-            if (Number(retryClaim.meta?.changes || 0) <= 0) return;
-
             const callbackToken = [...crypto.getRandomValues(new Uint8Array(32))]
               .map(value => value.toString(16).padStart(2, "0")).join("");
             const callbackHash = [...new Uint8Array(await crypto.subtle.digest(
               "SHA-256", new TextEncoder().encode(callbackToken)
             ))].map(value => value.toString(16).padStart(2, "0")).join("");
+            const retryClaim = await env.DB.prepare(
+              "UPDATE temporary_runtime_node_jobs SET retry_count=1,bootstrap_token_hash=?,status='running',stage='kaggle_slot_retry_submitting',message=?,updated_at=?,completed_at=NULL " +
+              "WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota' AND retry_count<1"
+            ).bind(
+              callbackHash,
+              "Kaggle's batch CPU slot is now available. Eve is submitting one fresh private notebook for this deployment.",
+              new Date().toISOString(), row.job_id
+            ).run();
+            if (Number(retryClaim.meta?.changes || 0) <= 0) return;
             const owner = String(row.resource_id || "").split("/")[0];
             const freshSuffix = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
             const notebookSlug = owner + "/evechain-node-" + freshSuffix;
