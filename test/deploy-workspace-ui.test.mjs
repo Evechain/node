@@ -42,7 +42,7 @@ test("Deploy workspace stays responsive and keeps operational details concise", 
   assert.doesNotMatch(source, /Latest account activity/);
 
   assert.match(source, /\/api\/providers/);
-  assert.match(source, /\\/api\\/deployments\\?limit=50/);
+  assert.ok(source.includes("/api/deployments?limit=50"));
   assert.match(source, /\/api\/deployment\/capabilities/);
   assert.match(source, /setInterval\(\(\) => void loadWorkspace\(true\), 20000\)/);
   assert.match(source, /noServerCreated/);
