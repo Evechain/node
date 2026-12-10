@@ -29,7 +29,12 @@ function validName(value) {
 
 async function verifyLinkedCodespace(env, accountId, githubUser, codespaceName) {
   const savedToken = await getProviderConnectionCredential(env.DB, env, accountId, "github-codespaces");
-  const profile = await validateGitHubCodespacesToken(savedToken);
+  // These independent GitHub reads run concurrently so a slow upstream
+  // response does not consume the entire agent heartbeat window twice.
+  const [profile, codespace] = await Promise.all([
+    validateGitHubCodespacesToken(savedToken),
+    getGitHubCodespace(savedToken, codespaceName)
+  ]);
   if (String(profile.username).toLowerCase() !== String(githubUser || "").toLowerCase()) {
     throw fail("The Codespace user does not match the GitHub account connected to Evechain.", 403);
   }
@@ -37,7 +42,6 @@ async function verifyLinkedCodespace(env, accountId, githubUser, codespaceName) 
   // The account's encrypted OAuth credential has the Codespaces scope. Use it
   // to verify the workspace owner and repository; never forward the broader
   // OAuth credential into the Codespace.
-  const codespace = await getGitHubCodespace(savedToken, codespaceName);
   if (!codespace || codespace.status !== "available" ||
       String(codespace.repository || "").toLowerCase() !== "evechain/node" ||
       branchName(codespace.branch) !== "main") {
