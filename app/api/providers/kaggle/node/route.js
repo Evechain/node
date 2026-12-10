@@ -194,11 +194,34 @@ export async function GET(request) {
               .join(" | ") || "Kaggle ended the private Evechain runner without a health callback.";
             const betaBlocked = /beta_trust_not_configured|canonical.{0,30}beta trust|EVECHAIN_BETA_GENESIS_COMMITMENT/i.test(rawDetail);
             const networkUnavailable = /socket\.gaierror|eai_again|temporary failure in name resolution|name or service not known|could not resolve (?:host|proxy)|getaddrinfo failed/i.test(rawDetail);
-            const detail = betaBlocked
+            let detail = betaBlocked
               ? "The Core build completed, but Evechain's canonical Beta trust package is not configured. No untrusted network settings were used."
               : networkUnavailable
-                ? "Kaggle's outbound DNS lookup failed and the runner stopped before Evechain could confirm node health. Status callbacks now use longer transient-network retries; a persistent Kaggle DNS outage must clear before the bootstrap can download its dependencies. Retry after Kaggle network access is restored."
+                ? "Kaggle's outbound DNS lookup failed and the runner stopped before Evechain could confirm node health. Status callbacks now use longer transient-network retries; a persistent Kaggle DNS outage must clear before the bootstrap can download its dependencies."
                 : rawDetail.replace(/[\r\n\0]+/g, " ").slice(0, 500);
+
+            // Restart the same private notebook once after a confirmed transient
+            // DNS failure. Persist the attempt in stage so page refreshes cannot
+            // create an unbounded loop or consume unlimited Kaggle compute.
+            const previousRetry = /^kaggle_dns_retry_(\d+)$/.exec(String(row.stage || ""));
+            const retryCount = previousRetry ? Number(previousRetry[1]) : 0;
+            if (networkUnavailable && !betaBlocked && retryCount < 1) {
+              try {
+                await runProviderSessionAction("kaggle", credential, "startSession", row.resource_id);
+                const retryAt = new Date().toISOString();
+                await env.DB.prepare(
+                  "UPDATE temporary_runtime_node_jobs SET status='running',stage='kaggle_dns_retry_1',message=?,updated_at=?,completed_at=NULL " +
+                  "WHERE job_id=? AND provider='kaggle' AND status IN ('queued','running','ready')"
+                ).bind(
+                  "Kaggle reported a transient DNS failure. Eve automatically restarted the same private notebook once and is checking the new session.",
+                  retryAt, row.job_id
+                ).run();
+                return;
+              } catch (retryError) {
+                const retryMessage = retryError instanceof Error ? retryError.message : "Kaggle did not accept the automatic session restart.";
+                detail += " Automatic restart could not be started: " + retryMessage.replace(/[\r\n\0]+/g, " ").slice(0, 160);
+              }
+            }
             const finalStatus = betaBlocked ? "blocked" : "failed";
             const finalStage = betaBlocked ? "beta_trust_not_configured" : networkUnavailable ? "network_unavailable" : "kaggle_session_ended";
             await env.DB.prepare(
