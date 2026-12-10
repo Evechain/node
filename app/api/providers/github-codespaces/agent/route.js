@@ -29,14 +29,14 @@ function validName(value) {
 
 function sanitizeDiagnostic(value, maximum = 10000) {
   return String(value || "")
-    .replace(/\\u001B\\[[0-?]*[ -/]*[@-~]/g, "")
+    .replace(/\u001B\[[0-?]*[ -/]*[@-~]/g, "")
     .replace(/gh[pousr]_[A-Za-z0-9_]{16,}/g, "[redacted GitHub token]")
     .replace(/github_pat_[A-Za-z0-9_]{16,}/g, "[redacted GitHub token]")
-    .replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
-    .replace(/\\b(?:dtn_|sk-|xox[baprs]-)[A-Za-z0-9_-]{8,}\\b/g, "[redacted secret]")
-    .replace(/((?:EVECHAIN_|GITHUB_|GH_|DAYTONA_)?[A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|API_KEY)[A-Z0-9_]*\\s*=\\s*)[^\\s,;]+/gi, "$1[redacted]")
-    .replace(/([?&](?:token|key|secret|code)=)[^&\\s]+/gi, "$1[redacted]")
-    .replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/g, " ")
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
+    .replace(/\b(?:dtn_|sk-|xox[baprs]-)[A-Za-z0-9_-]{8,}\b/g, "[redacted secret]")
+    .replace(/((?:EVECHAIN_|GITHUB_|GH_|DAYTONA_)?[A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|API_KEY)[A-Z0-9_]*\s*=\s*)[^\s,;]+/gi, "$1[redacted]")
+    .replace(/([?&](?:token|key|secret|code)=)[^&\s]+/gi, "$1[redacted]")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
     .trim()
     .slice(-maximum);
 }
