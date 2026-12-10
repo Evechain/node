@@ -15,6 +15,8 @@ import ProviderLogo from "./provider-logo";
 type Readiness = {
   databaseReady?: boolean;
   betaBootstrapReady?: boolean;
+  betaBootstrapChecks?: Array<{ key: string; label: string; configured: boolean }>;
+  missingBetaTrustInputs?: string[];
   provisioningEnabled?: boolean;
   ready?: boolean;
   checkedAt?: string;
@@ -729,7 +731,11 @@ export default function DeploymentCenter() {
     },
     {
       label: "Trusted Beta bootstrap",
-      description: readiness?.betaBootstrapReady ? "The pinned Beta network bootstrap package is configured." : "Canonical genesis, network commitment, software revisions and approved peers are still required.",
+      description: readiness?.betaBootstrapReady
+        ? "The pinned Beta network bootstrap package is configured."
+        : readiness?.betaBootstrapChecks?.length
+          ? "Missing: " + readiness.betaBootstrapChecks.filter(item => !item.configured).map(item => item.label).join(", ")
+          : "Canonical genesis, network commitment and quorum-signed manifest are still required.",
       ready: readiness?.betaBootstrapReady === true
     },
     {
@@ -1519,6 +1525,16 @@ export default function DeploymentCenter() {
                 <div className="mt-2 divide-y divide-slate-100">
                   {readinessChecks.map(check => <ReadinessRow key={check.label} {...check} pending={!readiness}/>)}
                 </div>
+                {readiness?.betaBootstrapChecks?.some(item => !item.configured) ? (
+                  <div className="mt-3 rounded-xl bg-amber-50 px-3 py-3 dark:bg-amber-950/30">
+                    <p className="text-[10px] font-semibold text-amber-900 dark:text-amber-200">Missing trusted Beta inputs</p>
+                    <ul className="mt-1.5 grid gap-1">
+                      {readiness.betaBootstrapChecks.filter(item => !item.configured).map(item => (
+                        <li key={item.key} className="break-words text-[10px] leading-4 text-amber-900 dark:text-amber-200">{item.label}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
                 {readiness?.reason ? <p className="mt-3 rounded-xl bg-slate-50 px-3 py-3 text-[10px] leading-5 text-slate-600">{readiness.reason}</p> : null}
                 <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
                   <span className="text-[9px] text-slate-400">Last checked {updatedAt ? formatTime(updatedAt) : "—"}</span>

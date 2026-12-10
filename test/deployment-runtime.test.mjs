@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { betaBootstrapReady } from "../lib/deployment-runtime.mjs";
+import { betaBootstrapReady, betaBootstrapStatus } from "../lib/deployment-runtime.mjs";
 
 const valid = {
   EVECHAIN_BETA_NETWORK_ID: "evechain-beta",
@@ -12,6 +12,20 @@ const valid = {
   EVECHAIN_CORE_COMMIT: "8ecbb32628cb4b69abbff043da7a252e528210e5",
   EVECHAIN_NODE_AGENT_COMMIT: "10534eb4b2072b9443c070ffd269b3c88b6da921"
 };
+
+test("the capability report names missing Beta trust inputs without exposing their values", () => {
+  const status = betaBootstrapStatus({});
+  assert.equal(status.ready, false);
+  assert.deepEqual(status.missing, [
+    "EVECHAIN_BETA_NETWORK_ID",
+    "EVECHAIN_BETA_GENESIS_URL",
+    "EVECHAIN_BETA_GENESIS_COMMITMENT",
+    "EVECHAIN_BETA_MANIFEST_URL",
+    "EVECHAIN_BETA_MANIFEST_HASH",
+    "EVECHAIN_BETA_MANIFEST_SEQUENCE"
+  ]);
+  assert.equal(status.checks.some(check => "value" in check), false);
+});
 
 test("Beta activation requires the independent genesis and signed-manifest pins", () => {
   assert.equal(betaBootstrapReady(valid), true);

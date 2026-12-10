@@ -39,6 +39,8 @@ type CapabilityState = {
   ready?: boolean;
   databaseReady?: boolean;
   betaBootstrapReady?: boolean;
+  betaBootstrapChecks?: Array<{ key: string; label: string; configured: boolean }>;
+  missingBetaTrustInputs?: string[];
   provisioningEnabled?: boolean;
   code?: string;
   reason?: string;
@@ -272,7 +274,9 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
       ready: capabilities?.betaBootstrapReady === true,
       detail: capabilities?.betaBootstrapReady
         ? "The trusted Beta bootstrap package is configured."
-        : "The canonical genesis, commitment, software revisions and approved peers are not configured."
+        : capabilities?.betaBootstrapChecks?.length
+          ? "Missing: " + capabilities.betaBootstrapChecks.filter(item => !item.configured).map(item => item.label).join(", ")
+          : "The canonical genesis, commitment, signed manifest and release pins are not configured."
     },
     {
       id: "controller",
@@ -977,8 +981,19 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                 </div>
               ))}
             </div>
+            {capabilities?.betaBootstrapChecks?.some(item => !item.configured) ? (
+              <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2.5 dark:bg-amber-950/30">
+                <p className="text-[10px] font-semibold text-amber-900 dark:text-amber-200">Trusted Beta inputs still required</p>
+                <ul className="mt-1.5 grid gap-1">
+                  {capabilities.betaBootstrapChecks.filter(item => !item.configured).map(item => (
+                    <li key={item.key} className="break-words text-[10px] leading-4 text-amber-900 dark:text-amber-200">{item.label}</li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-[9px] leading-4 text-amber-800 dark:text-amber-300">These values must come from the independent signer ceremony. A local lab network cannot unlock public Beta.</p>
+              </div>
+            ) : null}
             {capabilities?.reason ? (
-              <p className="mt-3 line-clamp-2 rounded-lg bg-amber-50 px-3 py-2 text-[10px] leading-4 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200" title={capabilities.reason}>{capabilities.reason}</p>
+              <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-[10px] leading-4 text-slate-600 dark:bg-slate-950 dark:text-slate-300">{capabilities.reason}</p>
             ) : null}
             <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[9px] text-slate-400 dark:border-slate-800">
               <span>Provisioning {capabilities?.provisioningEnabled ? "on" : "paused"}</span>
