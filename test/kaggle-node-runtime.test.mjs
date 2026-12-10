@@ -79,6 +79,12 @@ test("Kaggle respects its single batch CPU session and waits before retrying", a
   assert.match(route, /activeSessions\[0\]\.title/);
   assert.match(route, /const quotaRetryJob = jobs/);
   assert.match(route, /quotaRetryJob && row\.job_id === quotaRetryJob\.job_id/);
+  assert.match(route, /const otherRunner = await env\.DB\.prepare/);
+  assert.ok(route.includes("temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' AND job_id<>? AND status IN ('queued','running','ready')"));
+  assert.match(route, /const existingQuota = await env\.DB\.prepare/);
+  const quotaMigration = await read("migrations/0024_kaggle_quota_queue_uniqueness.sql");
+  assert.ok(quotaMigration.includes("CREATE UNIQUE INDEX IF NOT EXISTS temporary_runtime_node_jobs_one_kaggle_quota_per_account"));
+  assert.ok(quotaMigration.includes("stage = 'kaggle_compute_quota'"));
   assert.doesNotMatch(route, /SET retry_count=1,bootstrap_token_hash/);
   assert.doesNotMatch(route, /retry_count=CASE WHEN \?='blocked'/);
   assert.doesNotMatch(route, /SET retry_count=0,status='blocked',stage='kaggle_compute_quota'/);
