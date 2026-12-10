@@ -18,7 +18,7 @@ test('deployment capabilities clearly report that cloud provisioning is not enab
   assert.equal(body.ready, false);
   assert.equal(body.databaseReady, true);
   assert.equal(body.betaBootstrapReady, false);
-  assert.equal(body.code, 'BETA_TRUST_PACKAGE_NOT_CONFIGURED');
+  assert.equal(body.code, 'BETA_BOOTSTRAP_NOT_CONFIGURED');
   assert.deepEqual(body.providers.map(provider => provider.id), [
     'digitalocean', 'hetzner', 'vultr', 'linode', 'upcloud', 'scaleway', 'daytona',
     'gcore', 'cherry', 'leaseweb', 'hostinger', 'kamatera', 'contabo',
@@ -53,7 +53,7 @@ test('deployment requests fail closed before accepting or using provider credent
   assert.equal(response.status, 503);
   assert.equal(assetsCalled, false);
   const body = await response.json();
-  assert.equal(body.code, 'BETA_TRUST_PACKAGE_NOT_CONFIGURED');
+  assert.equal(body.code, 'BETA_BOOTSTRAP_NOT_CONFIGURED');
   assert.match(body.error, /No server was created/);
 });
 
