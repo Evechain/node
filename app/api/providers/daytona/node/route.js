@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const DAYTONA_BOOTSTRAP_COMMIT = "96338ae4b8f7bd48a542365f96adb71527fe8be3";
-const NODE_AGENT_COMMIT = "40b10564cc4c7adc2b1cf0a41a1a73dee731d876";
+const NODE_AGENT_COMMIT = "6f162dbb804d3e944b66e0a802e793990766a45a";
 const NODE_API_PORT = 8081;
 
 function json(payload, status = 200) {
@@ -180,7 +180,7 @@ export async function POST(request) {
       }, 202);
     }
 
-    const coreCommit = safeValue(env.EVECHAIN_CORE_COMMIT || "c77bd134df87e6770772377771905f41d591f9d9", "Core commit pin", 40);
+    const coreCommit = safeValue(env.EVECHAIN_CORE_COMMIT || "8ecbb32628cb4b69abbff043da7a252e528210e5", "Core commit pin", 40);
     const nodeAgentCommit = safeValue(env.EVECHAIN_DAYTONA_NODE_AGENT_COMMIT || NODE_AGENT_COMMIT, "Daytona Node Agent commit pin", 40);
     if (!/^[a-f0-9]{40}$/i.test(coreCommit) || !/^[a-f0-9]{40}$/i.test(nodeAgentCommit)) {
       throw fail("The pinned Core or Node Agent revision is invalid. No command was sent to Daytona.", 503);

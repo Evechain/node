@@ -11,8 +11,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_PAGE_SIZE = 50;
-const DEFAULT_CORE_COMMIT = "c77bd134df87e6770772377771905f41d591f9d9";
-const DEFAULT_NODE_AGENT_COMMIT = "4f6e51448c50a3806fd519ce9e9cae7dcc1f31f3";
+const DEFAULT_CORE_COMMIT = "8ecbb32628cb4b69abbff043da7a252e528210e5";
+const DEFAULT_NODE_AGENT_COMMIT = "6f162dbb804d3e944b66e0a802e793990766a45a";
 const MINIMUM_NODE = { vcpus: 4, memoryGb: 8, diskGb: 80 };
 
 function json(payload, status = 200) {
