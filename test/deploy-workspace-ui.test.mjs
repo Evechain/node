@@ -59,7 +59,12 @@ test("Deploy workspace stays responsive and keeps operational details concise", 
 test("EVE operation feedback uses a draggable intelligence sheet and embedded diagnostic copy field", async () => {
   const overlay = await fs.readFile(path.join(root, "app/components/operation-overlay.tsx"), "utf8");
   const styles = await fs.readFile(path.join(root, "app/globals.css"), "utf8");
+  const deploymentCenter = await fs.readFile(path.join(root, "app/components/deployment-center.tsx"), "utf8");
 
+  assert.ok(deploymentCenter.includes("/api/deployments?limit=50"));
+  assert.match(deploymentCenter, /activeRuntimeProviders/);
+  assert.match(deploymentCenter, /api\/providers\/daytona\/node/);
+  assert.match(deploymentCenter, /api\/providers\/kaggle\/node/);
   assert.match(overlay, /eve-operation-sheet-expanded/);
   assert.match(overlay, /eve-operation-sheet-collapsed/);
   assert.match(overlay, /onPointerDown={beginDrag}/);
