@@ -69,6 +69,48 @@ function codespacesProgressFor(status, stage) {
   return stages[stage] ?? (status === "queued" ? 2 : status === "blocked" ? 75 : 10);
 }
 
+function temporaryRuntimeProgressFor(status, stage) {
+  if (status === "ready") return 100;
+  if (status === "failed") return 0;
+  if (status === "blocked") return 82;
+  const stages = {
+    starting_runtime: 5,
+    preparing_runtime: 12,
+    fetching_sources: 24,
+    building_core: 48,
+    verifying_beta_network: 72,
+    creating_node_identity: 84,
+    node_running: 100
+  };
+  return stages[stage] ?? 12;
+}
+
+function presentTemporaryRuntimeJob(row) {
+  const terminal = ["ready", "blocked", "failed"].includes(row.status);
+  return {
+    id: row.job_id,
+    deploymentType: "temporary_runtime",
+    provider: row.provider,
+    status: row.status,
+    progress: temporaryRuntimeProgressFor(row.status, row.stage),
+    region: "Daytona temporary runtime",
+    plan: "Sandbox " + row.resource_id,
+    providerResourceId: row.resource_id,
+    publicIpv4: null,
+    publicIpv6: null,
+    nodeAgentUrl: null,
+    stage: row.stage,
+    message: row.message,
+    errorCode: row.status === "failed" || row.status === "blocked" ? row.stage : null,
+    errorMessage: row.status === "failed" || row.status === "blocked" ? row.message : null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    completedAt: row.completed_at || (terminal ? row.updated_at : null),
+    deletedAt: null,
+    events: [{ type: row.stage, message: row.message, createdAt: row.updated_at }]
+  };
+}
+
 function presentCodespacesJob(row) {
   const createdAt = new Date(Number(row.created_at)).toISOString();
   const updatedAt = new Date(Number(row.updated_at)).toISOString();
@@ -273,7 +315,7 @@ export async function GET(request) {
     if (!account) return json({ error: "Sign in to view your deployment history." }, 401);
     await enforceRateLimit(request, env.DB, "deployments-list", 30);
     const limit = safeLimit(new URL(request.url).searchParams.get("limit"));
-    const [result, connections, capabilities, codespacesResult] = await Promise.all([
+    const [result, connections, capabilities, codespacesResult, temporaryRuntimeResult] = await Promise.all([
       env.DB.prepare(
         "SELECT id,provider,status,region,plan,provider_resource_id,public_ipv4,public_ipv6,node_agent_url," +
         "error_code,error_message,created_at,updated_at,completed_at,deleted_at " +
@@ -286,16 +328,26 @@ export async function GET(request) {
         "FROM evechain_codespaces_node_jobs WHERE account_id=? ORDER BY created_at DESC LIMIT ?"
       ).bind(account.id, limit).all().catch(error => {
         const message = error instanceof Error ? error.message : String(error || "");
-        if (/no such table:\s*evechain_codespaces_node_jobs/i.test(message)) return { results: [] };
+        if (/no such table:\\s*evechain_codespaces_node_jobs/i.test(message)) return { results: [] };
+        throw error;
+      }),
+      env.DB.prepare(
+        "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
+        "FROM temporary_runtime_node_jobs WHERE account_id=? ORDER BY created_at DESC LIMIT ?"
+      ).bind(account.id, limit).all().catch(error => {
+        const message = error instanceof Error ? error.message : String(error || "");
+        if (/no such table:\\s*temporary_runtime_node_jobs/i.test(message)) return { results: [] };
         throw error;
       })
     ]);
     const rows = result.results || [];
     const codespaceRows = codespacesResult.results || [];
+    const temporaryRuntimeRows = temporaryRuntimeResult.results || [];
     const grouped = await readEvents(env.DB, rows.map(row => row.id));
     const deployments = [
       ...rows.map(row => presentDeployment(row, grouped.get(row.id) || [])),
-      ...codespaceRows.map(presentCodespacesJob)
+      ...codespaceRows.map(presentCodespacesJob),
+      ...temporaryRuntimeRows.map(presentTemporaryRuntimeJob)
     ].sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()).slice(0, limit);
     return json({
       deployments,
@@ -303,6 +355,7 @@ export async function GET(request) {
       count: deployments.length,
       vpsDeploymentCount: rows.length,
       codespacesJobCount: codespaceRows.length,
+      temporaryRuntimeJobCount: temporaryRuntimeRows.length,
       connectedProviderCount: connections.length,
       limit,
       capabilities
