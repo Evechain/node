@@ -52,26 +52,26 @@ function timeoutFor(stage) {
 
 function sanitizeDiagnosticOutput(value, maximum = 10000) {
   return String(value || "")
-    .replace(/\\u001B\\[[0-?]*[ -/]*[@-~]/g, "")
+    .replace(/\u001B\[[0-?]*[ -/]*[@-~]/g, "")
     .replace(/gh[pousr]_[A-Za-z0-9_]{16,}/g, "[redacted GitHub token]")
     .replace(/github_pat_[A-Za-z0-9_]{16,}/g, "[redacted GitHub token]")
-    .replace(/Bearer\\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
-    .replace(/\\b(?:dtn_|sk-|xox[baprs]-)[A-Za-z0-9_-]{8,}\\b/g, "[redacted secret]")
-    .replace(/((?:EVECHAIN_|GITHUB_|GH_|DAYTONA_)?[A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|API_KEY)[A-Z0-9_]*\\s*=\\s*)[^\\s,;]+/gi, "$1[redacted]")
-    .replace(/([?&](?:token|key|secret|code)=)[^&\\s]+/gi, "$1[redacted]")
-    .replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/g, " ")
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
+    .replace(/\b(?:dtn_|sk-|xox[baprs]-)[A-Za-z0-9_-]{8,}\b/g, "[redacted secret]")
+    .replace(/((?:EVECHAIN_|GITHUB_|GH_|DAYTONA_)?[A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|API_KEY)[A-Z0-9_]*\s*=\s*)[^\s,;]+/gi, "$1[redacted]")
+    .replace(/([?&](?:token|key|secret|code)=)[^&\s]+/gi, "$1[redacted]")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ")
     .trim()
     .slice(-maximum);
 }
 
 function summarizeOutput(value) {
   return sanitizeDiagnosticOutput(value, 12000)
-    .split(/\\r?\\n/)
+    .split(/\r?\n/)
     .map(line => line.trim())
     .filter(Boolean)
     .slice(-8)
     .join(" | ")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .slice(-600);
 }
 
@@ -108,7 +108,7 @@ async function runDeploymentAttempt(job) {
   let outputTail = "";
   const capture = (stream, chunk) => {
     const value = chunk.toString();
-    outputTail = (outputTail + "\\n[" + stream + "]\\n" + value).slice(-14_000);
+    outputTail = (outputTail + "\n[" + stream + "]\n" + value).slice(-14_000);
     (stream === "stderr" ? process.stderr : process.stdout).write(value);
   };
   child.stdout?.on("data", chunk => capture("stdout", chunk));
