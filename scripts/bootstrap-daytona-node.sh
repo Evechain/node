@@ -21,7 +21,7 @@ post_status() {
   [ -n "${EVECHAIN_BOOTSTRAP_CALLBACK_URL:-}" ] || return 0
   [ -n "${EVECHAIN_BOOTSTRAP_TOKEN:-}" ] || return 0
   local payload
-  payload="$(python3 -c 'import json,sys; print(json.dumps({"status":sys.argv[1],"stage":sys.argv[2],"message":sys.argv[3]}))' "$status" "$stage" "$message")"
+  payload="$(python3 -c 'import json,os,sys; print(json.dumps({"jobId":os.environ.get("EVECHAIN_DEPLOYMENT_ID",""),"status":sys.argv[1],"stage":sys.argv[2],"message":sys.argv[3]}))' "$status" "$stage" "$message")"
   curl --silent --show-error --fail --max-time 12 --retry 2 --retry-all-errors \
     -X POST "$EVECHAIN_BOOTSTRAP_CALLBACK_URL" \
     -H "Authorization: Bearer $EVECHAIN_BOOTSTRAP_TOKEN" \
