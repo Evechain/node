@@ -338,10 +338,9 @@ export async function GET(request) {
               ))].map(value => value.toString(16).padStart(2, "0")).join("");
               const retryAt = new Date().toISOString();
               const retryClaim = await env.DB.prepare(
-                "UPDATE temporary_runtime_node_jobs SET retry_count=retry_count+1,bootstrap_token_hash=?,status='running',stage='kaggle_dns_retry_1',message=?,updated_at=?,completed_at=NULL " +
+                "UPDATE temporary_runtime_node_jobs SET retry_count=retry_count+1,status='running',stage='kaggle_dns_retry_1',message=?,updated_at=?,completed_at=NULL " +
                 "WHERE job_id=? AND provider='kaggle' AND retry_count<1 AND status IN ('queued','running','ready','failed')"
               ).bind(
-                callbackHash,
                 "Kaggle reported a transient DNS failure. Eve is preparing one fresh run of the same private notebook.",
                 retryAt, row.job_id
               ).run();
@@ -355,11 +354,12 @@ export async function GET(request) {
                     source
                   });
                   await env.DB.prepare(
-                    "UPDATE temporary_runtime_node_jobs SET message=?,process_id=?,updated_at=? " +
+                    "UPDATE temporary_runtime_node_jobs SET message=?,process_id=?,bootstrap_token_hash=?,updated_at=? " +
                     "WHERE job_id=? AND provider='kaggle' AND status='running' AND retry_count=1"
                   ).bind(
                     "Eve automatically re-submitted the same private Kaggle notebook with the updated DNS recovery and callback logic. The new session is starting.",
                     accepted.operation || (accepted.versionNumber ? String(accepted.versionNumber) : null),
+                    callbackHash,
                     new Date().toISOString(), row.job_id
                   ).run();
                   return;
