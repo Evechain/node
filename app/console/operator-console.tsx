@@ -414,6 +414,8 @@ export default function OperatorConsole() {
           </div> : <div className="flex min-h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 px-5 py-8 text-center"><LockKeyhole size={22} className="text-slate-300"/><h3 className="mt-3 text-xs font-semibold text-slate-800">No host session connected</h3><p className="mt-1 max-w-md text-[10px] leading-5 text-slate-500">Choose a deployment above or enter an Agent address. Runtime metrics and process controls are shown only after the Agent accepts administrator authentication.</p></div>}
         </div>
       </div>
+      {agentError ? <p className="mx-4 mt-3 text-[10px] leading-5 text-rose-700 sm:mx-5" role="alert">{agentError}</p> : null}
+      {agentNotice ? <p className="mx-4 mt-3 text-[10px] leading-5 text-emerald-700 sm:mx-5" role="status">{agentNotice}</p> : null}
       {agentError || agentNotice ? <div className="border-t border-slate-100 px-4 pb-4 pt-3 sm:px-5"><EveIntelligenceInsight kind={agentError ? "error" : "success"} title={agentError ? "Node Agent operation needs attention" : "Node Agent operation confirmed"} message={agentError || agentNotice} page="/console" context={{ source: "operator_console", nodeId: node?.nodeId || null, networkId: node?.networkId || null, profile: node?.profile || null, provisioned: node?.provisioned === true, running: node?.running === true }} compact/></div> : null}
     </section>
 
