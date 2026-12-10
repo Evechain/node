@@ -69,6 +69,9 @@ test("Kaggle respects its single batch CPU session and waits before retrying", a
   assert.match(provider, /nextPageToken/);
   assert.match(provider, /statusFailures/);
   assert.match(provider, /listingFailures/);
+  assert.match(provider, /unidentifiedKernels/);
+  assert.match(provider, /!\/(undefined\|null)\$\/i\.test\(resolvedSlug\)/);
+  assert.match(provider, /unidentifiedCount: unidentifiedKernels\.length/);
   assert.match(provider, /const complete = !truncated/);
   assert.match(provider, /status === 404/);
   assert.match(provider, /kaggleBatchSlotError/);
@@ -76,6 +79,7 @@ test("Kaggle respects its single batch CPU session and waits before retrying", a
   assert.match(provider, /KAGGLE_BATCH_CPU_SLOT_BUSY/);
   assert.match(provider, /accessible notebooks across/);
   assert.match(provider, /Eve will not create another notebook until the session check is conclusive/);
+  assert.match(provider, /Kaggle does not expose a queryable session reference for these entries/);
   assert.match(provider, /providerMessage/);
   assert.match(provider, /stop one unused CPU batch session/);
   assert.match(provider, /listKaggleActiveSessions\(credentials, username\)/);
@@ -87,6 +91,8 @@ test("Kaggle respects its single batch CPU session and waits before retrying", a
   assert.match(route, /stage='kaggle_compute_quota'/);
   assert.match(route, /listActiveSessions/);
   assert.match(route, /capacity\?\.complete !== true/);
+  assert.match(route, /unidentifiedKernels/);
+  assert.match(route, /private notebook placeholder/);
   assert.match(route, /No replacement notebook was submitted/);
   assert.match(route, /activeSessions\[0\]\.title/);
   assert.match(route, /const quotaRetryJob = jobs/);
