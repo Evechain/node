@@ -57,7 +57,37 @@ export async function POST(request) {
     const body = await request.json().catch(() => ({}));
     const name = validName(body.codespaceName);
     const action = String(body.action || "");
-    if (action !== "poll" && action !== "stage") throw fail("Unsupported Codespaces agent action.");
+    if (action !== "poll" && action !== "stage" && action !== "supervisor") {
+      throw fail("Unsupported Codespaces agent action.");
+    }
+
+    if (action === "supervisor") {
+      const row = await env.DB.prepare(
+        "SELECT job_id,account_id,github_user_id,status FROM evechain_codespaces_node_jobs " +
+        "WHERE codespace_name=? AND status IN ('queued','running','ready') ORDER BY created_at DESC LIMIT 1"
+      ).bind(name).first();
+      if (!row) return json({ accepted: true, job: null });
+
+      const identity = await verifyLinkedCodespace(env, row.account_id, name);
+      if (String(row.github_user_id) !== String(identity.profile.id)) {
+        throw fail("The supervisor Codespace does not match the connected GitHub account.", 403);
+      }
+
+      const allowedStates = new Set([
+        "started", "waiting_config", "runtime_missing", "agent_starting", "agent_running", "agent_restarting"
+      ]);
+      const state = String(body.state || "started");
+      if (!allowedStates.has(state)) throw fail("Supervisor state is invalid.");
+      const message = String(body.message || "The Codespaces supervisor is running.")
+        .replace(/[\\r\\n\\0]+/g, " ")
+        .slice(0, 300);
+      const now = Date.now();
+      await env.DB.prepare(
+        "UPDATE evechain_codespaces_node_jobs SET supervisor_last_seen_at=?,supervisor_state=?,supervisor_message=? " +
+        "WHERE job_id=? AND codespace_name=? AND status IN ('queued','running','ready')"
+      ).bind(now, state, message, row.job_id, name).run();
+      return json({ accepted: true, supervisor: true, state, updatedAt: now });
+    }
 
     if (action === "poll") {
       const pollNow = Date.now();
