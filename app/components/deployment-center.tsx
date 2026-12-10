@@ -45,6 +45,9 @@ type Deployment = {
   codespaceName?: string;
   stage?: string;
   message?: string;
+  diagnosticOutput?: string;
+  diagnosticSource?: string;
+  diagnosticUpdatedAt?: number | null;
 };
 
 type ConnectedProvider = {
@@ -413,7 +416,7 @@ export default function DeploymentCenter() {
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [expandedDeployment, setExpandedDeployment] = useState<string | null>(null);
   const [copiedValue, setCopiedValue] = useState("");
-  const [selectedError, setSelectedError] = useState<{ title: string; message: string } | null>(null);
+  const [selectedError, setSelectedError] = useState<{ title: string; message: string; context?: Record<string, unknown> } | null>(null);
   const requestRunning = useRef(false);
 
   const loadData = useCallback(async (manual = false) => {
@@ -896,11 +899,23 @@ export default function DeploymentCenter() {
           {failed && errorMessage ? (
             <button
               type="button"
-              onClick={() => setSelectedError({ title: providerName + " deployment failed · " + deployment.id, message: [deployment.errorCode, errorMessage].filter(Boolean).join(": ") })}
+              onClick={() => setSelectedError({
+                title: providerName + " deployment failed · " + deployment.id,
+                message: [deployment.errorCode, errorMessage].filter(Boolean).join(": ") +
+                  (deployment.diagnosticOutput ? "\\n\\nEvechain captured the Codespaces deployment output. Eve is analysing the terminal evidence below." : "\\n\\nNo terminal output was received from the Codespaces agent."),
+                context: {
+                  providerId: "github-codespaces",
+                  deploymentId: deployment.id,
+                  codespaceName: deployment.codespaceName || deployment.plan,
+                  diagnosticStage: deployment.stage || "",
+                  diagnosticSource: deployment.diagnosticSource || "",
+                  diagnosticOutput: deployment.diagnosticOutput || ""
+                }
+              })}
               className="mt-3 flex min-h-10 w-full items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-left text-[11px] font-semibold text-rose-800 hover:bg-rose-100"
             >
               <AlertTriangle size={14} className="shrink-0"/>
-              <span className="min-w-0 flex-1">View this deployment's error details</span>
+              <span className="min-w-0 flex-1">Ask Eve to diagnose this deployment failure</span>
               <Copy size={13} className="shrink-0"/>
             </button>
           ) : null}
@@ -1182,6 +1197,8 @@ export default function DeploymentCenter() {
         status={overlayStatus}
         title={overlayTitle}
         message={overlayMessage}
+        insightKind={selectedError ? "error" : undefined}
+        insightContext={selectedError?.context}
         actionLabel={!selectedError && !failedPreflight && (error || historyError) ? "Retry" : undefined}
         onAction={() => void loadData(true)}
         onDismiss={() => setSelectedError(null)}
