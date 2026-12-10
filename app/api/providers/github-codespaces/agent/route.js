@@ -219,6 +219,16 @@ export async function POST(request) {
         "WHEN stage IN ('node_process_started','node_starting','waiting_for_peers','node_online_syncing','node_restarting','node_health_degraded') THEN 0 " +
         "ELSE execution_last_seen_at END WHERE job_id=? AND status IN ('queued','running')"
       ).bind(heartbeatAt, executionHeartbeat ? 1 : 0, heartbeatAt, row.job_id).run();
+
+      // Reuse the authenticated execution heartbeat for a sanitized tail of the
+      // child process output. Do not change the job's stage or status here.
+      const diagnosticOutput = executionHeartbeat ? sanitizeDiagnostic(body.diagnosticOutput) : "";
+      if (diagnosticOutput) {
+        await env.DB.prepare(
+          "UPDATE evechain_codespaces_node_jobs SET diagnostic_output=?,diagnostic_source=?,diagnostic_updated_at=? " +
+          "WHERE job_id=? AND status='running'"
+        ).bind(diagnosticOutput, "codespaces-live-process", heartbeatAt, row.job_id).run();
+      }
       if (isMonitor) {
         return json({
           agentVerified: true,
