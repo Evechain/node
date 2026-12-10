@@ -85,6 +85,8 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(deployRoute, /startCodespaceIfStopped/);
   assert.match(deployRoute, /recoverQueuedCodespaceAgent/);
   assert.match(recoveryModule, /AGENT_WAKE_LIMIT/);
+  assert.match(recoveryModule, /"provisioning"/);
+  assert.match(deployRoute, /"provisioning"/);
   assert.match(recoveryMigration, /agent_last_seen_at/);
   assert.match(recoveryMigration, /wake_attempts/);
   assert.match(recoveryMigration, /last_wake_at/);
