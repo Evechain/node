@@ -243,7 +243,10 @@ test("Codespaces node bootstrap never invents shared Beta trust material", () =>
   assert.match(bootstrap, /beta_trust_not_configured/);
   assert.match(bootstrap, /EVECHAIN_BETA_NETWORK_ID/);
   assert.match(bootstrap, /EVECHAIN_BETA_GENESIS_COMMITMENT/);
-  assert.match(bootstrap, /EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE/);
+  assert.match(bootstrap, /EVECHAIN_BETA_MANIFEST_FILE/);
+  assert.match(bootstrap, /EVECHAIN_BETA_MANIFEST_HASH/);
+  assert.match(bootstrap, /EVECHAIN_BETA_MANIFEST_SEQUENCE/);
+  assert.doesNotMatch(bootstrap, /EVECHAIN_BETA_BOOTSTRAP_PEERS/);
 });
 test("Kaggle temporary node runners enable Internet and survive transient DNS failures", () => {
   assert.match(providerExtras, /enableInternet: true/);

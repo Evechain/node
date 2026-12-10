@@ -15,7 +15,7 @@ The user should not need to install Linux packages, clone repositories, compile 
 3. **Choose a region and server size.** Options are validated against the provider's live catalogue and the node's published minimum hardware requirements. Estimated provider charges are displayed before the user confirms.
 4. **Review and confirm.** The user sees the provider, region, server type, storage, network exposure, billing caveat and the exact actions Evechain will perform. No resource is created before explicit confirmation.
 5. **Provision automatically.** The deployment controller creates the VM in the user's cloud account and passes a one-time bootstrap payload to the VM's first-boot configuration.
-6. **Install and verify.** The VM installs the pinned Evechain Node Agent and a verified Evechain Core build, retrieves the canonical Beta genesis and approved peers, verifies the independent network ID and commitment, creates a non-signing Full Node identity and starts the runtime.
+6. **Install and verify.** The VM installs the pinned Evechain Node Agent and a verified Evechain Core build, retrieves the canonical Beta genesis and quorum-signed NetworkManifest v2, verifies the independent network ID, genesis commitment, signed manifest hash and sequence, creates a non-signing Full Node identity and starts the runtime.
 7. **Connect the dashboard.** The website discovers the new node, guides the user through first-time administrator setup and displays the node's live health, synchronization and provider-registration status.
 
 The user should only have to choose their provider, approve access, choose the machine and confirm the deployment. All host setup belongs to the deployment workflow.
@@ -46,7 +46,7 @@ User-paid Ubuntu/Debian VM
   |
   +-- Node Agent
   +-- pinned Evechain Core binary
-  +-- canonical Beta genesis and peer list
+  +-- canonical Beta genesis and quorum-signed NetworkManifest v2
   +-- non-signing node identity
   +-- persistent ledger
   +-- P2P listener and HTTPS RPC
@@ -80,7 +80,7 @@ Daytona v2 is also available for manually entered project API keys. It uses `htt
 
 Daytona compute is persistent sandbox infrastructure, not a guarantee of a permanently free public VPS. Evechain requires explicit billing acknowledgement before creating a sandbox. The v0 sandbox lifecycle uses the v0 `/sandbox` routes and the documented region target; v2 uses its project sandbox routes. Usage is billed by Daytona under the connected organization or project. Daytona's billing and quota information should be read from the provider's live account rather than represented as a guaranteed free VPS allowance.
 
-Daytona sandbox lifecycle management is separate from the generic Evechain node deployment pipeline. The sandbox manager can create, inspect, start, pause, resume, stop, and delete a real Linux sandbox. It does not claim that Evechain Core, the Node Agent, canonical Beta genesis, public inbound P2P, RPC, or peer synchronization have been installed. The full node pipeline can only be marked live after those real checks complete.
+Daytona sandbox lifecycle management is separate from the generic Evechain node deployment pipeline. The sandbox manager can create, inspect, start, pause, resume, stop, and delete a real Linux sandbox. It does not claim that Evechain Core, the Node Agent, canonical Beta genesis, quorum-signed NetworkManifest v2, public inbound P2P, RPC, or peer synchronization have been installed. The full node pipeline can only be marked live after those real checks complete.
 ## GitHub Codespaces node deployment
 
 Evechain does not create a Codespace for the user. The user starts exactly one Codespace from the `Evechain/node` repository on the `main` branch in GitHub. The saved GitHub Codespaces OAuth connection is then used to verify the GitHub account and list its existing workspaces on the Deploy page. The user selects one running Codespace and explicitly presses **Deploy node on GitHub Codespaces**. Account connection, Codespace discovery and deployment are separate operations; no Core build or node provisioning starts before that explicit deployment action.
@@ -91,7 +91,7 @@ When the user presses Deploy, the Cloudflare Worker verifies the selected CodeSp
 
 The explicit deploy action installs any missing build dependencies and compiles the real release-mode `evechain-node` binary from the Evechain Core checkout using the repository's build-provenance check. An optional `EVECHAIN_CORE_COMMIT` Codespaces secret pins the exact Core commit; otherwise the build uses the current Core `main` checkout and records its revision. This build step only begins after the user presses Deploy.
 
-A shared Beta node is provisioned only when the Codespace has all canonical Beta secrets: `EVECHAIN_BETA_NETWORK_ID`, `EVECHAIN_BETA_GENESIS_URL`, `EVECHAIN_BETA_GENESIS_COMMITMENT` and `EVECHAIN_BETA_BOOTSTRAP_PEERS` (a JSON array of approved peer multiaddresses). The bootstrap downloads the genesis over HTTPS and writes the secret values into a private Agent environment. The Node Agent/Core independently checks the Beta profile, network ID, protocol, pinned BLAKE3 commitment, signer set and approved peers before creating a non-signing full-node identity. If these trust inputs are absent or fail verification, the job is reported as **blocked** after the Core build; Evechain does not invent genesis files, IDs, commitments, signer sets or peers.
+A shared Beta node is provisioned only when the Codespace has all canonical Beta secrets: `EVECHAIN_BETA_NETWORK_ID`, `EVECHAIN_BETA_GENESIS_URL`, `EVECHAIN_BETA_GENESIS_COMMITMENT` and `EVECHAIN_BETA_BOOTSTRAP_PEERS` (a JSON array of approved peer multiaddresses). The bootstrap downloads the canonical genesis and quorum-signed NetworkManifest v2 over HTTPS into a private Agent directory. Core verifies the manifest's Ed25519 signer quorum, expiry, genesis/protocol identity, signer epoch and signed bootstrap peers; Node independently compares the Core-computed genesis commitment and manifest hash/sequence to the secret pins before creating a non-signing full-node identity. If these trust inputs are absent or fail verification, the job is reported as **blocked** after the Core build; Evechain does not invent genesis files, IDs, commitments, signer sets or peers.
 
 The bootstrap requests Public visibility for forwarded ports 8787 (Node Agent), 8080 (node API/RPC) and 9000 (P2P). GitHub's Codespaces token or organization policy may prevent an automatic visibility change; in that case the node can still run locally, but the user must set the required ports to Public in the Codespaces Ports panel for external access. A public forwarded URL is accessible to anyone who obtains it. Public forwarding is not proof that inbound P2P TCP is reachable, so Evechain must keep peer connectivity and synchronization distinct from the process-started state.
 
@@ -152,7 +152,7 @@ Before a VM can activate a shared Beta node, the deployment controller and the h
 
 - an exact Core commit that passed required CI and node acceptance;
 - an exact Node Agent commit or signed release;
-- a canonical Beta genesis URL or payload;
+- a canonical Beta genesis URL or payload;\n- a quorum-signed NetworkManifest v2 URL;\n- its independently published Core-computed BLAKE3 hash and monotonic sequence;
 - the independently published Beta network ID;
 - the independently published BLAKE3 commitment for that exact genesis;
 - at least two approved public bootstrap peer multiaddresses with real Peer IDs;
@@ -210,7 +210,7 @@ The canonical shared Beta genesis, commitment, operator signatures and seed endp
 3. Select one provider for the first complete end-to-end integration; add provider adapters one at a time with real sandbox-account tests.
 4. Produce a reproducible, pinned node bootstrap artifact that contains or fetches a verified Core build and can install the Node Agent without a manual SSH session.
 5. Configure automatic HTTPS for the Agent and RPC endpoints, P2P firewall rules, persistent storage and the Node Agent portal origin.
-6. Gate VM creation on pinned canonical Beta artifacts and CI/acceptance evidence.
+6. Gate VM creation on pinned canonical Beta genesis, quorum-signed NetworkManifest v2, and CI/acceptance evidence.
 7. Validate the entire flow from a new browser session through provider account authorization, billable resource creation, bootstrap, Core verification, node synchronization, monitoring, failure cleanup and deletion.
 8. Expand provider support only after the first provider is reliable.
 

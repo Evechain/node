@@ -246,46 +246,32 @@ For routine remote administration, open \`https://node.evechain.org\`. Do not ex
 
 ## Configure the canonical Beta network
 
-**This step must only happen after the independent Beta network launch ceremony has produced the canonical artifacts.**
+**Only configure Beta after the independent launch ceremony has produced and published the canonical artifacts.** A local test genesis or the four-node CI fixture is not the public Beta network.
 
-Core's \`docs/network/DECENTRALISATION_STAGE_GATES.md\` still records external acceptance evidence as outstanding: at least four genuinely independent signer operators, the permanent public Beta network ID, published genesis commitment, live bootstrap peers, synchronized independent nodes and convergence evidence. A local test genesis or the four-node CI fixture is not the public Beta network.
+Obtain these items directly from the authorized Beta launch operators:
 
-The server must receive these values from the authorized Beta launch operators:
+1. The canonical shared `genesis.json`.
+2. The permanent published Beta network ID.
+3. The independently published BLAKE3 commitment for that exact genesis.
+4. The quorum-signed NetworkManifest v2 for that genesis, plus its Core-computed BLAKE3 manifest hash and approved sequence.
 
-1. The canonical shared \`genesis.json\`.
-2. The permanent published network ID.
-3. The independently published BLAKE3 genesis commitment for that exact file.
-4. A JSON array of at least two real, public bootstrap multiaddresses, each containing its Peer ID.
+The manifest must meet Core's signer quorum, bind to the exact genesis identity and protocol, and contain at least two independent public RPC providers and two approved bootstrap peers. The signed `bootstrap_peers` array is the only bootstrap-peer source accepted by the Node Agent. Do not create an unsigned peer list, infer Peer IDs from hostnames, or edit the signed manifest.
 
-Keep the original files from the launch operators. Do not create replacements or infer peer IDs from hostnames.
-
-Run the installer with the published ID and commitment:
+Run the installer with the independently published pins:
 
 ~~~~bash
-sudo bash /opt/evechain/node/scripts/configure-beta-network.sh \
-  /secure/path/genesis.json \
-  /secure/path/bootstrap-peers.json \
-  <published-beta-network-id> \
-  <published-64-character-genesis-commitment>
+sudo bash /opt/evechain/node/scripts/configure-beta-network.sh \\
+  /secure/path/genesis.json \\
+  /secure/path/network-manifest.json \\
+  <published-beta-network-id> \\
+  <published-64-character-genesis-commitment> \\
+  <published-64-character-manifest-hash> \\
+  <published-manifest-sequence>
 ~~~~
 
-The helper:
+The installer runs Core's `verify-genesis` and `verify-manifest` commands, verifies the signer quorum, compares the Core-computed genesis commitment and manifest hash to the independent pins, checks the sequence and signed peer structures, and installs read-only service-readable files under `/etc/evechain/beta`. It writes the identity, manifest path, hash and sequence to `/etc/evechain/node-console.env` with restrictive permissions. It refuses to replace a different installed genesis or manifest.
 
-- Runs Core's \`evechain-node verify-genesis\` against the supplied genesis.
-- Requires BETA profile, at least four active signers and a supported BFT quorum.
-- Compares the Core-computed network ID and BLAKE3 commitment with the independent values supplied by the launch operators.
-- Validates the two or more distinct public bootstrap multiaddresses and their Peer IDs.
-- Installs read-only, service-readable copies under \`/etc/evechain/beta\`.
-- Writes the four pinned network settings into \`/etc/evechain/node-console.env\`.
-- Refuses to overwrite an already installed canonical genesis or peer file.
-
-The values are loaded by systemd. Restart the console:
-
-~~~~bash
-sudo systemctl restart evechain-node-console
-~~~~
-
-The Overview and Create Node pages should now report **Shared Beta configuration verified**. This confirms the server-pinned genesis and peer records pass Core's checks; it does not prove live peer reachability or ledger synchronization. If the genesis, published commitment or Core protocol do not match, the backend fails closed and node creation remains disabled.
+The Overview and Create Node pages report **Shared Beta configuration verified** only after Core verifies both artifacts. This confirms cryptographic network identity and manifest authenticity; it does not prove live peer reachability, ledger synchronization, or RPC-provider approval. A missing, expired, mismatched or invalid manifest blocks startup and node creation.
 
 ## Create a node from the dashboard
 
