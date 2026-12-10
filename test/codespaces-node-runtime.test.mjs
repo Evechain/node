@@ -34,7 +34,9 @@ test("Codespaces installs only the Evechain runtime controller before the user d
   assert.match(bootstrap, /Deployment agent exited during startup/);
 
   const installCase = bootstrap.split("case \"$ACTION\" in")[1].split("  start)")[0];
-  assert.match(installCase, /start_agent/);
+  assert.match(installCase, /start_agent \\|\\| log "Node Agent is unavailable/);
+  assert.match(bootstrap, /Node Agent did not pass its health check\. Continuing with the independent Codespaces deployment agent\./);
+
   assert.match(installCase, /start_watchdog/);
   assert.match(installCase, /start_deployment_agent/);
   assert.match(installCase, /prepare_agent_runtime/);
