@@ -183,7 +183,7 @@ export async function POST(request) {
     });
     const result = await runEveAI({
       env, db: env.DB, systemPrompt,
-      messages: [{ role: "user", content: question + (message ? "\\n\\nReported details: " + message : "") + (diagnosticOutput ? "\\n\\nCodespaces terminal output captured by Evechain:\\n" + diagnosticOutput : "") }]
+      messages: [{ role: "user", content: question + (message ? "\n\nReported details: " + message : "") + (diagnosticOutput ? "\n\nCodespaces terminal output captured by Evechain:\n" + diagnosticOutput : "") }]
     });
 
     if (!result.ok || !result.answer) {
