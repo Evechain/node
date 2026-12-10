@@ -77,13 +77,13 @@ function temporaryRuntimeProgressFor(status, stage) {
     starting_runtime: 5,
     notebook_submitted: 8,
     notebook_running: 18,
-    waiting_for_network: 14,
+    waiting_for_network: 18,
+    network_unavailable: 14,
     waiting_for_bootstrap_network: 14,
     preparing_runtime: 12,
     fetching_sources: 24,
     building_core: 48,
     verifying_beta_network: 72,
-    waiting_for_network: 28,
     creating_node_identity: 84,
     node_running: 100
   };
