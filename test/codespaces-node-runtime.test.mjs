@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
-const read = path => fs.readFile(new URL(path, root), "utf8");
+const read = async path => (await fs.readFile(new URL(path, root), "utf8")).replace(/\\r\\n/g, "\\n");
 const devcontainer = JSON.parse(await read(".devcontainer/devcontainer.json"));
 const bootstrap = await read("scripts/bootstrap-codespaces-node.sh");
 const lifecycle = await read("scripts/codespaces-lifecycle.mjs");
