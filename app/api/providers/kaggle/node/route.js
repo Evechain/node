@@ -202,7 +202,9 @@ function buildKaggleRunnerConfig(env, deploymentId, callbackToken) {
     EVECHAIN_BETA_NETWORK_ID: safeValue(env.EVECHAIN_BETA_NETWORK_ID, "Beta network ID", 180),
     EVECHAIN_BETA_GENESIS_URL: safeValue(env.EVECHAIN_BETA_GENESIS_URL, "Beta genesis URL", 2048),
     EVECHAIN_BETA_GENESIS_COMMITMENT: safeValue(env.EVECHAIN_BETA_GENESIS_COMMITMENT, "Beta genesis commitment", 128),
-    EVECHAIN_BETA_BOOTSTRAP_PEERS: safeValue(env.EVECHAIN_BETA_BOOTSTRAP_PEERS, "Beta bootstrap peer list", 8192)
+    EVECHAIN_BETA_MANIFEST_URL: safeValue(env.EVECHAIN_BETA_MANIFEST_URL, "Beta manifest URL", 2048),
+    EVECHAIN_BETA_MANIFEST_HASH: safeValue(env.EVECHAIN_BETA_MANIFEST_HASH, "Beta manifest hash", 128),
+    EVECHAIN_BETA_MANIFEST_SEQUENCE: safeValue(env.EVECHAIN_BETA_MANIFEST_SEQUENCE, "Beta manifest sequence", 32)
   };
 }
 

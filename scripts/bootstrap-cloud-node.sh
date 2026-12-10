@@ -21,7 +21,9 @@ NODE_AGENT_COMMIT="$(read_config nodeAgentCommit)"
 BETA_NETWORK_ID="$(read_config betaNetworkId)"
 BETA_GENESIS_URL="$(read_config betaGenesisUrl)"
 BETA_GENESIS_COMMITMENT="$(read_config betaGenesisCommitment)"
-BETA_BOOTSTRAP_PEERS="$(read_config betaBootstrapPeers)"
+BETA_MANIFEST_URL="$(read_config betaManifestUrl)"
+BETA_MANIFEST_HASH="$(read_config betaManifestHash)"
+BETA_MANIFEST_SEQUENCE="$(read_config betaManifestSequence)"
 PORTAL_ORIGIN="$(read_config portalOrigin)"
 
 [[ "$DEPLOYMENT_ID" =~ ^[a-f0-9-]{36}$ ]] || { echo "Invalid deployment ID." >&2; exit 2; }
@@ -104,32 +106,23 @@ EVECHAIN_NODE_DASHBOARD_COOKIE_SECURE=true
 EVECHAIN_NODE_ALLOWED_ORIGINS=$PORTAL_ORIGIN
 EOF
 
-if [[ -n "$BETA_NETWORK_ID" && -n "$BETA_GENESIS_URL" && "$BETA_GENESIS_COMMITMENT" =~ ^[a-f0-9]{64}$ && -n "$BETA_BOOTSTRAP_PEERS" ]]; then
-  curl -fsSL --max-time 30 "$BETA_GENESIS_URL" -o /etc/evechain/beta/genesis.json
-  chmod 0644 /etc/evechain/beta/genesis.json
-  python3 - "$BETA_BOOTSTRAP_PEERS" /etc/evechain/beta/bootstrap-peers.json <<'PY'
-import json,sys
-raw=sys.argv[1]
-try:
-    value=json.loads(raw)
-except Exception:
-    value=[part.strip() for part in raw.replace(";",",").split(",") if part.strip()]
-if not isinstance(value,list) or len(value)<2 or any(not isinstance(x,str) for x in value):
-    raise SystemExit("Beta bootstrap peer package is malformed.")
-with open(sys.argv[2],"w",encoding="utf-8") as f:
-    json.dump(value,f)
-    f.write("\n")
-PY
-  cat >>/etc/evechain/node-console.env <<EOF
-EVECHAIN_BETA_NETWORK_ID=$BETA_NETWORK_ID
-EVECHAIN_BETA_GENESIS_FILE=/etc/evechain/beta/genesis.json
-EVECHAIN_BETA_GENESIS_COMMITMENT=$BETA_GENESIS_COMMITMENT
-EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE=/etc/evechain/beta/bootstrap-peers.json
-EOF
-  chmod 0600 /etc/evechain/node-console.env
-else
-  chmod 0600 /etc/evechain/node-console.env
+BETA_CONFIGURED=false
+if [[ -n "$BETA_NETWORK_ID$BETA_GENESIS_URL$BETA_GENESIS_COMMITMENT$BETA_MANIFEST_URL$BETA_MANIFEST_HASH$BETA_MANIFEST_SEQUENCE" ]]; then
+  [[ "$BETA_NETWORK_ID" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$ ]] || fail_bootstrap BETA_TRUST_CONFIG_INVALID "The Beta network ID pin is malformed."
+  [[ "$BETA_GENESIS_COMMITMENT" =~ ^[a-fA-F0-9]{64}$ ]] || fail_bootstrap BETA_TRUST_CONFIG_INVALID "The Beta genesis commitment pin is malformed."
+  [[ "$BETA_MANIFEST_HASH" =~ ^[a-fA-F0-9]{64}$ ]] || fail_bootstrap BETA_TRUST_CONFIG_INVALID "The Beta NetworkManifest hash pin is malformed."
+  [[ "$BETA_MANIFEST_SEQUENCE" =~ ^[1-9][0-9]{0,17}$ ]] || fail_bootstrap BETA_TRUST_CONFIG_INVALID "The Beta NetworkManifest sequence pin is malformed."
+  [[ "$BETA_GENESIS_URL" == https://* && "$BETA_MANIFEST_URL" == https://* ]] || fail_bootstrap BETA_TRUST_CONFIG_INVALID "Beta genesis and manifest artifact URLs must use HTTPS."
+  curl --proto '=https' --tlsv1.2 -fsSL --max-time 45 "$BETA_GENESIS_URL" -o /etc/evechain/beta/genesis.json || fail_bootstrap BETA_GENESIS_DOWNLOAD_FAILED "The canonical Beta genesis could not be downloaded."
+  curl --proto '=https' --tlsv1.2 -fsSL --max-time 45 "$BETA_MANIFEST_URL" -o /etc/evechain/beta/network-manifest.json || fail_bootstrap BETA_MANIFEST_DOWNLOAD_FAILED "The quorum-signed Beta NetworkManifest could not be downloaded."
+  EVECHAIN_CORE_PATH=/opt/evechain/core EVECHAIN_NODE_CONSOLE_ENV_FILE=/etc/evechain/node-console.env \
+    bash /opt/evechain/node/scripts/configure-beta-network.sh \
+      /etc/evechain/beta/genesis.json /etc/evechain/beta/network-manifest.json \
+      "$BETA_NETWORK_ID" "$BETA_GENESIS_COMMITMENT" "$BETA_MANIFEST_HASH" "$BETA_MANIFEST_SEQUENCE" ||
+      fail_bootstrap BETA_TRUST_VERIFICATION_FAILED "Core rejected the pinned Beta genesis or quorum-signed NetworkManifest. Node activation remains disabled."
+  BETA_CONFIGURED=true
 fi
+chmod 0600 /etc/evechain/node-console.env
 
 cat >/etc/systemd/system/evechain-node-console.service <<'EOF'
 [Unit]
@@ -210,7 +203,7 @@ systemctl daemon-reload
 systemctl enable --now evechain-node-console
 systemctl enable --now caddy
 
-if [[ -n "$BETA_NETWORK_ID" && -f /etc/evechain/beta/genesis.json ]]; then
+if [[ "$BETA_CONFIGURED" == "true" && -f /etc/evechain/beta/genesis.json && -f /etc/evechain/beta/network-manifest.json ]]; then
   post_status verifying_beta_network "Verifying the canonical Beta genesis against Core."
   set -a
   # shellcheck disable=SC1091
@@ -227,7 +220,9 @@ if [[ -n "$BETA_NETWORK_ID" && -f /etc/evechain/beta/genesis.json ]]; then
     EVECHAIN_BETA_NETWORK_ID="$BETA_NETWORK_ID" \
     EVECHAIN_BETA_GENESIS_FILE=/etc/evechain/beta/genesis.json \
     EVECHAIN_BETA_GENESIS_COMMITMENT="$BETA_GENESIS_COMMITMENT" \
-    EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE=/etc/evechain/beta/bootstrap-peers.json \
+    EVECHAIN_BETA_MANIFEST_FILE=/etc/evechain/beta/network-manifest.json \
+    EVECHAIN_BETA_MANIFEST_HASH="$BETA_MANIFEST_HASH" \
+    EVECHAIN_BETA_MANIFEST_SEQUENCE="$BETA_MANIFEST_SEQUENCE" \
     /usr/bin/node /opt/evechain/node/scripts/bootstrap-beta-node.mjs
   post_status waiting_for_sync "The non-signing Beta node has started. Waiting for its live network health and synchronization."
   sleep 8

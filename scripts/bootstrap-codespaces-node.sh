@@ -133,29 +133,32 @@ write_agent_env() {
   NETWORK_ID="$(printenv EVECHAIN_BETA_NETWORK_ID || true)"
   GENESIS_URL="$(printenv EVECHAIN_BETA_GENESIS_URL || true)"
   COMMITMENT="$(printenv EVECHAIN_BETA_GENESIS_COMMITMENT || true)"
-  PEERS="$(printenv EVECHAIN_BETA_BOOTSTRAP_PEERS || true)"
-  if [ -n "$NETWORK_ID" ] && [ -n "$GENESIS_URL" ] && [[ "$COMMITMENT" =~ ^[a-fA-F0-9]{64}$ ]] && [ -n "$PEERS" ]; then
-    [[ "$GENESIS_URL" == https://* ]] || fail "Beta genesis URL must use HTTPS."
+  MANIFEST_URL="$(printenv EVECHAIN_BETA_MANIFEST_URL || true)"
+  MANIFEST_HASH="$(printenv EVECHAIN_BETA_MANIFEST_HASH || true)"
+  MANIFEST_SEQUENCE="$(printenv EVECHAIN_BETA_MANIFEST_SEQUENCE || true)"
+  if [ -n "$NETWORK_ID$GENESIS_URL$COMMITMENT$MANIFEST_URL$MANIFEST_HASH$MANIFEST_SEQUENCE" ]; then
+    [[ "$NETWORK_ID" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$ ]] || fail "Beta network ID pin is malformed."
+    [[ "$GENESIS_URL" == https://* && "$MANIFEST_URL" == https://* ]] || fail "Beta genesis and manifest URLs must use HTTPS."
+    [[ "$COMMITMENT" =~ ^[a-fA-F0-9]{64}$ ]] || fail "Beta genesis commitment pin is malformed."
+    [[ "$MANIFEST_HASH" =~ ^[a-fA-F0-9]{64}$ ]] || fail "Beta manifest hash pin is malformed."
+    [[ "$MANIFEST_SEQUENCE" =~ ^[1-9][0-9]{0,17}$ ]] || fail "Beta manifest sequence pin is malformed."
     BETA_DIR="$CONFIG_DIR/beta"
     mkdir -p "$BETA_DIR"
     chmod 0700 "$BETA_DIR"
-    curl --proto '=https' --tlsv1.2 -fsSL --max-time 60 "$GENESIS_URL" -o "$BETA_DIR/genesis.json"
-    printf '%s' "$PEERS" | node -e '
-      let raw=""; process.stdin.setEncoding("utf8");
-      process.stdin.on("data",v=>raw+=v);
-      process.stdin.on("end",()=>{
-        let peers; try { peers=JSON.parse(raw); } catch { process.exit(1); }
-        if (!Array.isArray(peers) || peers.length<2 || peers.some(v=>typeof v!=="string" || !v.startsWith("/"))) process.exit(1);
-        require("node:fs").writeFileSync(process.argv[1],JSON.stringify(peers,null,2)+"\n",{mode:0o600});
-      });' "$BETA_DIR/bootstrap-peers.json" || fail "Canonical Beta peer package is invalid."
+    curl --proto '=https' --tlsv1.2 -fsSL --max-time 60 "$GENESIS_URL" -o "$BETA_DIR/genesis.json" || fail "Canonical Beta genesis download failed."
+    curl --proto '=https' --tlsv1.2 -fsSL --max-time 60 "$MANIFEST_URL" -o "$BETA_DIR/network-manifest.json" || fail "Quorum-signed Beta manifest download failed."
+    chmod 0600 "$BETA_DIR/genesis.json" "$BETA_DIR/network-manifest.json"
     COMMITMENT_LOWER="$(printf '%s' "$COMMITMENT" | tr '[:upper:]' '[:lower:]')"
+    MANIFEST_HASH_LOWER="$(printf '%s' "$MANIFEST_HASH" | tr '[:upper:]' '[:lower:]')"
     printf 'EVECHAIN_BETA_NETWORK_ID=%q\n' "$NETWORK_ID" >> "$TMP"
     printf 'EVECHAIN_BETA_GENESIS_FILE=%q\n' "$BETA_DIR/genesis.json" >> "$TMP"
     printf 'EVECHAIN_BETA_GENESIS_COMMITMENT=%q\n' "$COMMITMENT_LOWER" >> "$TMP"
-    printf 'EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE=%q\n' "$BETA_DIR/bootstrap-peers.json" >> "$TMP"
-    log "Canonical Beta trust material detected; Core will verify it before node creation."
+    printf 'EVECHAIN_BETA_MANIFEST_FILE=%q\n' "$BETA_DIR/network-manifest.json" >> "$TMP"
+    printf 'EVECHAIN_BETA_MANIFEST_HASH=%q\n' "$MANIFEST_HASH_LOWER" >> "$TMP"
+    printf 'EVECHAIN_BETA_MANIFEST_SEQUENCE=%q\n' "$MANIFEST_SEQUENCE" >> "$TMP"
+    log "Canonical Beta genesis and signed NetworkManifest v2 are pinned; Core verifies both before node creation."
   else
-    log "Node Agent will start, but Beta node creation is blocked until canonical network ID, genesis commitment and approved peers are configured."
+    log "Node Agent will start, but Beta node creation is blocked until the canonical genesis, commitment and signed manifest pins are configured."
   fi
   mv "$TMP" "$AGENT_ENV"
   chmod 0600 "$AGENT_ENV"

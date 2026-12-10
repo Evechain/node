@@ -249,7 +249,9 @@ export async function POST(request) {
       EVECHAIN_BETA_NETWORK_ID: safeValue(env.EVECHAIN_BETA_NETWORK_ID, "Beta network ID", 180),
       EVECHAIN_BETA_GENESIS_URL: safeValue(env.EVECHAIN_BETA_GENESIS_URL, "Beta genesis URL", 2048),
       EVECHAIN_BETA_GENESIS_COMMITMENT: safeValue(env.EVECHAIN_BETA_GENESIS_COMMITMENT, "Beta genesis commitment", 128),
-      EVECHAIN_BETA_BOOTSTRAP_PEERS: safeValue(env.EVECHAIN_BETA_BOOTSTRAP_PEERS, "Beta bootstrap peer list", 8192)
+      EVECHAIN_BETA_MANIFEST_URL: safeValue(env.EVECHAIN_BETA_MANIFEST_URL, "Beta manifest URL", 2048),
+      EVECHAIN_BETA_MANIFEST_HASH: safeValue(env.EVECHAIN_BETA_MANIFEST_HASH, "Beta manifest hash", 128),
+      EVECHAIN_BETA_MANIFEST_SEQUENCE: safeValue(env.EVECHAIN_BETA_MANIFEST_SEQUENCE, "Beta manifest sequence", 32)
     };
     const command = 'curl --proto =https --tlsv1.2 -fsSL --retry 10 --retry-all-errors --retry-delay 5 --retry-max-time 300 --connect-timeout 20 --max-time 90 "$EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL" -o /tmp/evechain-daytona-node-bootstrap.sh && chmod 0700 /tmp/evechain-daytona-node-bootstrap.sh && exec bash /tmp/evechain-daytona-node-bootstrap.sh';
 

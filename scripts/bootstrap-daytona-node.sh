@@ -177,38 +177,42 @@ export CARGO_HTTP_TIMEOUT="${EVECHAIN_CARGO_HTTP_TIMEOUT:-120}"
 export CARGO_HTTP_MULTIPLEXING=false
 EVECHAIN_CORE_PATH="$CORE_DIR" node "$AGENT_DIR/scripts/build-core.mjs"
 
-if [ -z "${EVECHAIN_BETA_NETWORK_ID:-}" ] ||
-   [ -z "${EVECHAIN_BETA_GENESIS_URL:-}" ] ||
-   ! [[ "${EVECHAIN_BETA_GENESIS_COMMITMENT:-}" =~ ^[a-fA-F0-9]{64}$ ]] ||
-   [ -z "${EVECHAIN_BETA_BOOTSTRAP_PEERS:-}" ]; then
-  post_status blocked beta_trust_not_configured "Core compiled successfully. Node creation is waiting for Evechain's canonical Beta network ID, independently pinned genesis commitment and approved bootstrap peers. The temporary runtime is ready, but no untrusted or invented network configuration was used."
-  log "Core build completed. Beta activation remains blocked until the canonical network trust package is configured."
+BETA_NETWORK_ID="${EVECHAIN_BETA_NETWORK_ID:-}"
+BETA_GENESIS_URL="${EVECHAIN_BETA_GENESIS_URL:-}"
+BETA_GENESIS_COMMITMENT="${EVECHAIN_BETA_GENESIS_COMMITMENT:-}"
+BETA_MANIFEST_URL="${EVECHAIN_BETA_MANIFEST_URL:-}"
+BETA_MANIFEST_HASH="${EVECHAIN_BETA_MANIFEST_HASH:-}"
+BETA_MANIFEST_SEQUENCE="${EVECHAIN_BETA_MANIFEST_SEQUENCE:-}"
+if [ -z "$BETA_NETWORK_ID$BETA_GENESIS_URL$BETA_GENESIS_COMMITMENT$BETA_MANIFEST_URL$BETA_MANIFEST_HASH$BETA_MANIFEST_SEQUENCE" ]; then
+  post_status blocked beta_trust_not_configured "Core compiled successfully. Node creation is waiting for the canonical Beta genesis and independently pinned quorum-signed NetworkManifest v2. No local or unsigned peer list was accepted."
+  log "Beta activation remains blocked until the complete signed network trust package is configured."
   exit 0
 fi
+[[ "$BETA_NETWORK_ID" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$ ]] || fail "Beta network ID pin is malformed."
+[[ "$BETA_GENESIS_COMMITMENT" =~ ^[a-fA-F0-9]{64}$ ]] || fail "Beta genesis commitment pin is malformed."
+[[ "$BETA_MANIFEST_HASH" =~ ^[a-fA-F0-9]{64}$ ]] || fail "Beta manifest hash pin is malformed."
+[[ "$BETA_MANIFEST_SEQUENCE" =~ ^[1-9][0-9]{0,17}$ ]] || fail "Beta manifest sequence pin is malformed."
+[[ "$BETA_GENESIS_URL" == https://* && "$BETA_MANIFEST_URL" == https://* ]] || fail "Beta genesis and manifest URLs must use HTTPS."
 
-post_status running verifying_beta_network "Downloading and verifying the canonical Beta genesis and approved bootstrap peers."
+post_status running verifying_beta_network "Downloading the pinned Beta genesis and quorum-signed NetworkManifest v2."
 mkdir -p "$BETA_DIR"
 GENESIS_FILE="$BETA_DIR/genesis.json"
-PEERS_FILE="$BETA_DIR/bootstrap-peers.json"
-retry_network "download pinned Beta genesis" curl --proto '=https' --tlsv1.2 -fsSL --retry 3 --retry-all-errors --max-time 90 "$EVECHAIN_BETA_GENESIS_URL" -o "$GENESIS_FILE" ||
-  fail "The pinned Beta genesis could not be downloaded after repeated DNS/network retries."
-printf '%s' "$EVECHAIN_BETA_BOOTSTRAP_PEERS" | python3 -c '
-import json,sys
-try:
-  peers=json.load(sys.stdin)
-except Exception:
-  raise SystemExit("The pinned Beta bootstrap peer setting is not valid JSON.")
-if not isinstance(peers,list) or len(set(peers)) < 2 or any(not isinstance(x,str) or not x.startswith("/") for x in peers):
-  raise SystemExit("The pinned Beta bootstrap peer setting must contain at least two valid peer multiaddresses.")
-print(json.dumps(peers,separators=(",",":")))
-' > "$PEERS_FILE" || fail "The server-side Beta bootstrap peer package is invalid."
-chmod 0600 "$GENESIS_FILE" "$PEERS_FILE"
+MANIFEST_FILE="$BETA_DIR/network-manifest.json"
+retry_network "download pinned Beta genesis" curl --proto '=https' --tlsv1.2 -fsSL --retry 3 --retry-all-errors --max-time 90 "$BETA_GENESIS_URL" -o "$GENESIS_FILE" ||
+  fail "The pinned Beta genesis could not be downloaded after repeated retries."
+retry_network "download pinned Beta NetworkManifest" curl --proto '=https' --tlsv1.2 -fsSL --retry 3 --retry-all-errors --max-time 90 "$BETA_MANIFEST_URL" -o "$MANIFEST_FILE" ||
+  fail "The quorum-signed Beta NetworkManifest could not be downloaded after repeated retries."
+chmod 0600 "$GENESIS_FILE" "$MANIFEST_FILE"
 
 export EVECHAIN_CORE_PATH="$CORE_DIR"
 export EVECHAIN_NODE_DATA_DIR="$DATA_DIR"
+export EVECHAIN_BETA_NETWORK_ID="$BETA_NETWORK_ID"
 export EVECHAIN_BETA_GENESIS_FILE="$GENESIS_FILE"
-export EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE="$PEERS_FILE"
-export EVECHAIN_NODE_PUBLIC_HOST="$EVECHAIN_NODE_PUBLIC_HOST"
+export EVECHAIN_BETA_GENESIS_COMMITMENT="$(printf '%s' "$BETA_GENESIS_COMMITMENT" | tr '[:upper:]' '[:lower:]')"
+export EVECHAIN_BETA_MANIFEST_FILE="$MANIFEST_FILE"
+export EVECHAIN_BETA_MANIFEST_HASH="$(printf '%s' "$BETA_MANIFEST_HASH" | tr '[:upper:]' '[:lower:]')"
+export EVECHAIN_BETA_MANIFEST_SEQUENCE="$BETA_MANIFEST_SEQUENCE"
+
 export EVECHAIN_NODE_PUBLIC_API_URL="$EVECHAIN_NODE_PUBLIC_API_URL"
 export EVECHAIN_NODE_API_PORT="$NODE_API_PORT"
 export EVECHAIN_NODE_P2P_PORT=9000
