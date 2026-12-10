@@ -165,6 +165,37 @@ function buildNotebookSource(config) {
   ].join("\n");
 }
 
+function buildKaggleRunnerConfig(env, deploymentId, callbackToken) {
+  const suffix = String(deploymentId).replace(/-/g, "").slice(0, 16);
+  const appOrigin = new URL(String(env.PUBLIC_APP_URL || "https://node.evechain.org")).origin;
+  const callbackUrl = new URL("/api/providers/temporary/node/callback", appOrigin).toString();
+  const coreCommit = safeValue(env.EVECHAIN_CORE_COMMIT || DEFAULT_CORE_COMMIT, "Core commit pin", 40);
+  const nodeAgentCommit = safeValue(env.EVECHAIN_NODE_AGENT_COMMIT || NODE_AGENT_COMMIT, "Node Agent commit pin", 40);
+  if (!/^[a-f0-9]{40}$/i.test(coreCommit) || !/^[a-f0-9]{40}$/i.test(nodeAgentCommit)) {
+    throw fail("The pinned Core or Node Agent revision is invalid. No Kaggle notebook was created.", 503);
+  }
+
+  const runtimeHost = "kaggle-" + suffix + ".temporary.evechain.org";
+  return {
+    EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL: "https://raw.githubusercontent.com/Evechain/node/" + TEMPORARY_BOOTSTRAP_COMMIT + "/scripts/bootstrap-daytona-node.sh",
+    EVECHAIN_DEPLOYMENT_ID: deploymentId,
+    EVECHAIN_BOOTSTRAP_CALLBACK_URL: callbackUrl,
+    EVECHAIN_BOOTSTRAP_TOKEN: callbackToken,
+    EVECHAIN_CORE_COMMIT: coreCommit,
+    EVECHAIN_NODE_AGENT_COMMIT: nodeAgentCommit,
+    EVECHAIN_NODE_PUBLIC_HOST: runtimeHost,
+    EVECHAIN_NODE_PUBLIC_API_URL: "https://" + runtimeHost,
+    EVECHAIN_NODE_API_PORT: String(NODE_API_PORT),
+    EVECHAIN_NODE_P2P_PORT: "9000",
+    EVECHAIN_NODE_API_LISTEN_HOST: "127.0.0.1",
+    EVECHAIN_NODE_DISABLE_ADVERTISED_P2P: "true",
+    EVECHAIN_BETA_NETWORK_ID: safeValue(env.EVECHAIN_BETA_NETWORK_ID, "Beta network ID", 180),
+    EVECHAIN_BETA_GENESIS_URL: safeValue(env.EVECHAIN_BETA_GENESIS_URL, "Beta genesis URL", 2048),
+    EVECHAIN_BETA_GENESIS_COMMITMENT: safeValue(env.EVECHAIN_BETA_GENESIS_COMMITMENT, "Beta genesis commitment", 128),
+    EVECHAIN_BETA_BOOTSTRAP_PEERS: safeValue(env.EVECHAIN_BETA_BOOTSTRAP_PEERS, "Beta bootstrap peer list", 8192)
+  };
+}
+
 export async function GET(request) {
   try {
     const { env, account, credential } = await authorized(request, "kaggle-node-deploy-status", 30);
@@ -307,33 +338,7 @@ export async function POST(request) {
       "SHA-256", new TextEncoder().encode(callbackToken)
     ))].map(value => value.toString(16).padStart(2, "0")).join("");
     const now = new Date().toISOString();
-    const appOrigin = new URL(String(env.PUBLIC_APP_URL || "https://node.evechain.org")).origin;
-    const callbackUrl = new URL("/api/providers/temporary/node/callback", appOrigin).toString();
-    const coreCommit = safeValue(env.EVECHAIN_CORE_COMMIT || DEFAULT_CORE_COMMIT, "Core commit pin", 40);
-    const nodeAgentCommit = safeValue(env.EVECHAIN_NODE_AGENT_COMMIT || NODE_AGENT_COMMIT, "Node Agent commit pin", 40);
-    if (!/^[a-f0-9]{40}$/i.test(coreCommit) || !/^[a-f0-9]{40}$/i.test(nodeAgentCommit)) {
-      throw fail("The pinned Core or Node Agent revision is invalid. No Kaggle notebook was created.", 503);
-    }
-
-    const runtimeHost = "kaggle-" + suffix + ".temporary.evechain.org";
-    const config = {
-      EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL: "https://raw.githubusercontent.com/Evechain/node/" + TEMPORARY_BOOTSTRAP_COMMIT + "/scripts/bootstrap-daytona-node.sh",
-      EVECHAIN_DEPLOYMENT_ID: deploymentId,
-      EVECHAIN_BOOTSTRAP_CALLBACK_URL: callbackUrl,
-      EVECHAIN_BOOTSTRAP_TOKEN: callbackToken,
-      EVECHAIN_CORE_COMMIT: coreCommit,
-      EVECHAIN_NODE_AGENT_COMMIT: nodeAgentCommit,
-      EVECHAIN_NODE_PUBLIC_HOST: runtimeHost,
-      EVECHAIN_NODE_PUBLIC_API_URL: "https://" + runtimeHost,
-      EVECHAIN_NODE_API_PORT: String(NODE_API_PORT),
-      EVECHAIN_NODE_P2P_PORT: "9000",
-      EVECHAIN_NODE_API_LISTEN_HOST: "127.0.0.1",
-      EVECHAIN_NODE_DISABLE_ADVERTISED_P2P: "true",
-      EVECHAIN_BETA_NETWORK_ID: safeValue(env.EVECHAIN_BETA_NETWORK_ID, "Beta network ID", 180),
-      EVECHAIN_BETA_GENESIS_URL: safeValue(env.EVECHAIN_BETA_GENESIS_URL, "Beta genesis URL", 2048),
-      EVECHAIN_BETA_GENESIS_COMMITMENT: safeValue(env.EVECHAIN_BETA_GENESIS_COMMITMENT, "Beta genesis commitment", 128),
-      EVECHAIN_BETA_BOOTSTRAP_PEERS: safeValue(env.EVECHAIN_BETA_BOOTSTRAP_PEERS, "Beta bootstrap peer list", 8192)
-    };
+    const config = buildKaggleRunnerConfig(env, deploymentId, callbackToken);
     const source = buildNotebookSource(config);
     const nowForInsert = new Date().toISOString();
     try {
