@@ -117,6 +117,9 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(recoveryModule, /recoverQueuedCodespaces/);
   assert.match(recoveryModule, /startKaggleBuildFallback/);
   assert.match(recoveryModule, /KAGGLE_FALLBACK_AFTER_MS/);
+  assert.match(recoveryModule, /KAGGLE_BOOTSTRAP_COMMIT = "96338ae4b8f7bd48a542365f96adb71527fe8be3"/);
+  assert.match(recoveryModule, /createNodeRunner/);
+  assert.match(recoveryModule, /\[\\r\\n\\0\]/);
   assert.match(recoveryModule, /createNodeRunner/);
   assert.match(recoveryModule, /temporary_runtime_node_jobs runtime/);
   assert.match(temporaryCallback, /UPDATE evechain_codespaces_node_jobs/);

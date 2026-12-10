@@ -343,9 +343,19 @@ export async function GET(request) {
       })
     ]);
     const rows = result.results || [];
-    const temporaryRuntimeRows = temporaryRuntimeResult.results || [];
-    const temporaryRuntimeJobIds = new Set(temporaryRuntimeRows.map(row => row.job_id));
-    const codespaceRows = (codespacesResult.results || []).filter(row => !temporaryRuntimeJobIds.has(row.job_id));
+    const temporaryRuntimeRowsRaw = temporaryRuntimeResult.results || [];
+    const temporaryRuntimeStatus = new Map(temporaryRuntimeRowsRaw.map(row => [row.job_id, row.status]));
+    // The temporary runtime row is the canonical view only when it agrees with
+    // the original Codespaces job state. If its launch failed, keep displaying
+    // the still-active Codespaces request rather than hiding it behind an old
+    // failed Kaggle attempt.
+    const codespaceRows = (codespacesResult.results || []).filter(row =>
+      temporaryRuntimeStatus.get(row.job_id) !== row.status
+    );
+    const codespaceJobIds = new Set(codespaceRows.map(row => row.job_id));
+    const temporaryRuntimeRows = temporaryRuntimeRowsRaw.filter(row =>
+      !codespaceJobIds.has(row.job_id)
+    );
     const grouped = await readEvents(env.DB, rows.map(row => row.id));
     const deployments = [
       ...rows.map(row => presentDeployment(row, grouped.get(row.id) || [])),
