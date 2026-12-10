@@ -306,7 +306,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
           const resourceId = String(sandbox.id || sandbox.name || "");
           return !deployments.some(item =>
             item.provider === provider.id &&
-            isDeploymentInProgress(item) &&
+            (isDeploymentInProgress(item) || item.status === "ready") &&
             (provider.id === "github-codespaces"
               ? String(item.codespaceName || item.plan || "") === resourceId
               : String(item.providerResourceId || "") === resourceId)
@@ -501,7 +501,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                       const resourceId = String(sandbox.id || sandbox.name || "");
                       const alreadyActive = activeDeploymentItems.some(item =>
                         item.provider === launchResult.runtimeKind &&
-                        isDeploymentInProgress(item) &&
+                        (isDeploymentInProgress(item) || item.status === "ready") &&
                         (launchResult.runtimeKind === "github-codespaces"
                           ? String(item.codespaceName || item.plan || "") === resourceId
                           : String(item.providerResourceId || "") === resourceId)
