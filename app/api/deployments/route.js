@@ -75,6 +75,8 @@ function temporaryRuntimeProgressFor(status, stage) {
   if (status === "blocked") return 82;
   const stages = {
     starting_runtime: 5,
+    notebook_submitted: 8,
+    notebook_running: 18,
     preparing_runtime: 12,
     fetching_sources: 24,
     building_core: 48,
@@ -93,8 +95,8 @@ function presentTemporaryRuntimeJob(row) {
     provider: row.provider,
     status: row.status,
     progress: temporaryRuntimeProgressFor(row.status, row.stage),
-    region: "Daytona temporary runtime",
-    plan: "Sandbox " + row.resource_id,
+    region: row.provider === "kaggle" ? "Kaggle temporary runtime" : "Daytona temporary runtime",
+    plan: row.provider === "kaggle" ? "Private script notebook " + row.resource_id : "Sandbox " + row.resource_id,
     providerResourceId: row.resource_id,
     publicIpv4: null,
     publicIpv6: null,
