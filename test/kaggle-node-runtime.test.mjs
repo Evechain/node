@@ -81,6 +81,9 @@ test("Kaggle respects its single batch CPU session and waits before retrying", a
   assert.match(route, /freshSuffix/);
   assert.match(route, /resource_id=\?,bootstrap_token_hash=\?/);
   assert.match(workspace, /item\.status === "blocked" && item\.stage === "kaggle_compute_quota"/);
+  assert.ok(workspace.includes('launchResult.job?.status === "blocked"'));
+  assert.ok(workspace.includes('"Waiting for Kaggle compute"'));
+  assert.ok(workspace.includes('item.provider === "kaggle" && item.status === "blocked" && item.stage === "kaggle_compute_quota"'));
   assert.ok(workspace.includes('"queued", "running", "ready", "blocked"'));
 });
 
