@@ -125,6 +125,7 @@ async function runDeploymentAttempt(job) {
   let timeoutMessage = "";
   let stage = String(job.stage || "preparing_runtime");
   let stageStartedAt = Number(job.stageStartedAt || Date.now());
+  let lastDiagnosticOutput = "";
 
   const watcher = (async () => {
     while (!stopped) {
@@ -134,7 +135,13 @@ async function runDeploymentAttempt(job) {
       ]);
       if (stopped) break;
       try {
-        const result = await request("poll", { execution: true });
+        const diagnosticOutput = sanitizeDiagnosticOutput(outputTail);
+        const pollPayload = { execution: true };
+        if (diagnosticOutput && diagnosticOutput !== lastDiagnosticOutput) {
+          pollPayload.diagnosticOutput = diagnosticOutput;
+        }
+        const result = await request("poll", pollPayload);
+        if (pollPayload.diagnosticOutput) lastDiagnosticOutput = diagnosticOutput;
         const current = result.job;
         if (result.agentVerified !== true || !current || current.monitor !== true || current.status !== "running") {
           cancelled = true;
