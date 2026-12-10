@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = relative => fs.readFile(path.join(root, relative), "utf8");
+
+test("Kaggle node runner retries transient DNS failures and reports network wait", async () => {
+  const route = await read("app/api/providers/kaggle/node/route.js");
+  const provider = await read("lib/cloud-providers-extra.mjs");
+
+  assert.match(route, /function open_with_network_retry/);
+  assert.match(route, /attempts = 8/);
+  assert.match(route, /socket\.gaierror/);
+  assert.match(route, /waiting_for_network/);
+  assert.match(route, /network_unavailable/);
+  assert.match(route, /open_with_network_retry\(CONFIG\['EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL'\]/);
+  assert.match(provider, /enableInternet: true/);
+});
+
+test("temporary runtime status refreshes every active runner independently", async () => {
+  const daytona = await read("app/api/providers/daytona/node/route.js");
+  const kaggle = await read("app/api/providers/kaggle/node/route.js");
+
+  for (const route of [daytona, kaggle]) {
+    assert.match(route, /async function listJobs/);
+    assert.match(route, /const activeJobs = jobs\.filter/);
+    assert.match(route, /for \(const job of activeJobs\)/);
+    assert.match(route, /return json\(\{ job: presentJob\(jobs\[0\] \|\| null\), jobs: jobs\.map\(presentJob\) \}\)/);
+  }
+});
+
+test("deployment history prioritizes active jobs instead of hiding them behind newer completed rows", async () => {
+  const route = await read("app/api/deployments/route.js");
+  const workspace = await read("app/components/deploy-workspace.tsx");
+  const center = await read("app/components/deployment-center.tsx");
+
+  assert.match(route, /function deploymentListPriority/);
+  assert.match(route, /deploymentListPriority\(left\) - deploymentListPriority\(right\)/);
+  assert.match(workspace, /activeDeploymentItems\.map/);
+  assert.match(workspace, /activeForProvider/);
+  assert.match(workspace, /Deploy another/);
+  assert.match(center, /deployments\.map/);
+});
