@@ -11,7 +11,7 @@ AGENT_ENV="$CONFIG_DIR/agent.env"
 PID_FILE="$STATE_DIR/deployment-agent-supervisor.pid"
 LOG_FILE="$STATE_DIR/deployment-agent-supervisor.log"
 AGENT_SCRIPT="$SCRIPT_DIR/codespaces-agent.mjs"
-APP_URL="\${EVECHAIN_CODESPACES_APP_URL:-https://node.evechain.org}"
+APP_URL="${EVECHAIN_CODESPACES_APP_URL:-https://node.evechain.org}"
 
 mkdir -p "$STATE_DIR" "$CONFIG_DIR"
 chmod 0700 "$STATE_DIR" "$CONFIG_DIR"
@@ -39,7 +39,7 @@ trap cleanup EXIT INT TERM
 send_heartbeat() {
   local state="$1"
   local message="$2"
-  [ -n "\${CODESPACE_NAME:-}" ] || return 0
+  [ -n "${CODESPACE_NAME:-}" ] || return 0
   EVECHAIN_SUPERVISOR_STATE="$state" EVECHAIN_SUPERVISOR_MESSAGE="$message" \
     EVECHAIN_SUPERVISOR_APP_URL="$APP_URL" node --input-type=module -e '
       const payload = {
