@@ -237,7 +237,7 @@ export async function GET(request) {
               await env.DB.prepare(
                 "UPDATE temporary_runtime_node_jobs SET message=?,updated_at=? WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota'"
               ).bind(
-                "Eve could not verify whether Kaggle's batch CPU slot is free: " + detail.replace(/[\\r\\n\\0]+/g, " ").slice(0, 180) + ". Eve will check again automatically.",
+                "Eve could not verify whether Kaggle's batch CPU slot is free: " + detail.replace(/[\r\n\0]+/g, " ").slice(0, 180) + ". Eve will check again automatically.",
                 new Date().toISOString(), row.job_id
               ).run().catch(() => {});
               return;
@@ -389,7 +389,7 @@ export async function GET(request) {
                     return;
                   }
                   const retryMessage = retryError instanceof Error ? retryError.message : "Kaggle did not accept the automatic notebook restart.";
-                  detail += " Automatic restart could not be started: " + retryMessage.replace(/[\\r\\n\\0]+/g, " ").slice(0, 160);
+                  detail += " Automatic restart could not be started: " + retryMessage.replace(/[\r\n\0]+/g, " ").slice(0, 160);
                 }
               } else {
                 // Another concurrent status request already claimed this retry.
