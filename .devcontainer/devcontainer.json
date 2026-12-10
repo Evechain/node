@@ -1,14 +1,27 @@
 {
   "name": "Evechain Node Workspace",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
-  "forwardPorts": [8787, 8080, 9000],
+  "forwardPorts": [
+    8787,
+    8080,
+    9000
+  ],
   "portsAttributes": {
-    "8787": { "label": "Evechain Node Agent", "onAutoForward": "notify" },
-    "8080": { "label": "Evechain Node RPC API", "onAutoForward": "silent" },
-    "9000": { "label": "Evechain P2P", "onAutoForward": "silent" }
+    "8080": {
+      "label": "Evechain Node RPC API",
+      "onAutoForward": "silent"
+    },
+    "8787": {
+      "label": "Evechain Node Agent",
+      "onAutoForward": "notify"
+    },
+    "9000": {
+      "label": "Evechain P2P",
+      "onAutoForward": "silent"
+    }
   },
-  "postCreateCommand": "git pull --ff-only origin main || echo '[Evechain] Could not refresh the workspace; continuing with the checked-out version.'; bash scripts/bootstrap-codespaces-node.sh install || echo '[Evechain] Initial setup failed; startup recovery will retry.'",
-  "postStartCommand": "git pull --ff-only origin main || echo '[Evechain] Could not refresh the workspace; continuing with the checked-out version.'; bash scripts/bootstrap-codespaces-node.sh start || echo '[Evechain] Startup attempt failed; attach recovery will retry.'",
-  "postAttachCommand": "git pull --ff-only origin main || echo '[Evechain] Could not refresh the workspace; continuing with the checked-out version.'; bash scripts/bootstrap-codespaces-node.sh start || echo '[Evechain] Agent startup is being retried by the runtime watchdog.'",
+  "postCreateCommand": "bash scripts/start-codespaces-agent-supervisor.sh >/tmp/evechain-agent-supervisor-launch.log 2>&1 & git pull --ff-only origin main || echo '[Evechain] Could not refresh the workspace; continuing with the checked-out version.'; bash scripts/bootstrap-codespaces-node.sh install || echo '[Evechain] Initial setup failed; startup recovery will retry.'",
+  "postStartCommand": "bash scripts/start-codespaces-agent-supervisor.sh >/tmp/evechain-agent-supervisor-launch.log 2>&1 & git pull --ff-only origin main || echo '[Evechain] Could not refresh the workspace; continuing with the checked-out version.'; bash scripts/bootstrap-codespaces-node.sh start || echo '[Evechain] Startup attempt failed; attach recovery will retry.'",
+  "postAttachCommand": "bash scripts/start-codespaces-agent-supervisor.sh >/tmp/evechain-agent-supervisor-launch.log 2>&1 & git pull --ff-only origin main || echo '[Evechain] Could not refresh the workspace; continuing with the checked-out version.'; bash scripts/bootstrap-codespaces-node.sh start || echo '[Evechain] Agent startup is being retried by the runtime watchdog.'",
   "remoteUser": "vscode"
-}
+}\n
