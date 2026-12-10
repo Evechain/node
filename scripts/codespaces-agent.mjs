@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,9 +14,39 @@ function log(message) {
   process.stdout.write("[Evechain Codespaces agent] " + message + "\n");
 }
 
-const githubUser = String(process.env.GITHUB_USER || "").trim();
+function validGitHubLogin(value) {
+  return /^[A-Za-z0-9-]{1,39}$/.test(String(value || "").trim());
+}
+
+function resolveGitHubUser() {
+  const candidates = [
+    process.env.GITHUB_USER,
+    process.env.GITHUB_USERNAME,
+    process.env.GITHUB_LOGIN
+  ];
+  for (const candidate of candidates) {
+    const value = String(candidate || "").trim();
+    if (validGitHubLogin(value)) return value;
+  }
+
+  // Codespaces normally authenticates GitHub CLI automatically. Ask it only
+  // for the public login name; never read or transmit its OAuth token.
+  const result = spawnSync("gh", ["api", "user", "--jq", ".login"], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    timeout: 7000
+  });
+  const login = String(result.stdout || "").trim();
+  return result.status === 0 && validGitHubLogin(login) ? login : "";
+}
+
+let githubUser = resolveGitHubUser();
+let identityWarningLogged = false;
 
 async function request(action, payload = {}) {
+  if (!validGitHubLogin(githubUser)) {
+    throw new Error("GitHub identity is not available yet. Evechain will retry without exiting the agent.");
+  }
   const response = await fetch(API + "/api/providers/github-codespaces/agent", {
     method: "POST",
     headers: {
@@ -133,15 +163,26 @@ async function main() {
   if (!codespaceName || !/^[a-z0-9-]{6,80}$/i.test(codespaceName)) {
     throw new Error("CODESPACE_NAME is missing. This process must run inside a GitHub Codespace.");
   }
-  if (!githubUser || !/^[A-Za-z0-9-]{1,39}$/.test(githubUser)) {
-    throw new Error("GITHUB_USER is missing. GitHub's Codespaces environment must provide the user identity.");
-  }
   if (process.argv[2] !== "poll") {
-    log("Waiting for Deploy node requests from Evechain. Nothing is built until the user starts a deployment.");
+    log("Deployment agent process started. It will keep retrying GitHub identity and Evechain connectivity without requiring a terminal action.");
   }
 
   while (true) {
     try {
+      if (!validGitHubLogin(githubUser)) {
+        githubUser = resolveGitHubUser();
+        if (!validGitHubLogin(githubUser)) {
+          if (!identityWarningLogged) {
+            identityWarningLogged = true;
+            log("GitHub login is not available yet. The agent remains alive and will resolve it automatically.");
+          }
+          await sleep(10000);
+          continue;
+        }
+        identityWarningLogged = false;
+        log("GitHub identity resolved. Connecting this Codespace to the Evechain deployment queue.");
+      }
+
       const result = await request("poll");
       if (result.agentVerified !== true) throw new Error("GitHub could not verify this Codespace identity.");
       if (result.job?.id) {
@@ -150,6 +191,7 @@ async function main() {
       }
     } catch (error) {
       log((error instanceof Error ? error.message : "Agent check failed.") + " Retrying.");
+      if (!validGitHubLogin(githubUser)) githubUser = "";
     }
     await sleep(10000);
   }
