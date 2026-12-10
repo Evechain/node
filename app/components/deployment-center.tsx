@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, AlertTriangle, ArrowDownUp, ArrowRight, ArrowUpRight, BarChart3,
+  Activity, AlertTriangle, ArrowDownUp, ArrowRight, ArrowUpRight, BarChart3, Bot,
   CheckCircle2, ChevronDown, ChevronRight, Circle, Clock3, Cloud, Copy,
   Database, Download, ExternalLink, Filter, Gauge, HardDrive, Layers3,
   ListFilter, LoaderCircle, Radio, RefreshCw, Search, Server, ShieldCheck,
@@ -452,6 +452,9 @@ export default function DeploymentCenter() {
   const [copiedValue, setCopiedValue] = useState("");
   const [selectedError, setSelectedError] = useState<{ title: string; message: string; context?: Record<string, unknown> } | null>(null);
   const requestRunning = useRef(false);
+  const deploymentsRef = useRef<Deployment[]>([]);
+  const [liveSyncState, setLiveSyncState] = useState<"connecting" | "live" | "reconnecting">("connecting");
+  const [liveCheckedAt, setLiveCheckedAt] = useState("");
 
   const loadData = useCallback(async (manual = false) => {
     if (requestRunning.current) return;
@@ -500,7 +503,9 @@ export default function DeploymentCenter() {
       }
 
       if (historyResponse.ok) {
-        setDeployments(Array.isArray(history.deployments) ? history.deployments : []);
+        const nextDeployments = Array.isArray(history.deployments) ? history.deployments : [];
+        deploymentsRef.current = nextDeployments;
+        setDeployments(nextDeployments);
         setConnectedProviders(Array.isArray(history.connectedProviders) ? history.connectedProviders : []);
         setHistoryError("");
       } else {
@@ -528,10 +533,56 @@ export default function DeploymentCenter() {
   }, [loadData]);
 
   useEffect(() => {
-    if (!autoRefresh) return;
-    const poll = window.setInterval(() => { void loadData(); }, 15000);
-    return () => window.clearInterval(poll);
-  }, [autoRefresh, loadData]);
+    const deploymentId = selectedRoadmapItem?.deploymentId;
+    if (!deploymentId) return;
+
+    let stopped = false;
+    let inFlight = false;
+
+    const pollLiveTelemetry = async () => {
+      if (stopped || inFlight) return;
+      inFlight = true;
+      try {
+        const selected = deploymentsRef.current.find(item => item.id === deploymentId);
+        const providerRefreshPath = selected?.deploymentType === "temporary_runtime"
+          ? selected.provider === "daytona"
+            ? "/api/providers/daytona/node"
+            : selected.provider === "kaggle"
+              ? "/api/providers/kaggle/node"
+              : ""
+          : "";
+
+        if (providerRefreshPath) {
+          const providerResponse = await fetch(providerRefreshPath, { cache: "no-store" });
+          if (!providerResponse.ok && providerResponse.status !== 404) {
+            throw new Error("The temporary runtime status could not be refreshed.");
+          }
+        }
+
+        const response = await fetch("/api/deployments?limit=50", { cache: "no-store" });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || "Live deployment telemetry is unavailable.");
+
+        const nextDeployments = Array.isArray(payload.deployments) ? payload.deployments : [];
+        deploymentsRef.current = nextDeployments;
+        setDeployments(nextDeployments);
+        setLiveCheckedAt(new Date().toISOString());
+        setLiveSyncState("live");
+      } catch {
+        if (!stopped) setLiveSyncState("reconnecting");
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    setLiveSyncState("connecting");
+    void pollLiveTelemetry();
+    const poll = window.setInterval(() => { void pollLiveTelemetry(); }, 5000);
+    return () => {
+      stopped = true;
+      window.clearInterval(poll);
+    };
+  }, [selectedRoadmapItem?.deploymentId]);
 
   useEffect(() => {
     const requestedTab = new URLSearchParams(window.location.search).get("tab");
@@ -1271,13 +1322,16 @@ export default function DeploymentCenter() {
     const latestEvent = events[0] || null;
     const latestReport = deployment.errorMessage || deployment.message || latestEvent?.message ||
       "The deployment service has not sent a status message yet.";
+    const reportedTemporaryIndex = deployment.deploymentType === "temporary_runtime"
+      ? TEMPORARY_RUNTIME_STAGE_INDEX[deployment.stage || ""]
+      : undefined;
     const currentStage = deployment.deploymentType === "codespaces"
       ? (deployment.stage ? codespacesStageLabel(deployment.stage) : "No stage reported")
       : deployment.deploymentType === "temporary_runtime"
-        ? (currentIndex >= 0
-            ? TEMPORARY_RUNTIME_STEPS[currentIndex]?.label || deployment.stage?.replaceAll("_", " ") || "Stage reported"
-            : "No stage reported")
-        : (currentIndex >= 0
+        ? (typeof reportedTemporaryIndex === "number"
+            ? TEMPORARY_RUNTIME_STEPS[reportedTemporaryIndex]?.label || deployment.stage?.replaceAll("_", " ") || "Stage reported"
+            : deployment.stage?.replaceAll("_", " ") || "No stage reported")
+        : (currentIndex >= 0 && currentIndex < NODE_STEPS.length
             ? NODE_STEPS[currentIndex]?.label || deployment.status.replaceAll("_", " ")
             : deployment.status === "failed" || deployment.status === "cleanup_required" || deployment.status === "deleted"
               ? "No stage reported"
@@ -1303,17 +1357,56 @@ export default function DeploymentCenter() {
             ? "Not started — the current report is earlier"
             : "No step-level status has been reported";
     const updateTime = deployment.updatedAt ? formatDate(deployment.updatedAt) : "Not reported";
-    const refreshDescription = autoRefresh && isActive(deployment.status)
-      ? "The deployment page refreshes account state every 15 seconds."
-      : "This panel is showing the latest saved report; automatic refresh is paused or the deployment is no longer active.";
     const eventSource = deployment.deploymentType === "codespaces"
       ? "GitHub Codespaces agent"
       : deployment.deploymentType === "temporary_runtime"
         ? "Temporary runtime callback"
         : "Cloud bootstrap callback and provider lifecycle";
+    const refreshDescription = "Eve refreshes this deployment's account-owned telemetry every 5 seconds while this panel is open.";
+    const stepReport = matchingEvents[0] || null;
+    const eveNarration = issue
+      ? `The deployment service has reported ${blocked ? "a blocker" : "a failure"} at this step. ${latestReport}`
+      : current && deployment.status === "queued"
+        ? "I'm waiting for the connected deployment agent to claim this request. No build or installation activity has been confirmed yet."
+        : current
+          ? `I'm monitoring ${currentStage.toLowerCase()} now. The latest report from ${eventSource} says: ${latestReport}`
+          : complete
+            ? stepReport
+              ? `I found a recorded update for this step: ${stepReport.message}`
+              : "The deployment has moved beyond this step, but no separate event was recorded for it. I can confirm the later reported stage, not reconstruct unrecorded work."
+            : currentIndex >= 0
+              ? `This step has not been reported as started. The latest confirmed stage is ${currentStage}. I'm following that live report rather than marking this step as active.`
+              : `I don't have a confirmed activity report for this step yet. The deployment service currently reports: ${displayStatus(deployment.status)}. ${latestReport}`;
+    const liveConnectionLabel = liveSyncState === "live"
+      ? "LIVE CONNECTION"
+      : liveSyncState === "connecting"
+        ? "CONNECTING"
+        : "RECONNECTING";
 
     return (
       <div className="mx-auto grid w-full max-w-[820px] gap-4">
+        <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 p-4 text-white shadow-sm sm:p-5" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/10 text-white"><Bot size={19}/></span>
+              <div className="min-w-0">
+                <p className="text-[9px] font-extrabold uppercase tracking-[.17em] text-slate-400">Eve Intelligence</p>
+                <p className="mt-1 text-xs font-semibold text-white">{isActive(deployment.status) ? "I'm monitoring this deployment" : issue ? "I've detected a deployment issue" : "I'm reviewing the deployment result"}</p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[9px] font-bold tracking-wide text-slate-200">
+              <span className={"size-1.5 rounded-full " + (liveSyncState === "live" ? "animate-pulse bg-emerald-400" : liveSyncState === "connecting" ? "animate-pulse bg-amber-300" : "bg-amber-400")}/>
+              {liveConnectionLabel}
+            </span>
+          </div>
+          <p className="mt-4 text-[12px] leading-6 text-slate-100">{eveNarration}</p>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[9px] text-slate-400">
+            <span>{liveCheckedAt ? "Last checked " + formatTime(liveCheckedAt) : "Connecting to the deployment status feed…"}</span>
+            <span>Live refresh · every 5 seconds</span>
+          </div>
+          {liveSyncState === "reconnecting" ? <p className="mt-3 text-[10px] leading-5 text-amber-200">The live status request did not complete. I'm keeping the last confirmed report visible and will retry automatically.</p> : null}
+        </section>
+
         <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[9px] font-extrabold uppercase tracking-[.16em] text-slate-500">{providerName} · {deployment.id.slice(0, 12)}</span>
@@ -1380,7 +1473,7 @@ export default function DeploymentCenter() {
           </section>
         ) : null}
 
-        <p className="text-[9px] leading-5 text-slate-400">Eve Intelligence is displaying telemetry stored by Evechain. It does not generate package-installation, compiler or provider activity messages when the agent has not reported them.</p>
+        <p className="text-[9px] leading-5 text-slate-400">Eve's narration is derived from the latest authenticated deployment report. Process output is shown only when the deployment agent has supplied it; the interface does not simulate commands, progress or completed work.</p>
       </div>
     );
   }
@@ -1404,7 +1497,7 @@ export default function DeploymentCenter() {
       <OperationOverlay
         status={selectedRoadmapItem ? "insight" : null}
         title={roadmapInsightTitle}
-        message="Eve is displaying the latest deployment telemetry."
+        message={liveSyncState === "live" ? "I'm connected to the deployment feed and checking for new reports." : liveSyncState === "connecting" ? "I'm connecting to the deployment status feed." : "The live feed is reconnecting; the last confirmed report remains visible."}
         variant="intelligence"
         content={renderRoadmapInsight()}
         onDismiss={() => setSelectedRoadmapItem(null)}
