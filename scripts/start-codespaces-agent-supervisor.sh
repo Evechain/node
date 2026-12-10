@@ -40,13 +40,21 @@ send_heartbeat() {
   local state="$1"
   local message="$2"
   [ -n "${CODESPACE_NAME:-}" ] || return 0
+  local diagnostic_output=""
+  if [ "$state" = "agent_restarting" ]; then
+    diagnostic_output="$(tail -c 8000 "$LOG_FILE" 2>/dev/null || true)"
+  fi
   EVECHAIN_SUPERVISOR_STATE="$state" EVECHAIN_SUPERVISOR_MESSAGE="$message" \
+    EVECHAIN_SUPERVISOR_DIAGNOSTIC="$diagnostic_output" \
     EVECHAIN_SUPERVISOR_APP_URL="$APP_URL" node --input-type=module -e '
       const payload = {
         action: "supervisor",
         codespaceName: process.env.CODESPACE_NAME,
         state: process.env.EVECHAIN_SUPERVISOR_STATE,
-        message: process.env.EVECHAIN_SUPERVISOR_MESSAGE
+        message: process.env.EVECHAIN_SUPERVISOR_MESSAGE,
+        ...(process.env.EVECHAIN_SUPERVISOR_DIAGNOSTIC
+          ? { diagnosticOutput: process.env.EVECHAIN_SUPERVISOR_DIAGNOSTIC }
+          : {})
       };
       try {
         const response = await fetch(
