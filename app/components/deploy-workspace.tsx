@@ -677,8 +677,10 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
         content={preflightContent}
         variant={launchResult ? "intelligence" : "standard"}
         onDismiss={() => {
-          if (launchResult) setLaunchResult(null);
-          else if (launchError) setLaunchError("");
+          if (launchResult) {
+            setLaunchResult(null);
+            setError("");
+          } else if (launchError) setLaunchError("");
           else if (launchResultError) setLaunchResult(current => current ? { ...current, error: "" } : current);
           else if (error) setError("");
         }}
