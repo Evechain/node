@@ -71,14 +71,14 @@ export async function POST(request) {
       ).run();
 
       let row = await env.DB.prepare(
-        "SELECT job_id,account_id,codespace_name,github_user_id,status,stage,message,created_at,updated_at " +
+        "SELECT job_id,account_id,codespace_name,github_user_id,status,stage,message,created_at,updated_at,stage_started_at,deploy_attempts " +
         "FROM evechain_codespaces_node_jobs WHERE codespace_name=? AND status='queued' AND expires_at>? " +
         "ORDER BY created_at ASC LIMIT 1"
       ).bind(name, Date.now()).first();
       const isMonitor = !row;
       if (!row) {
         row = await env.DB.prepare(
-          "SELECT job_id,account_id,codespace_name,github_user_id,status,stage,message,created_at,updated_at " +
+          "SELECT job_id,account_id,codespace_name,github_user_id,status,stage,message,created_at,updated_at,stage_started_at,deploy_attempts " +
           "FROM evechain_codespaces_node_jobs WHERE codespace_name=? AND status='running' " +
           "ORDER BY created_at DESC LIMIT 1"
         ).bind(name).first();
@@ -100,6 +100,9 @@ export async function POST(request) {
             codespaceName: row.codespace_name,
             stage: row.stage,
             message: row.message,
+            stageStartedAt: Number(row.stage_started_at || 0),
+            deployAttempts: Number(row.deploy_attempts || 0),
+            status: row.status,
             monitor: true
           }
         });
@@ -108,9 +111,9 @@ export async function POST(request) {
       const now = Date.now();
       const message = "The selected Codespace and GitHub owner are verified. Preparing the Evechain node build.";
       const claimed = await env.DB.prepare(
-        "UPDATE evechain_codespaces_node_jobs SET status='running',stage='preparing_runtime',message=?,updated_at=? " +
+        "UPDATE evechain_codespaces_node_jobs SET status='running',stage='preparing_runtime',message=?,updated_at=?,stage_started_at=?,agent_last_seen_at=?,deploy_attempts=deploy_attempts+1 " +
         "WHERE job_id=? AND status='queued'"
-      ).bind(message, now, row.job_id).run();
+      ).bind(message, now, now, now, row.job_id).run();
       if (Number(claimed.meta?.changes || 0) !== 1) return json({ agentVerified: true, job: null });
       return json({
         agentVerified: true,
@@ -119,6 +122,9 @@ export async function POST(request) {
           codespaceName: row.codespace_name,
           stage: "preparing_runtime",
           message,
+          stageStartedAt: now,
+          deployAttempts: Number(row.deploy_attempts || 0) + 1,
+          status: "running",
           monitor: false
         }
       });
@@ -147,10 +153,15 @@ export async function POST(request) {
       .slice(0, 500);
     const now = Date.now();
     await env.DB.prepare(
-      "UPDATE evechain_codespaces_node_jobs SET status=?,stage=?,message=?,updated_at=? " +
+      "UPDATE evechain_codespaces_node_jobs SET status=?,stage=?,message=?,updated_at=?,agent_last_seen_at=?, " +
+      "stage_started_at=CASE WHEN stage<>? OR stage_started_at=0 THEN ? ELSE stage_started_at END, " +
+      "deploy_attempts=deploy_attempts + CASE WHEN ?='deployment_retry_wait' THEN 1 ELSE 0 END " +
       "WHERE job_id=? AND status='running'"
-    ).bind(status, stage, message, now, jobId).run();
-    return json({ accepted: true, status, stage, updatedAt: now });
+    ).bind(status, stage, message, now, now, stage, now, stage, jobId).run();
+    const latest = await env.DB.prepare(
+      "SELECT deploy_attempts FROM evechain_codespaces_node_jobs WHERE job_id=? LIMIT 1"
+    ).bind(jobId).first();
+    return json({ accepted: true, status, stage, updatedAt: now, deployAttempts: Number(latest?.deploy_attempts || 0) });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Codespaces agent request failed.";
     return json({ error: message }, error.status || 503);
