@@ -216,6 +216,9 @@ test("Eve diagnoses Codespaces failures from redacted terminal output without re
   assert.match(deploymentAgent, /\[stdout\]/);
   assert.match(lifecycle, /function sanitizeOutput/);
   assert.match(lifecycle, /diagnosticOutput/);
+  assert.match(supervisor, /EVECHAIN_SUPERVISOR_DIAGNOSTIC/);
+  assert.match(supervisor, /\[ "$state" = "agent_restarting" \]/);
+  assert.match(supervisor, /diagnosticOutput: process\.env\.EVECHAIN_SUPERVISOR_DIAGNOSTIC/);
   assert.match(agentRoute, /function sanitizeDiagnostic/);
   assert.match(agentRoute, /diagnostic_output=CASE/);
   assert.match(agentRoute, /codespaces-deployment-agent/);
