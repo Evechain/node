@@ -1336,9 +1336,15 @@ export default function DeploymentCenter() {
         (currentIndex >= 0 && latestEvent.type === NODE_STEPS[currentIndex]?.id))
       ? latestEvent
       : null;
-    const currentReport = deployment.deploymentType
-      ? (deployment.message || (issue ? deployment.errorMessage : "") || "")
-      : (deployment.errorMessage || liveVpsEvent?.message || "");
+    const reportUpdatedAt = new Date(deployment.updatedAt || "").getTime();
+    const reportIsFresh = Number.isFinite(reportUpdatedAt) &&
+      Date.now() - reportUpdatedAt >= 0 &&
+      Date.now() - reportUpdatedAt <= 90_000;
+    const currentReport = reportIsFresh
+      ? deployment.deploymentType
+        ? (deployment.message || (issue ? deployment.errorMessage : "") || "")
+        : (deployment.errorMessage || liveVpsEvent?.message || "")
+      : "";
     const eventSource = deployment.deploymentType === "codespaces"
       ? "the Codespaces agent"
       : deployment.deploymentType === "temporary_runtime"
@@ -1360,7 +1366,7 @@ export default function DeploymentCenter() {
               : `There is no live work being reported for this step. The deployment service currently reports: ${displayStatus(deployment.status)}.`;
 
     const liveConnectionLabel = liveSyncState === "live"
-      ? "LIVE"
+      ? "FEED LIVE"
       : liveSyncState === "connecting"
         ? "CONNECTING"
         : "RECONNECTING";
