@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+
+BASE_DIR="$HOME/.local/share/evechain-node"
+CORE_DIR="$BASE_DIR/core"
+AGENT_DIR="$BASE_DIR/agent"
+DATA_DIR="$BASE_DIR/data"
+BETA_DIR="$BASE_DIR/beta"
+LOG_DIR="$BASE_DIR/logs"
+BOOTSTRAP_LOG="$LOG_DIR/bootstrap.log"
+NODE_API_PORT="${EVECHAIN_NODE_API_PORT:-8081}"
+
+mkdir -p "$BASE_DIR" "$LOG_DIR" "$DATA_DIR"
+exec > >(tee -a "$BOOTSTRAP_LOG") 2>&1
+
+log() { printf '[Evechain Daytona] %s\n' "$*"; }
+
+post_status() {
+  local status="$1" stage="$2" message="$3"
+  [ -n "${EVECHAIN_BOOTSTRAP_CALLBACK_URL:-}" ] || return 0
+  [ -n "${EVECHAIN_BOOTSTRAP_TOKEN:-}" ] || return 0
+  local payload
+  payload="$(python3 -c 'import json,sys; print(json.dumps({"status":sys.argv[1],"stage":sys.argv[2],"message":sys.argv[3]}))' "$status" "$stage" "$message")"
+  curl --silent --show-error --fail --max-time 12 --retry 2 --retry-all-errors \
+    -X POST "$EVECHAIN_BOOTSTRAP_CALLBACK_URL" \
+    -H "Authorization: Bearer $EVECHAIN_BOOTSTRAP_TOKEN" \
+    -H "Content-Type: application/json" \
+    --data-binary "$payload" || log "Could not post deployment status '$stage'; the runtime will continue."
+}
+
+fail() {
+  local message="$1"
+  log "ERROR: $message"
+  post_status failed bootstrap_failed "$message" || true
+  exit 1
+}
+
+post_status running preparing_runtime "Daytona accepted the Evechain node process. Preparing the Linux runtime and build dependencies."
+log "Preparing an Evechain Core build in the selected Daytona Linux sandbox."
+
+if ! command -v curl >/dev/null 2>&1; then fail "curl is not installed in this Daytona image."; fi
+if ! command -v git >/dev/null 2>&1; then fail "Git is not installed in this Daytona image."; fi
+if ! command -v python3 >/dev/null 2>&1; then fail "Python 3 is required for safe bootstrap status and network configuration."; fi
+
+PRIV=()
+if [ "$(id -u)" -ne 0 ]; then
+  if command -v sudo >/dev/null 2>&1; then PRIV=(sudo -n); fi
+fi
+
+install_packages() {
+  if ! command -v apt-get >/dev/null 2>&1; then
+    log "No apt package manager is available; using the preinstalled sandbox toolchain."
+    return 0
+  fi
+  if [ "$(id -u)" -ne 0 ] && [ "${#PRIV[@]}" -eq 0 ]; then
+    log "No passwordless sudo is available. Evechain will use preinstalled build dependencies."
+    return 0
+  fi
+  "${PRIV[@]}" apt-get update -y
+  "${PRIV[@]}" apt-get install -y --no-install-recommends \
+    ca-certificates curl git build-essential pkg-config libssl-dev libclang-dev \
+    cmake protobuf-compiler python3
+}
+
+NODE_MAJOR=0
+if command -v node >/dev/null 2>&1; then NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"; fi
+if [ "$NODE_MAJOR" -lt 22 ] && command -v apt-get >/dev/null 2>&1 &&
+   { [ "$(id -u)" -eq 0 ] || [ "${#PRIV[@]}" -gt 0 ]; }; then
+  log "Installing Node.js 22."
+  curl --proto '=https' --tlsv1.2 -fsSL https://deb.nodesource.com/setup_22.x -o /tmp/evechain-nodesource.sh
+  "${PRIV[@]}" bash /tmp/evechain-nodesource.sh
+  "${PRIV[@]}" apt-get install -y nodejs
+fi
+command -v node >/dev/null 2>&1 || fail "This Daytona sandbox does not include Node.js and could not install it."
+NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
+[ "$NODE_MAJOR" -ge 22 ] || fail "Evechain requires Node.js 22 or later; this sandbox is running Node.js $NODE_MAJOR."
+
+if ! command -v cargo >/dev/null 2>&1; then
+  log "Installing the Rust stable toolchain."
+  curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o /tmp/evechain-rustup.sh
+  sh /tmp/evechain-rustup.sh -y --profile minimal --default-toolchain stable
+  [ ! -f "$HOME/.cargo/env" ] || source "$HOME/.cargo/env"
+fi
+[ ! -f "$HOME/.cargo/env" ] || source "$HOME/.cargo/env"
+command -v cargo >/dev/null 2>&1 || fail "Rust/Cargo installation did not complete."
+
+install_packages
+post_status running fetching_sources "Fetching the pinned Evechain Core and Node Console source revisions."
+
+CORE_COMMIT="${EVECHAIN_CORE_COMMIT:-}"
+AGENT_COMMIT="${EVECHAIN_NODE_AGENT_COMMIT:-}"
+[[ "$CORE_COMMIT" =~ ^[a-f0-9]{40}$ ]] || fail "The server-side Evechain Core commit pin is invalid."
+[[ "$AGENT_COMMIT" =~ ^[a-f0-9]{40}$ ]] || fail "The server-side Node Agent commit pin is invalid."
+
+if [ ! -d "$CORE_DIR/.git" ]; then
+  git clone --filter=blob:none https://github.com/Evechain/core.git "$CORE_DIR"
+fi
+git -C "$CORE_DIR" fetch --depth 1 origin "$CORE_COMMIT"
+git -C "$CORE_DIR" checkout --detach "$CORE_COMMIT"
+
+if [ ! -d "$AGENT_DIR/.git" ]; then
+  git clone --filter=blob:none https://github.com/Evechain/node.git "$AGENT_DIR"
+fi
+git -C "$AGENT_DIR" fetch --depth 1 origin "$AGENT_COMMIT"
+git -C "$AGENT_DIR" checkout --detach "$AGENT_COMMIT"
+
+post_status running building_core "Compiling the pinned Evechain Core release binary inside the selected temporary runtime."
+export PATH="$HOME/.cargo/bin:$PATH"
+export CARGO_BUILD_JOBS="${EVECHAIN_CARGO_BUILD_JOBS:-1}"
+EVECHAIN_CORE_PATH="$CORE_DIR" node "$AGENT_DIR/scripts/build-core.mjs"
+
+if [ -z "${EVECHAIN_BETA_NETWORK_ID:-}" ] ||
+   [ -z "${EVECHAIN_BETA_GENESIS_URL:-}" ] ||
+   ! [[ "${EVECHAIN_BETA_GENESIS_COMMITMENT:-}" =~ ^[a-fA-F0-9]{64}$ ]] ||
+   [ -z "${EVECHAIN_BETA_BOOTSTRAP_PEERS:-}" ]; then
+  post_status blocked beta_trust_not_configured "Core compiled successfully. Node creation is waiting for Evechain's canonical Beta network ID, independently pinned genesis commitment and approved bootstrap peers. The temporary runtime is ready, but no untrusted or invented network configuration was used."
+  log "Core build completed. Beta activation remains blocked until the canonical network trust package is configured."
+  exit 0
+fi
+
+post_status running verifying_beta_network "Downloading and verifying the canonical Beta genesis and approved bootstrap peers."
+mkdir -p "$BETA_DIR"
+GENESIS_FILE="$BETA_DIR/genesis.json"
+PEERS_FILE="$BETA_DIR/bootstrap-peers.json"
+curl --proto '=https' --tlsv1.2 -fsSL --retry 3 --max-time 90 "$EVECHAIN_BETA_GENESIS_URL" -o "$GENESIS_FILE"
+printf '%s' "$EVECHAIN_BETA_BOOTSTRAP_PEERS" | python3 -c '
+import json,sys
+try:
+  peers=json.load(sys.stdin)
+except Exception:
+  raise SystemExit("The pinned Beta bootstrap peer setting is not valid JSON.")
+if not isinstance(peers,list) or len(set(peers)) < 2 or any(not isinstance(x,str) or not x.startswith("/") for x in peers):
+  raise SystemExit("The pinned Beta bootstrap peer setting must contain at least two valid peer multiaddresses.")
+print(json.dumps(peers,separators=(",",":")))
+' > "$PEERS_FILE" || fail "The server-side Beta bootstrap peer package is invalid."
+chmod 0600 "$GENESIS_FILE" "$PEERS_FILE"
+
+export EVECHAIN_CORE_PATH="$CORE_DIR"
+export EVECHAIN_NODE_DATA_DIR="$DATA_DIR"
+export EVECHAIN_BETA_GENESIS_FILE="$GENESIS_FILE"
+export EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE="$PEERS_FILE"
+export EVECHAIN_NODE_PUBLIC_HOST="$EVECHAIN_NODE_PUBLIC_HOST"
+export EVECHAIN_NODE_PUBLIC_API_URL="$EVECHAIN_NODE_PUBLIC_API_URL"
+export EVECHAIN_NODE_API_PORT="$NODE_API_PORT"
+export EVECHAIN_NODE_P2P_PORT=9000
+export EVECHAIN_NODE_API_LISTEN_HOST=0.0.0.0
+export EVECHAIN_NODE_DISABLE_ADVERTISED_P2P=true
+
+post_status running creating_node_identity "Core is verifying the canonical Beta package and creating a non-signing node identity."
+node "$AGENT_DIR/scripts/bootstrap-beta-node.mjs" | tee "$LOG_DIR/node-bootstrap.json"
+
+HEALTHY=0
+for attempt in $(seq 1 60); do
+  if curl --silent --fail --max-time 2 "http://127.0.0.1:$NODE_API_PORT/healthz" >/dev/null 2>&1; then
+    HEALTHY=1
+    break
+  fi
+  sleep 2
+done
+[ "$HEALTHY" -eq 1 ] || fail "The Core node process was created, but its local API health check did not pass."
+
+post_status ready node_running "The Evechain Core node is running in this Daytona sandbox and its API health check passed. Daytona temporary compute can pause or stop, and inbound public P2P is not guaranteed; upgrade to a public VPS for reliable peer reachability."
+log "The Core node is running. Daytona may pause or stop this sandbox according to its lifecycle policy."
