@@ -141,16 +141,29 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
       }
       setProviders(Array.isArray(providerData.providers) ? providerData.providers : []);
       let nextDeployments: Deployment[] = deploymentResponse.ok && Array.isArray(deploymentData.deployments) ? deploymentData.deployments : [];
-      if (nextDeployments.some(item => item.provider === "kaggle" && ["queued", "running", "ready"].includes(item.status))) {
+      const activeTemporaryProviders = new Set(
+        nextDeployments
+          .filter(item => ["queued", "running", "ready"].includes(item.status))
+          .map(item => item.provider)
+      );
+      const runtimeStatusChecks = [
+        ...(activeTemporaryProviders.has("daytona")
+          ? [fetch("/api/providers/daytona/node", { cache: "no-store", headers: { accept: "application/json" } })]
+          : []),
+        ...(activeTemporaryProviders.has("kaggle")
+          ? [fetch("/api/providers/kaggle/node", { cache: "no-store", headers: { accept: "application/json" } })]
+          : [])
+      ];
+      if (runtimeStatusChecks.length) {
         try {
-          await fetch("/api/providers/kaggle/node", { cache: "no-store", headers: { accept: "application/json" } });
+          await Promise.all(runtimeStatusChecks);
           const refreshedResponse = await fetch("/api/deployments?limit=50", { cache: "no-store", headers: { accept: "application/json" } });
           const refreshedData = await refreshedResponse.json().catch(() => ({}));
           if (refreshedResponse.ok && Array.isArray(refreshedData.deployments)) {
             nextDeployments = refreshedData.deployments;
           }
         } catch {
-          // Keep the last known deployment status visible when Kaggle cannot be reached.
+          // Keep the last known deployment status visible when a temporary provider cannot be reached.
         }
       }
       setDeployments(nextDeployments);
