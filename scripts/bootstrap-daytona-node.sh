@@ -72,9 +72,25 @@ if [ "$NODE_MAJOR" -lt 22 ] && command -v apt-get >/dev/null 2>&1 &&
   "${PRIV[@]}" bash /tmp/evechain-nodesource.sh
   "${PRIV[@]}" apt-get install -y nodejs
 fi
-command -v node >/dev/null 2>&1 || fail "This Daytona sandbox does not include Node.js and could not install it."
+if [ "$NODE_MAJOR" -lt 22 ]; then
+  log "Installing a user-local Node.js 22 runtime because this sandbox cannot use system packages."
+  case "$(uname -m)" in
+    x86_64|amd64) NODE_ARCH=x64 ;;
+    aarch64|arm64) NODE_ARCH=arm64 ;;
+    *) fail "This temporary runtime architecture is not supported for the Node.js 22 fallback." ;;
+  esac
+  NODE_VERSION="$(curl --proto '=https' --tlsv1.2 -fsSL --retry 3 https://nodejs.org/dist/index.json | python3 -c 'import json,sys; rows=json.load(sys.stdin); print(next((row["version"] for row in rows if row["version"].startswith("v22.") and "linux-" + sys.argv[1] in row.get("files", [])), ""))' "$NODE_ARCH")"
+  [ -n "$NODE_VERSION" ] || fail "Node.js 22 could not be resolved for this temporary runtime."
+  NODE_ARCHIVE="node-$NODE_VERSION-linux-$NODE_ARCH.tar.xz"
+  curl --proto '=https' --tlsv1.2 -fsSL --retry 3 "https://nodejs.org/dist/$NODE_VERSION/$NODE_ARCHIVE" -o "/tmp/$NODE_ARCHIVE"
+  mkdir -p "$BASE_DIR/nodejs"
+  tar -xJf "/tmp/$NODE_ARCHIVE" -C "$BASE_DIR/nodejs" --strip-components=1
+  export PATH="$BASE_DIR/nodejs/bin:$PATH"
+  NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
+fi
+command -v node >/dev/null 2>&1 || fail "This temporary runtime does not include Node.js and could not install a user-local runtime."
 NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
-[ "$NODE_MAJOR" -ge 22 ] || fail "Evechain requires Node.js 22 or later; this sandbox is running Node.js $NODE_MAJOR."
+[ "$NODE_MAJOR" -ge 22 ] || fail "Evechain requires Node.js 22 or later; this runtime is running Node.js $NODE_MAJOR."
 
 if ! command -v cargo >/dev/null 2>&1; then
   log "Installing the Rust stable toolchain."
