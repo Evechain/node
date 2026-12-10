@@ -70,8 +70,8 @@ test("Kaggle respects its single batch CPU session and waits before retrying", a
   assert.match(provider, /const capacity = await listKaggleActiveSessions/);
   assert.ok(provider.includes("KernelsApiService/SaveKernel"));
   assert.ok(providerCore.includes('"listActiveSessions"'));
-  assert.match(provider, /manageSessionsUrl: "https:\/\/www\\.kaggle\\.com\/code"/);
-  assert.match(route, /manageSessionsUrl: row\\.provider === "kaggle"/);
+  assert.ok(provider.includes('manageSessionsUrl: "https://www.kaggle.com/code"'));
+  assert.ok(route.includes('manageSessionsUrl: row.provider === "kaggle"'));
   assert.match(route, /stage='kaggle_compute_quota'/);
   assert.match(route, /listActiveSessions/);
   assert.match(route, /activeSessions\[0\]\.title/);
