@@ -1299,99 +1299,89 @@ export default function DeploymentCenter() {
 
   function renderRoadmapInsight() {
     if (!selectedRoadmapDeployment || !selectedRoadmapStep) {
-      return <p className="text-xs leading-6 text-slate-600">This deployment is no longer in the loaded account history. Refresh the deployment list to retrieve its latest state.</p>;
+      return (
+        <div className="rounded-2xl border border-slate-800 bg-slate-950 p-5 text-sm leading-6 text-slate-200" aria-live="polite">
+          Eve cannot retrieve this deployment's current status. Refresh the deployment list to reconnect.
+        </div>
+      );
     }
 
     const deployment = selectedRoadmapDeployment;
-    const step = selectedRoadmapStep;
-    const selectedIndex = selectedRoadmapSteps.findIndex(item => item.id === step.id);
+    const selectedIndex = selectedRoadmapSteps.findIndex(item => item.id === selectedRoadmapStep.id);
     const currentIndex = roadmapIndexFor(deployment);
-    const complete = deployment.status === "ready" || (currentIndex >= 0 && currentIndex > selectedIndex);
     const current = currentIndex === selectedIndex && isActive(deployment.status);
     const failed = isFailed(deployment.status);
     const blocked = isBlocked(deployment.status);
     const issue = (failed || blocked) && currentIndex === selectedIndex;
-    const providerName = connectedProviders.find(item => item.id === deployment.provider)?.name ||
-      (deployment.provider === "github-codespaces" ? "GitHub Codespaces" :
-        deployment.provider === "daytona" ? "Daytona" :
-          deployment.provider === "kaggle" ? "Kaggle Compute" :
-            deployment.provider.replaceAll("-", " ").replace(/\b\w/g, letter => letter.toUpperCase()));
+
     const events = [...(deployment.events || [])].sort((left, right) =>
       new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()
     );
     const latestEvent = events[0] || null;
-    const latestReport = deployment.errorMessage || deployment.message || latestEvent?.message ||
-      "The deployment service has not sent a status message yet.";
-    const reportedTemporaryIndex = deployment.deploymentType === "temporary_runtime"
-      ? TEMPORARY_RUNTIME_STAGE_INDEX[deployment.stage || ""]
-      : undefined;
+
     const currentStage = deployment.deploymentType === "codespaces"
-      ? (deployment.stage ? codespacesStageLabel(deployment.stage) : "No stage reported")
+      ? (deployment.stage ? codespacesStageLabel(deployment.stage) : "Waiting for a stage report")
       : deployment.deploymentType === "temporary_runtime"
-        ? (typeof reportedTemporaryIndex === "number"
-            ? TEMPORARY_RUNTIME_STEPS[reportedTemporaryIndex]?.label || deployment.stage?.replaceAll("_", " ") || "Stage reported"
-            : deployment.stage?.replaceAll("_", " ") || "No stage reported")
+        ? (deployment.stage
+            ? deployment.stage.replaceAll("_", " ").replace(/\\b\\w/g, letter => letter.toUpperCase())
+            : "Waiting for a stage report")
         : (currentIndex >= 0 && currentIndex < NODE_STEPS.length
-            ? NODE_STEPS[currentIndex]?.label || deployment.status.replaceAll("_", " ")
-            : deployment.status === "failed" || deployment.status === "cleanup_required" || deployment.status === "deleted"
-              ? "No stage reported"
+            ? NODE_STEPS[currentIndex].label
+            : deployment.status === "ready"
+              ? "Node is live"
               : displayStatus(deployment.status));
-    const matchingEvents = events.filter(event => {
-      if (deployment.deploymentType === "codespaces") return Boolean(step.stages?.includes(event.type));
-      if (deployment.deploymentType === "temporary_runtime") {
-        return TEMPORARY_RUNTIME_STAGE_INDEX[event.type] === selectedIndex;
-      }
-      return event.type === step.id;
-    });
-    const freshCodespacesOutput = deployment.deploymentType === "codespaces" &&
-      current &&
-      Boolean(deployment.diagnosticOutput) &&
-      Number(deployment.diagnosticUpdatedAt || 0) >= Number(deployment.stageStartedAt || 0);
-    const stepState = issue
-      ? (blocked ? "Blocked by the deployment service" : "Deployment reported a failure")
-      : complete
-        ? (deployment.status === "ready" ? "Deployment service reports ready" : "Passed — a later stage has been reported")
-        : current
-          ? (deployment.status === "queued" ? "Queued" : "Current reported stage")
-          : currentIndex >= 0 && selectedIndex > currentIndex
-            ? "Not started — the current report is earlier"
-            : "No step-level status has been reported";
-    const updateTime = deployment.updatedAt ? formatDate(deployment.updatedAt) : "Not reported";
+
+    const liveVpsEvent = !deployment.deploymentType && latestEvent &&
+      (latestEvent.type === deployment.status ||
+        (currentIndex >= 0 && latestEvent.type === NODE_STEPS[currentIndex]?.id))
+      ? latestEvent
+      : null;
+    const currentReport = deployment.deploymentType
+      ? (deployment.message || (issue ? deployment.errorMessage : "") || "")
+      : (deployment.errorMessage || liveVpsEvent?.message || "");
     const eventSource = deployment.deploymentType === "codespaces"
-      ? "GitHub Codespaces agent"
+      ? "the Codespaces agent"
       : deployment.deploymentType === "temporary_runtime"
-        ? "Temporary runtime callback"
-        : "Cloud bootstrap callback and provider lifecycle";
-    const refreshDescription = "Eve refreshes this deployment's account-owned telemetry every 5 seconds while this panel is open.";
-    const stepReport = matchingEvents[0] || null;
+        ? "the runtime provider"
+        : "the node bootstrap service";
+
     const eveNarration = issue
-      ? `The deployment service has reported ${blocked ? "a blocker" : "a failure"} at this step. ${latestReport}`
+      ? `I've received a live failure report for this step. ${currentReport || "The deployment service has marked this operation as " + deployment.status + ". I'm not treating it as complete."}`
       : current && deployment.status === "queued"
-        ? "I'm waiting for the connected deployment agent to claim this request. No build or installation activity has been confirmed yet."
+        ? "I'm waiting for the connected deployment agent to accept this request. No build, installation or server activity has been confirmed yet."
         : current
-          ? `I'm monitoring ${currentStage.toLowerCase()} now. The latest report from ${eventSource} says: ${latestReport}`
-          : complete
-            ? stepReport
-              ? `I found a recorded update for this step: ${stepReport.message}`
-              : "The deployment has moved beyond this step, but no separate event was recorded for it. I can confirm the later reported stage, not reconstruct unrecorded work."
-            : currentIndex >= 0
-              ? `This step has not been reported as started. The latest confirmed stage is ${currentStage}. I'm following that live report rather than marking this step as active.`
-              : `I don't have a confirmed activity report for this step yet. The deployment service currently reports: ${displayStatus(deployment.status)}. ${latestReport}`;
+          ? currentReport
+            ? `I'm monitoring ${currentStage.toLowerCase()}. ${eventSource} just reported: ${currentReport}`
+            : `I'm watching ${currentStage.toLowerCase()}. The deployment is still at this stage, but I haven't received a new activity message yet. I'll update this view when the service reports one.`
+          : currentIndex > selectedIndex
+            ? `This step is no longer active. The current deployment report is at ${currentStage.toLowerCase()}. I'm showing the current state only, not replaying earlier step snapshots.`
+            : isActive(deployment.status)
+              ? `I'm following the live deployment state. The current confirmed stage is ${currentStage.toLowerCase()}; this selected step has not been reported as active.`
+              : `There is no live work being reported for this step. The deployment service currently reports: ${displayStatus(deployment.status)}.`;
+
     const liveConnectionLabel = liveSyncState === "live"
-      ? "LIVE CONNECTION"
+      ? "LIVE"
       : liveSyncState === "connecting"
         ? "CONNECTING"
         : "RECONNECTING";
 
+    const diagnosticAge = Date.now() - Number(deployment.diagnosticUpdatedAt || 0);
+    const freshCodespacesOutput = deployment.deploymentType === "codespaces" &&
+      current &&
+      Boolean(deployment.diagnosticOutput) &&
+      Number(deployment.diagnosticUpdatedAt || 0) >= Number(deployment.stageStartedAt || 0) &&
+      diagnosticAge >= 0 &&
+      diagnosticAge <= 45_000;
+
     return (
-      <div className="mx-auto grid w-full max-w-[820px] gap-4">
+      <div className="mx-auto w-full max-w-[820px]">
         <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 p-4 text-white shadow-sm sm:p-5" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/10 text-white"><Bot size={19}/></span>
               <div className="min-w-0">
                 <p className="text-[9px] font-extrabold uppercase tracking-[.17em] text-slate-400">Eve Intelligence</p>
-                <p className="mt-1 text-xs font-semibold text-white">{isActive(deployment.status) ? "I'm monitoring this deployment" : issue ? "I've detected a deployment issue" : "I'm reviewing the deployment result"}</p>
+                <p className="mt-1 text-xs font-semibold text-white">{issue ? "I'm investigating a reported issue" : current ? "I'm monitoring this deployment" : "I'm watching the deployment status"}</p>
               </div>
             </div>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[9px] font-bold tracking-wide text-slate-200">
@@ -1399,81 +1389,28 @@ export default function DeploymentCenter() {
               {liveConnectionLabel}
             </span>
           </div>
-          <p className="mt-4 text-[12px] leading-6 text-slate-100">{eveNarration}</p>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[9px] text-slate-400">
-            <span>{liveCheckedAt ? "Last checked " + formatTime(liveCheckedAt) : "Connecting to the deployment status feed…"}</span>
-            <span>Live refresh · every 5 seconds</span>
-          </div>
-          {liveSyncState === "reconnecting" ? <p className="mt-3 text-[10px] leading-5 text-amber-200">The live status request did not complete. I'm keeping the last confirmed report visible and will retry automatically.</p> : null}
-        </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[9px] font-extrabold uppercase tracking-[.16em] text-slate-500">{providerName} · {deployment.id.slice(0, 12)}</span>
-            <span className={"rounded-full border px-2.5 py-1 text-[9px] font-bold " + (issue ? "border-rose-200 bg-rose-50 text-rose-800" : complete ? "border-emerald-200 bg-emerald-50 text-emerald-800" : current ? "border-blue-200 bg-blue-50 text-blue-800" : "border-slate-200 bg-slate-50 text-slate-600")}>{stepState}</span>
-          </div>
-          <h3 className="mt-3 text-base font-semibold tracking-tight text-slate-950 dark:text-white">{step.label}</h3>
-          <p className="mt-1 text-[11px] leading-5 text-slate-500">{step.description}</p>
-          <p className="mt-3 text-[9px] leading-5 text-slate-400">This is the planned purpose of the step, not a live activity claim. Live details below come from deployment reports.</p>
-        </section>
+          <p className="mt-5 text-[13px] leading-7 text-slate-100">{eveNarration}</p>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-[10px] font-bold uppercase tracking-[.13em] text-slate-500">Latest deployment telemetry</h3>
-            <span className="text-[9px] tabular-nums text-slate-400">{updateTime}</span>
-          </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950">
-              <p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Reported stage</p>
-              <p className="mt-1 text-[11px] font-semibold text-slate-900 dark:text-slate-100">{currentStage}</p>
-              <p className="mt-1 text-[9px] text-slate-500">{deployment.stage || deployment.status}</p>
+          {freshCodespacesOutput ? (
+            <div className="mt-5 border-t border-white/10 pt-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[9px] font-bold uppercase tracking-[.13em] text-slate-400">Live process output</p>
+                <span className="text-[9px] text-slate-500">{formatTime(new Date(Number(deployment.diagnosticUpdatedAt)).toISOString())}</span>
+              </div>
+              <pre className="mt-3 max-h-[34dvh] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-black/50 p-3 font-mono text-[10px] leading-5 text-slate-200">{deployment.diagnosticOutput}</pre>
             </div>
-            <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950">
-              <p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Deployment status</p>
-              <p className="mt-1 text-[11px] font-semibold text-slate-900 dark:text-slate-100">{displayStatus(deployment.status)}</p>
-              <p className="mt-1 text-[9px] text-slate-500">{refreshDescription}</p>
-            </div>
-          </div>
-          <div className="mt-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
-            <p className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400">Latest report from {eventSource}</p>
-            <p className="mt-1 whitespace-pre-wrap break-words text-[11px] leading-6 text-slate-700 dark:text-slate-200">{latestReport}</p>
+          ) : null}
+
+          {liveSyncState === "reconnecting" ? (
+            <p className="mt-4 rounded-xl border border-amber-300/20 bg-amber-300/10 px-3 py-2 text-[10px] leading-5 text-amber-100">The live status feed is reconnecting. I'm keeping the last confirmed state visible and will retry automatically.</p>
+          ) : null}
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[9px] text-slate-400">
+            <span>{liveCheckedAt ? "Status checked " + formatTime(liveCheckedAt) : "Connecting to the live status feed…"}</span>
+            <span>{current ? "Monitoring current step" : "Current state only"} · 5-second refresh</span>
           </div>
         </section>
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-[10px] font-bold uppercase tracking-[.13em] text-slate-500">Reports for this roadmap step</h3>
-            <span className="text-[9px] tabular-nums text-slate-400">{matchingEvents.length} recorded</span>
-          </div>
-          {matchingEvents.length ? (
-            <ol className="mt-3 space-y-3">
-              {matchingEvents.map((event, index) => (
-                <li key={event.type + "-" + event.createdAt + "-" + index} className="flex gap-3">
-                  <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-blue-500"/>
-                  <div className="min-w-0">
-                    <p className="whitespace-pre-wrap break-words text-[11px] leading-5 text-slate-700 dark:text-slate-200">{event.message}</p>
-                    <p className="mt-1 text-[9px] text-slate-400">{event.type.replaceAll("_", " ")} · {formatDate(event.createdAt)}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="mt-3 rounded-xl bg-slate-50 px-3 py-3 text-[11px] leading-5 text-slate-500 dark:bg-slate-950">No separate event has been recorded for this exact roadmap step. Eve will not infer progress from the step description.</p>
-          )}
-        </section>
-
-        {freshCodespacesOutput ? (
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="text-[10px] font-bold uppercase tracking-[.13em] text-slate-500">Recent process output · sanitized</h3>
-              <span className="text-[9px] text-slate-400">{deployment.diagnosticSource || "Codespaces process"} · {deployment.diagnosticUpdatedAt ? formatDate(new Date(deployment.diagnosticUpdatedAt).toISOString()) : "just received"}</span>
-            </div>
-            <pre className="mt-3 max-h-[32dvh] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-slate-950 p-3 font-mono text-[10px] leading-5 text-slate-200">{deployment.diagnosticOutput}</pre>
-            <p className="mt-2 text-[9px] leading-5 text-slate-400">The agent sends a recent tail of captured stdout/stderr with its authenticated heartbeat. It may include output from earlier steps in this same attempt. Secrets are redacted before storage.</p>
-          </section>
-        ) : null}
-
-        <p className="text-[9px] leading-5 text-slate-400">Eve's narration is derived from the latest authenticated deployment report. Process output is shown only when the deployment agent has supplied it; the interface does not simulate commands, progress or completed work.</p>
       </div>
     );
   }
