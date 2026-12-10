@@ -37,7 +37,7 @@ test("Codespaces installs only the Evechain runtime controller before the user d
   assert.match(devcontainer.postCreateCommand, /\|\| echo/);
   assert.match(lifecycle, /setup_failed/);
   assert.match(lifecycle, /Last output/);
-  assert.match(lifecycle, /response\.status === 409/);
+  assert.match(lifecycle, /response\.status !== 409/);
   assert.match(devcontainer.postCreateCommand, /git pull --ff-only origin main/);
   assert.match(devcontainer.postStartCommand, /git pull --ff-only origin main/);
   assert.match(devcontainer.postAttachCommand, /git pull --ff-only origin main/);
