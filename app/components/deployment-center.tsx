@@ -225,7 +225,7 @@ function codespacesStageLabel(stage: string) {
     launch_failed: "Build runner could not be started",
     deployment_failed: "Deployment failed"
   };
-  return labels[stage] || String(stage || "working").replaceAll("_", " ").replace(/\\b\\w/g, letter => letter.toUpperCase());
+  return labels[stage] || String(stage || "working").replaceAll("_", " ").replace(/\b\w/g, letter => letter.toUpperCase());
 }
 
 const CODESPACES_ROADMAP = [
@@ -614,6 +614,7 @@ export default function DeploymentCenter() {
     const active = isActive(deployment.status);
     const blocked = isBlocked(deployment.status);
     const failed = isFailed(deployment.status);
+    const live = deployment.status === "ready";
     const roadmapIndex = codespacesRoadmapIndex(deployment.stage || "");
     const activeRoadmapIndex = live ? -1 : roadmapIndex >= 0 ? roadmapIndex : active ? 0 : -1;
     const completedRoadmapCount = live ? CODESPACES_ROADMAP.length : Math.max(0, activeRoadmapIndex);
