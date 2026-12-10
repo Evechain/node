@@ -47,6 +47,21 @@ function timeoutFor(stage) {
   return STAGE_TIMEOUTS[stage] || DEFAULT_STAGE_TIMEOUT_MS;
 }
 
+function summarizeOutput(value) {
+  return String(value || "")
+    .replace(/gh[pousr]_[A-Za-z0-9_]{16,}/g, "[redacted GitHub token]")
+    .replace(/github_pat_[A-Za-z0-9_]{16,}/g, "[redacted GitHub token]")
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
+    .replace(/(EVECHAIN_[A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD)[^=\s]*=)[^\s]+/gi, "$1[redacted]")
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean)
+    .slice(-6)
+    .join(" | ")
+    .replace(/\s+/g, " ")
+    .slice(-260);
+}
+
 function signalProcessTree(child, signal) {
   if (!child?.pid) return;
   try {
@@ -75,8 +90,16 @@ async function runDeploymentAttempt(job) {
     cwd: sourceRoot + "/..",
     env: { ...process.env, EVECHAIN_CODESPACES_JOB_ID: job.id },
     detached: process.platform !== "win32",
-    stdio: "inherit"
+    stdio: ["ignore", "pipe", "pipe"]
   });
+  let outputTail = "";
+  const capture = (stream, chunk) => {
+    const value = chunk.toString();
+    outputTail = (outputTail + value).slice(-12_000);
+    (stream === "stderr" ? process.stderr : process.stdout).write(value);
+  };
+  child.stdout?.on("data", chunk => capture("stdout", chunk));
+  child.stderr?.on("data", chunk => capture("stderr", chunk));
   const exitPromise = new Promise(resolve => {
     child.once("error", error => resolve({ code: 1, error }));
     child.once("exit", (code, signal) => resolve({ code: code ?? 1, signal }));
@@ -124,7 +147,7 @@ async function runDeploymentAttempt(job) {
   const exit = await exitPromise;
   stopped = true;
   await watcher;
-  return { ...exit, cancelled, timedOut, timeoutMessage };
+  return { ...exit, cancelled, timedOut, timeoutMessage, output: outputTail };
 }
 
 async function deploy(job) {
@@ -138,9 +161,13 @@ async function deploy(job) {
       return;
     }
 
-    const reason = result.timedOut
+    const baseReason = result.timedOut
       ? result.timeoutMessage
       : result.error?.message || "The deployment command exited with code " + result.code + ".";
+    const diagnostic = summarizeOutput(result.output);
+    const reason = (diagnostic
+      ? baseReason.slice(0, 170) + " Last Codespaces output: " + diagnostic
+      : baseReason).slice(0, 460);
     if (attempt >= MAX_DEPLOY_ATTEMPTS) {
       await update(
         job.id, "failed", result.timedOut ? "deployment_timeout" : "deployment_attempts_exhausted",
