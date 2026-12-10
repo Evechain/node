@@ -53,6 +53,8 @@ type Deployment = {
   plan?: string | null;
   stage?: string;
   message?: string;
+  codespaceName?: string | null;
+  providerResourceId?: string | null;
   publicIpv4?: string | null;
   createdAt?: string;
   updatedAt?: string;
@@ -92,6 +94,34 @@ function timeLabel(value?: string | number | null) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function isDeploymentInProgress(item: Deployment) {
+  return new Set([
+    "queued",
+    "running",
+    "creating_server",
+    "server_created",
+    "bootstrapping_os",
+    "installing_dependencies",
+    "building_core",
+    "installing_node_agent",
+    "verifying_beta_network",
+    "creating_node_identity",
+    "waiting_for_beta_trust",
+    "waiting_for_sync",
+    "starting_codespace",
+    "waiting_for_agent",
+    "preparing_runtime",
+    "notebook_submitted",
+    "notebook_running"
+  ]).has(String(item.status || "").toLowerCase());
+}
+
+function progressValue(item: Deployment) {
+  const value = Number(item.progress);
+  if (!Number.isFinite(value)) return item.status === "queued" ? 4 : 8;
+  return Math.max(0, Math.min(100, value));
 }
 
 function StatusMark({ ready, pending = false }: { ready: boolean; pending?: boolean }) {
@@ -207,9 +237,13 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
     [providers]
   );
   const liveNodes = deployments.filter(item => item.status === "ready").length;
-  const activeDeployments = deployments.filter(item =>
-    !["ready", "failed", "cleanup_required", "deleted"].includes(item.status)
-  ).length;
+  const activeDeploymentItems = useMemo(
+    () => deployments
+      .filter(isDeploymentInProgress)
+      .sort((left, right) => new Date(right.updatedAt || right.createdAt || 0).getTime() - new Date(left.updatedAt || left.createdAt || 0).getTime()),
+    [deployments]
+  );
+  const activeDeployments = activeDeploymentItems.length;
   const needsAttention = deployments.filter(item =>
     ["failed", "blocked", "cleanup_required"].includes(item.status)
   ).length;
@@ -268,8 +302,18 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
         } else {
           sandboxes = [{ id: "kaggle-private-runner", name: "Private Kaggle script runner", status: "Create on deploy" }];
         }
-        const selected = sandboxes[0];
+        const selected = sandboxes.find((sandbox: any) => {
+          const resourceId = String(sandbox.id || sandbox.name || "");
+          return !deployments.some(item =>
+            item.provider === provider.id &&
+            isDeploymentInProgress(item) &&
+            (provider.id === "github-codespaces"
+              ? String(item.codespaceName || item.plan || "") === resourceId
+              : String(item.providerResourceId || "") === resourceId)
+          );
+        }) || sandboxes[0];
         setSelectedRuntimeId(String(selected?.id || selected?.name || ""));
+        setIdempotencyKey(crypto.randomUUID());
         setBillingAcknowledged(false);
         setLaunchResult({
           provider: provider.id,
@@ -343,11 +387,13 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
           : isCodespaces
             ? "/api/providers/github-codespaces/deploy"
             : "/api/providers/kaggle/node";
+        const requestKey = idempotencyKey || crypto.randomUUID();
+        setIdempotencyKey(requestKey);
         const body = isDaytona
-          ? { sandboxId: selectedRuntimeId, acknowledgeUsageBilling: true }
+          ? { sandboxId: selectedRuntimeId, acknowledgeUsageBilling: true, requestKey }
           : isCodespaces
             ? { codespaceName: selectedRuntimeId }
-            : { acknowledgeUsageBilling: true };
+            : { acknowledgeUsageBilling: true, requestKey };
         const response = await fetch(endpoint, {
           method: "POST",
           headers: { "content-type": "application/json", accept: "application/json" },
@@ -730,6 +776,50 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
         })}
       </section>
 
+      {activeDeploymentItems.length ? (
+        <section className="mb-5 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5" aria-label="Deployments in progress" aria-live="polite">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold tracking-tight text-slate-950 dark:text-white">Deployments in progress</h2>
+              <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">Each node is tracked independently.</p>
+            </div>
+            <span className="inline-flex min-h-7 items-center rounded-full bg-blue-50 px-2.5 text-[10px] font-semibold text-blue-800 dark:bg-blue-950/40 dark:text-blue-300">
+              {activeDeploymentItems.length} active
+            </span>
+          </div>
+          <div className="grid min-w-0 gap-3 md:grid-cols-2">
+            {activeDeploymentItems.map(item => {
+              const progress = progressValue(item);
+              const resourceLabel = item.codespaceName || item.plan || item.providerResourceId || item.region;
+              const stageLabel = String(item.stage || item.status || "queued").replaceAll("_", " ");
+              return (
+                <Link
+                  key={item.id}
+                  href={"/deployments?deployment=" + encodeURIComponent(item.id)}
+                  className="min-w-0 rounded-xl border border-slate-200 p-3.5 transition hover:border-blue-300 hover:bg-slate-50/70 dark:border-slate-700 dark:hover:border-slate-600 dark:hover:bg-slate-800/50"
+                >
+                  <div className="flex min-w-0 items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-slate-950 dark:text-white">{item.provider.replaceAll("-", " ")}</p>
+                      <p className="mt-1 truncate text-[10px] text-slate-500 dark:text-slate-400" title={resourceLabel || undefined}>{resourceLabel || "Node deployment"}</p>
+                    </div>
+                    <span className="shrink-0 text-[10px] font-semibold capitalize text-blue-700 dark:text-blue-300">{stageLabel}</span>
+                  </div>
+                  <div className="mt-3 flex items-center gap-3">
+                    <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <div className="h-full rounded-full bg-blue-600 transition-[width] duration-500" style={{ width: progress + "%" }}/>
+                    </div>
+                    <span className="w-9 shrink-0 text-right text-[10px] font-semibold tabular-nums text-slate-600 dark:text-slate-300">{progress}%</span>
+                  </div>
+                  {item.message ? <p className="mt-2 line-clamp-2 text-[10px] leading-4 text-slate-500 dark:text-slate-400">{item.message}</p> : null}
+                  <p className="mt-2 text-[9px] text-slate-400">Updated {timeLabel(item.updatedAt || item.createdAt)} · View deployment <ArrowUpRight className="inline" size={10}/></p>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(290px,.85fr)] xl:gap-5">
         <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-5 dark:border-slate-800">
@@ -769,6 +859,11 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                   <p className="mt-3 truncate border-t border-slate-100 pt-2.5 text-[10px] text-slate-500 dark:border-slate-800 dark:text-slate-400" title={provider.connection?.accountLabel || undefined}>
                     {provider.connection?.accountLabel || "Account verified"}
                   </p>
+                  {deployments.some(item => item.provider === provider.id && (isDeploymentInProgress(item) || item.status === "ready")) ? (
+                    <p className="mt-1.5 text-[10px] font-medium text-blue-700 dark:text-blue-300">
+                      {deployments.filter(item => item.provider === provider.id && isDeploymentInProgress(item)).length} in progress · {deployments.filter(item => item.provider === provider.id && item.status === "ready").length} live
+                    </p>
+                  ) : null}
                   {(provider.catalogMode === "notebooks" || provider.catalogMode === "sandboxes") ? (
                     <p className="mt-2 text-[10px] text-amber-700 dark:text-amber-300">
                       {provider.catalogMode === "notebooks" ? "Private notebook · max 12 hours" : provider.id === "github-codespaces" ? "Temporary compute · max 12 hours" : "Temporary Linux runtime · may pause"}
@@ -778,29 +873,23 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                     {(() => {
                       const temporaryRuntime = ["daytona", "github-codespaces", "kaggle"].includes(provider.id);
                       const runtimeAllowed = provider.serverProvisioning === true || temporaryRuntime;
-                      const activeDeployment = deployments.find(item =>
-                        item.provider === provider.id &&
-                        (["queued", "running", "ready"].includes(item.status) ||
-                         ["creating_server", "server_created", "bootstrapping_os", "installing_dependencies", "building_core", "installing_node_agent", "verifying_beta_network", "creating_node_identity", "waiting_for_beta_trust", "waiting_for_sync"].includes(item.status))
+                      const activeForProvider = deployments.filter(item =>
+                        item.provider === provider.id && isDeploymentInProgress(item)
                       );
-                      const activeLabel = activeDeployment?.status === "ready"
-                        ? "Node running"
-                        : activeDeployment
-                          ? "Deploying · " + String(activeDeployment.stage || activeDeployment.status).replaceAll("_", " ")
-                          : "";
+                      const liveForProvider = deployments.filter(item =>
+                        item.provider === provider.id && item.status === "ready"
+                      );
                       return (
                         <button
                           type="button"
                           onClick={() => void checkLaunch(provider)}
-                          disabled={checkingProvider !== null || !runtimeAllowed || Boolean(activeDeployment)}
+                          disabled={checkingProvider !== null || !runtimeAllowed}
                           className="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-2.5 text-center text-[10px] font-semibold leading-tight text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60 sm:text-[11px]"
                         >
-                          {activeDeployment
-                            ? <Activity size={13} className="shrink-0 animate-pulse"/>
-                            : checkingProvider === provider.id
-                              ? <LoaderCircle size={13} className="shrink-0 animate-spin"/>
-                              : <Zap size={13} className="shrink-0"/>}
-                          <span className="min-w-0">{activeDeployment ? activeLabel : checkingProvider === provider.id ? "Checking…" : runtimeAllowed ? "Deploy node on " + provider.name : provider.catalogMode === "notebooks" ? "Notebook · no P2P host" : "Node runtime unavailable"}</span>
+                          {checkingProvider === provider.id
+                            ? <LoaderCircle size={13} className="shrink-0 animate-spin"/>
+                            : <Zap size={13} className="shrink-0"/>}
+                          <span className="min-w-0">{checkingProvider === provider.id ? "Checking…" : !runtimeAllowed ? provider.catalogMode === "notebooks" ? "Notebook · no P2P host" : "Node runtime unavailable" : activeForProvider.length || liveForProvider.length ? "Deploy another" : "Deploy node on " + provider.name}</span>
                         </button>
                       );
                     })()}
