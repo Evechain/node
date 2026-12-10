@@ -8,7 +8,7 @@ import { exposeDaytonaSandboxPort, startDaytonaSandboxProcess } from "../../../.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const DAYTONA_BOOTSTRAP_COMMIT = "73d56971d7cfa3e97d4563d27e93bf2cc4249f2b";
+const DAYTONA_BOOTSTRAP_COMMIT = "96338ae4b8f7bd48a542365f96adb71527fe8be3";
 const NODE_AGENT_COMMIT = "40b10564cc4c7adc2b1cf0a41a1a73dee731d876";
 const NODE_API_PORT = 8081;
 
@@ -142,7 +142,7 @@ export async function POST(request) {
     ))].map(value => value.toString(16).padStart(2, "0")).join("");
     const now = new Date().toISOString();
     const appOrigin = new URL(String(env.PUBLIC_APP_URL || "https://node.evechain.org")).origin;
-    const callbackUrl = new URL("/api/providers/daytona/node/callback", appOrigin).toString();
+    const callbackUrl = new URL("/api/providers/temporary/node/callback", appOrigin).toString();
     const scriptUrl = "https://raw.githubusercontent.com/Evechain/node/" + DAYTONA_BOOTSTRAP_COMMIT + "/scripts/bootstrap-daytona-node.sh";
 
     try {
