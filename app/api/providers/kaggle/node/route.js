@@ -130,10 +130,16 @@ export async function GET(request) {
             now, row.job_id
           ).run();
         } else if (["COMPLETE", "ERROR", "CANCEL_REQUESTED", "CANCEL_ACKNOWLEDGED"].includes(status)) {
-          const detail = statusResult.failureMessage || "Kaggle ended the temporary notebook session. The node process is no longer hosted by this runtime.";
+          const detail = String(statusResult.failureMessage || statusResult.log || "Kaggle ended the private Evechain runner without a health callback.").replace(/[\\r\\n\\0]+/g, " ").slice(0, 500);
+          const betaBlocked = /beta_trust_not_configured|canonical.{0,30}beta trust|EVECHAIN_BETA_GENESIS_COMMITMENT/i.test(detail);
+          const finalStatus = betaBlocked ? "blocked" : "failed";
+          const finalStage = betaBlocked ? "beta_trust_not_configured" : "kaggle_session_ended";
           await env.DB.prepare(
-            "UPDATE temporary_runtime_node_jobs SET status='failed',stage='kaggle_session_ended',message=?,updated_at=?,completed_at=? WHERE job_id=? AND status IN ('queued','running','ready')"
-          ).bind(String(detail).slice(0, 500), now, now, row.job_id).run();
+            "UPDATE temporary_runtime_node_jobs SET status=?,stage=?,message=?,updated_at=?,completed_at=? WHERE job_id=? AND status IN ('queued','running','ready')"
+          ).bind(finalStatus, finalStage, detail, now, now, row.job_id).run();
+          await env.DB.prepare(
+            "UPDATE evechain_codespaces_node_jobs SET status=?,stage=?,message=?,updated_at=?,stage_started_at=? WHERE job_id=? AND status IN ('queued','running')"
+          ).bind(finalStatus, finalStage, detail, Date.now(), Date.now(), row.job_id).run();
         }
         row = await latestJob(env.DB, account.id);
       } catch (statusError) {

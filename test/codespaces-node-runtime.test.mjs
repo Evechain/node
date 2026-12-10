@@ -128,7 +128,7 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(recoveryModule, /recoverQueuedCodespaces/);
   assert.match(recoveryModule, /startKaggleBuildFallback/);
   assert.match(recoveryModule, /KAGGLE_FALLBACK_AFTER_MS/);
-  assert.ok(kaggleRuntimeMigration.includes("CHECK(provider IN ('daytona','kaggle'))"));
+  assert.ok(kaggleRuntimeMigration.includes("provider TEXT NOT NULL CHECK(provider IN ('daytona','kaggle'))"));
   assert.match(kaggleRuntimeMigration, /INSERT INTO temporary_runtime_node_jobs_rebuild/);
   assert.match(kaggleRuntimeMigration, /DROP TABLE temporary_runtime_node_jobs/);
   assert.ok(recoveryModule.includes('const setting = String(value ?? "").trim();'));
@@ -139,8 +139,11 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(recoveryModule, /\[\\r\\n\\0\]/);
   assert.match(recoveryModule, /createNodeRunner/);
   assert.match(recoveryModule, /temporary_runtime_node_jobs runtime/);
+  assert.match(recoveryModule, /monitorKaggleRuntimeJobs/);
+  assert.match(recoveryModule, /ListKernelSessionOutput/);
+  assert.match(recoveryModule, /kaggleMonitoring\.checked/);
   assert.match(temporaryCallback, /UPDATE evechain_codespaces_node_jobs/);
-  assert.match(deploymentsRoute, /temporaryRuntimeJobIds/);
+  assert.match(deploymentsRoute, /temporaryRuntimeStatus/);
   assert.match(recoveryModule, /evechain_background_task_runs/);
   assert.match(backgroundMigration, /evechain_background_task_runs/);
   assert.match(recoveryModule, /getProviderConnectionCredential/);
