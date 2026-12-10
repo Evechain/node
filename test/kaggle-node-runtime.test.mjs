@@ -13,6 +13,10 @@ test("Kaggle node runner retries transient DNS failures and reports network wait
 
   assert.ok(route.includes("def open_with_network_retry(url, timeout, label):"));
   assert.match(route, /attempts = 12/);
+  assert.match(route, /callback_attempts = 7/);
+  assert.match(route, /for attempt in range\\(1, callback_attempts \\+ 1\\):/);
+  assert.ok(route.includes("urllib.request.Request(CONFIG['EVECHAIN_BOOTSTRAP_CALLBACK_URL']"));
+  assert.ok(route.includes("/socket\\.gaierror|eai_again"));
   assert.match(route, /socket\.gaierror/);
   assert.match(route, /waiting_for_network/);
   assert.match(route, /network_unavailable/);
@@ -22,6 +26,16 @@ test("Kaggle node runner retries transient DNS failures and reports network wait
   const bootstrap = await read("scripts/bootstrap-daytona-node.sh");
   assert.ok(bootstrap.includes("NETWORK_RETRY_ATTEMPTS=10"));
   assert.ok(bootstrap.includes('retry_network "download Rustup installer"'));
+});
+
+test("temporary runtime callbacks and Kaggle polling never write into Codespaces jobs", async () => {
+  const kaggle = await read("app/api/providers/kaggle/node/route.js");
+  const callback = await read("app/api/providers/temporary/node/callback/route.js");
+
+  assert.doesNotMatch(kaggle, /evechain_codespaces_node_jobs/);
+  assert.doesNotMatch(callback, /evechain_codespaces_node_jobs/);
+  assert.match(callback, /provider IN \\('daytona','kaggle'\\)/);
+  assert.match(callback, /WHERE job_id=\\? AND provider=\\?/);
 });
 
 test("temporary runtime status refreshes every active runner independently", async () => {
