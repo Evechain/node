@@ -42,7 +42,7 @@ type AgentNode = {
 };
 type AgentMetadata = { node_id?: string; peer_id?: string; operator_id?: string };
 type AgentMode = "idle" | "checking" | "login" | "setup" | "recover" | "ready" | "error";
-type NodeTab = "connection" | "runtime" | "network" | "logs";
+type NodeTab = "connection" | "runtime" | "identity" | "logs";
 
 function agentAddress(item: Deployment) {
   return item.nodeAgentUrl || (item.deploymentType === "codespaces" && item.codespaceName
@@ -264,7 +264,7 @@ export default function OperatorConsole() {
         {([
           ["connection", "Connection", Wifi],
           ["runtime", "Runtime", Activity],
-          ["network", "Network", Network],
+          ["identity", "Identity & trust", Network],
           ["logs", "Logs", Terminal]
         ] as const).map(([key, title, Icon]) => (
           <button key={key} type="button" aria-pressed={nodeTab === key} onClick={() => setNodeTab(key)} className={"inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-lg px-3 text-[11px] font-semibold transition " + (nodeTab === key ? "bg-slate-950 text-white" : "text-slate-600 hover:bg-slate-100")}>
@@ -355,7 +355,7 @@ export default function OperatorConsole() {
       </> : <div className="py-10 text-center"><Activity size={20} className="mx-auto text-slate-300"/><p className="mt-2 text-xs font-semibold text-slate-800">Connect a Node Agent first</p><button type="button" onClick={() => setNodeTab("connection")} className="mt-3 text-[10px] font-semibold text-blue-700">Go to connection</button></div>}
     </section> : null}
 
-    {nodeTab === "network" ? <section className="mt-4 space-y-3">
+    {nodeTab === "identity" ? <section className="mt-4 space-y-3">
       {agentMode === "ready" && node ? <>
         <div className="grid gap-3 md:grid-cols-2">
           <div className="rounded-2xl border border-slate-200 bg-white p-4">
