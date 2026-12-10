@@ -156,9 +156,14 @@ export async function POST(request) {
       if (String(row.github_user_id) !== String(identity.profile.id)) {
         throw fail("The deployment request belongs to a different GitHub user.", 403);
       }
+      const heartbeatAt = Date.now();
+      const executionHeartbeat = body.execution === true;
       await env.DB.prepare(
-        "UPDATE evechain_codespaces_node_jobs SET agent_last_seen_at=? WHERE job_id=? AND status IN ('queued','running')"
-      ).bind(Date.now(), row.job_id).run();
+        "UPDATE evechain_codespaces_node_jobs SET agent_last_seen_at=?,execution_last_seen_at=CASE " +
+        "WHEN ?=1 THEN ? " +
+        "WHEN stage IN ('node_process_started','node_starting','waiting_for_peers','node_online_syncing','node_restarting','node_health_degraded') THEN 0 " +
+        "ELSE execution_last_seen_at END WHERE job_id=? AND status IN ('queued','running')"
+      ).bind(heartbeatAt, executionHeartbeat ? 1 : 0, heartbeatAt, row.job_id).run();
       if (isMonitor) {
         return json({
           agentVerified: true,
@@ -178,9 +183,9 @@ export async function POST(request) {
       const now = Date.now();
       const message = "The selected Codespace and GitHub owner are verified. Preparing the Evechain node build.";
       const claimed = await env.DB.prepare(
-        "UPDATE evechain_codespaces_node_jobs SET status='running',stage='preparing_runtime',message=?,updated_at=?,stage_started_at=?,agent_last_seen_at=?,deploy_attempts=deploy_attempts+1 " +
+        "UPDATE evechain_codespaces_node_jobs SET status='running',stage='preparing_runtime',message=?,updated_at=?,stage_started_at=?,agent_last_seen_at=?,execution_last_seen_at=?,deploy_attempts=deploy_attempts+1 " +
         "WHERE job_id=? AND status='queued'"
-      ).bind(message, now, now, now, row.job_id).run();
+      ).bind(message, now, now, now, now, row.job_id).run();
       if (Number(claimed.meta?.changes || 0) !== 1) return json({ agentVerified: true, job: null });
       return json({
         agentVerified: true,
