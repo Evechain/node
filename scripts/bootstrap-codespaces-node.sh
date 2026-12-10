@@ -244,7 +244,7 @@ watchdog() {
       sleep 2
       start_agent || true
     fi
-    if [ -n "$(printenv GITHUB_USER || true)" ] && ! deployment_agent_alive; then
+    if ! deployment_agent_alive; then
       rm -f "$JOB_AGENT_PID"
       log "Deployment agent is not running. Restarting it automatically."
       start_deployment_agent || true
@@ -268,11 +268,8 @@ start_deployment_agent() {
   fi
 
   rm -f "$JOB_AGENT_PID"
-  [ -n "$(printenv GITHUB_USER || true)" ] || {
-    log "GitHub's GITHUB_USER identity is not available yet. The watchdog will retry agent startup."
-    return 1
-  }
-
+  # Start even when the initial lifecycle hook lacks GITHUB_USER. The Node
+  # agent resolves the public GitHub login from the authenticated Codespaces CLI.
   mkdir -p "$STATE_DIR"
   EVECHAIN_NODE_DATA_DIR="$DATA_DIR" nohup node "$NODE_SOURCE/scripts/codespaces-agent.mjs" >> "$JOB_AGENT_LOG" 2>&1 < /dev/null &
   AGENT_LAUNCH_PID="$!"
@@ -281,7 +278,7 @@ start_deployment_agent() {
 
   sleep 1
   if deployment_agent_alive; then
-    log "Outbound deployment agent is running and polling Evechain for deployment requests."
+    log "Outbound deployment agent is running and resolving its GitHub identity automatically."
     return 0
   fi
 
