@@ -703,18 +703,35 @@ export default function DeploymentCenter() {
                   const attention = current && CODESPACES_ATTENTION_STAGES.has(deployment.stage || "");
                   const StepIcon = complete ? CheckCircle2 : issue ? (blocked ? AlertTriangle : XCircle) : attention ? AlertTriangle : current ? LoaderCircle : Circle;
                   const stateLabel = complete ? "Complete" : issue ? (blocked ? "Blocked" : "Failed") : attention ? "Review" : current ? (deployment.status === "queued" ? "Queued" : "In progress") : "Up next";
-                  const stateTone = complete ? "text-emerald-700" : issue || attention ? "text-amber-700" : current ? "text-blue-700" : "text-slate-400";
+                  const stateTone = complete
+                    ? "text-emerald-700"
+                    : issue
+                      ? blocked ? "text-amber-700" : "text-rose-700"
+                      : attention ? "text-amber-700"
+                        : current ? "text-blue-700" : "text-slate-400";
+                  const markerTone = complete
+                    ? "bg-emerald-50 text-emerald-700"
+                    : issue
+                      ? blocked ? "bg-amber-50 text-amber-700" : "bg-rose-50 text-rose-700"
+                      : attention ? "bg-amber-50 text-amber-700"
+                        : current ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-400";
+                  const cardTone = complete
+                    ? "border-emerald-100 bg-emerald-50/40"
+                    : issue
+                      ? blocked ? "border-amber-200 bg-amber-50/50" : "border-rose-200 bg-rose-50/50"
+                      : attention ? "border-amber-200 bg-amber-50/50"
+                        : current ? "border-blue-200 bg-blue-50/40 shadow-sm" : "border-slate-100 bg-slate-50/70";
                   return (
                     <li key={step.id} className="relative flex gap-3 pb-4 last:pb-0" aria-current={current ? "step" : undefined}>
                       <span className="relative flex w-6 shrink-0 justify-center">
                         {index < CODESPACES_ROADMAP.length - 1 ? (
                           <span className={"absolute bottom-0 top-6 w-px " + (complete ? "bg-emerald-200" : "bg-slate-200")}/>
                         ) : null}
-                        <span className={"relative z-10 grid size-6 place-items-center rounded-full " + (complete ? "bg-emerald-50 text-emerald-700" : issue || attention ? "bg-amber-50 text-amber-700" : current ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-400")}>
+                        <span className={"relative z-10 grid size-6 place-items-center rounded-full " + markerTone}>
                           <StepIcon size={14} className={current && !issue && !attention ? "animate-spin" : ""}/>
                         </span>
                       </span>
-                      <div className={"min-w-0 flex-1 rounded-xl border px-3 py-2.5 " + (complete ? "border-emerald-100 bg-emerald-50/40" : issue || attention ? "border-amber-200 bg-amber-50/50" : current ? "border-blue-200 bg-blue-50/40 shadow-sm" : "border-slate-100 bg-slate-50/70")}>
+                      <div className={"min-w-0 flex-1 rounded-xl border px-3 py-2.5 " + cardTone}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className={"text-xs font-semibold " + (complete ? "text-slate-900" : current ? "text-slate-950" : "text-slate-600")}>{step.label}</p>
                           <span className={"shrink-0 text-[9px] font-bold uppercase tracking-[.08em] " + stateTone}>{stateLabel}</span>
