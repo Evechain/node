@@ -202,7 +202,7 @@ deployment_agent_alive() {
   PID="$(cat "$JOB_AGENT_PID" 2>/dev/null || true)"
   [[ "$PID" =~ ^[0-9]+$ ]] && kill -0 "$PID" 2>/dev/null &&
     [ -r "/proc/$PID/cmdline" ] &&
-    tr '\0' ' ' < "/proc/$PID/cmdline" | grep -Fq "$NODE_SOURCE/scripts/codespaces-agent.mjs"
+    tr '\0' ' ' < "/proc/$PID/cmdline" | grep -Fq "$SCRIPT_DIR/codespaces-agent.mjs"
 }
 
 watchdog_alive() {
@@ -275,7 +275,11 @@ start_deployment_agent() {
   # Start even when the initial lifecycle hook lacks GITHUB_USER. The Node
   # agent resolves the public GitHub login from the authenticated Codespaces CLI.
   mkdir -p "$STATE_DIR"
-  EVECHAIN_NODE_DATA_DIR="$DATA_DIR" nohup node "$NODE_SOURCE/scripts/codespaces-agent.mjs" >> "$JOB_AGENT_LOG" 2>&1 < /dev/null &
+  command -v node >/dev/null 2>&1 || {
+    log "Node.js is not available yet. The Codespaces watchdog will retry the deployment agent."
+    return 1
+  }
+  EVECHAIN_NODE_DATA_DIR="$DATA_DIR" nohup node "$SCRIPT_DIR/codespaces-agent.mjs" >> "$JOB_AGENT_LOG" 2>&1 < /dev/null &
   AGENT_LAUNCH_PID="$!"
   printf '%s\n' "$AGENT_LAUNCH_PID" > "$JOB_AGENT_PID.tmp"
   mv "$JOB_AGENT_PID.tmp" "$JOB_AGENT_PID"
@@ -333,6 +337,7 @@ maybe_create_beta_node() {
 case "$ACTION" in
   install)
     require_codespaces
+    start_deployment_agent || true
     resolve_source
     prepare_agent_runtime
     write_agent_env
@@ -343,6 +348,7 @@ case "$ACTION" in
     ;;
   start)
     require_codespaces
+    start_deployment_agent || true
     resolve_source
     if [ ! -f "$AGENT_ENV" ]; then exec bash "$NODE_SOURCE/scripts/bootstrap-codespaces-node.sh" install; fi
     remove_used_setup_token
@@ -356,7 +362,8 @@ case "$ACTION" in
   deploy)
     require_codespaces
     resolve_source
-    [ -f "$AGENT_ENV" ] || fail "The Evechain Node Agent is not installed. Rebuild the Codespace container and try again."
+    [ -f "$AGENT_ENV" ] || fail "The Evechain Node Agent configuration is not installed."
+    start_agent || log "The local Node Agent is still recovering; continuing with the independent Core deployment."
     report_stage running building_core "Evechain received your request. Installing the build toolchain and compiling the real Core node binary."
     install_tools
     build_core || {
@@ -400,6 +407,7 @@ case "$ACTION" in
     ;;
   public-network)
     require_codespaces
+    start_deployment_agent || true
     resolve_source
     public_ports
     start_agent || log "Node Agent is unavailable; continuing with the independent deployment agent."
