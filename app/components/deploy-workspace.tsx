@@ -499,7 +499,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                   <select value={selectedRuntimeId} onChange={event => setSelectedRuntimeId(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
                     {launchResult.sandboxes.map((sandbox: any) => {
                       const resourceId = String(sandbox.id || sandbox.name || "");
-                      const alreadyActive = activeDeploymentItems.some(item =>
+                      const alreadyActive = deployments.some(item =>
                         item.provider === launchResult.runtimeKind &&
                         (isDeploymentInProgress(item) || item.status === "ready") &&
                         (launchResult.runtimeKind === "github-codespaces"
