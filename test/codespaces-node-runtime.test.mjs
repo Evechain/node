@@ -52,12 +52,6 @@ test("Codespaces installs only the Evechain runtime controller before the user d
 test("the outbound agent receives jobs from Evechain without forwarding the stored GitHub OAuth token", () => {
   assert.match(deploymentAgent, /\/api\/providers\/github-codespaces\/agent/);
   assert.match(deploymentAgent, /CODESPACE_NAME/);
-  assert.match(deploymentAgent, /GITHUB_USER/);
-  assert.match(deploymentAgent, /resolveGitHubUser/);
-  assert.match(deploymentAgent, /spawnSync\("gh", \["api", "user", "--jq", "\.login"\]/);
-  assert.match(deploymentAgent, /agent remains running and will retry automatically/);
-  assert.doesNotMatch(deploymentAgent, /GITHUB_USER is missing/);
-  assert.doesNotMatch(bootstrap, /printenv GITHUB_USER/);
   assert.match(deploymentAgent, /request\("poll"\)/);
   assert.match(deploymentAgent, /bootstrap-codespaces-node\.sh/);
   assert.match(deploymentAgent, /NodeManager/);
@@ -75,13 +69,16 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(retryTimeoutMigration, /stage_started_at/);
   assert.match(retryTimeoutMigration, /deploy_attempts/);
   assert.match(bootstrap, /core_build_failed_retryable/);
-  assert.doesNotMatch(deploymentAgent, /gh auth token|GITHUB_TOKEN|GH_TOKEN/);
+  assert.doesNotMatch(deploymentAgent, /gh auth token|GITHUB_TOKEN|GH_TOKEN|GITHUB_USER|githubUser/);
+  assert.doesNotMatch(agentRoute, /body\.githubUser|githubUser/);
+  assert.match(agentRoute, /validateGitHubCodespacesToken\(savedToken\)/);
+  assert.match(agentRoute, /getGitHubCodespace\(savedToken, codespaceName\)/);
+  assert.match(agentRoute, /row\.github_user_id/);
   assert.match(deployRoute, /getGitHubCodespace/);
   assert.match(deployRoute, /Evechain\/node/);
   assert.match(deployRoute, /status IN \('queued','running'\)/);
   assert.match(agentRoute, /verifyLinkedCodespace/);
   assert.match(agentRoute, /monitor: true/);
-  assert.match(agentRoute, /githubUser/);
   assert.match(agentRoute, /agent_last_seen_at/);
   assert.match(agentRoute, /queue_expired/);
   assert.match(deployRoute, /actOnGitHubCodespace/);
