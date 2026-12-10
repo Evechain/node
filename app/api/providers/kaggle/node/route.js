@@ -447,6 +447,21 @@ export async function POST(request) {
       return json({ accepted: true, reused: true, job: presentJob(repeatedRequest) }, 202);
     }
 
+    const waitingQuotaJob = await env.DB.prepare(
+      "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at,retry_count " +
+      "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota' " +
+      "ORDER BY created_at DESC LIMIT 1"
+    ).bind(auth.account.id).first();
+    if (waitingQuotaJob) {
+      return json({
+        accepted: true,
+        reused: true,
+        waitingForCompute: true,
+        message: "Eve already has a Kaggle deployment waiting for the account's single batch CPU slot. This request has been attached to the existing waiting deployment; no duplicate notebook will be created.",
+        job: presentJob(waitingQuotaJob)
+      }, 202);
+    }
+
     const provider = await inspectProvider("kaggle", auth.credential);
     const username = String(provider.account?.username || provider.account?.account || "").trim();
     if (!/^[a-z0-9_-]{2,100}$/i.test(username)) {
