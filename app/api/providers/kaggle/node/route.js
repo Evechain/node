@@ -205,10 +205,16 @@ export async function GET(request) {
   try {
     const { env, account, credential } = await authorized(request, "kaggle-node-deploy-status", 30);
     let jobs = await listJobs(env.DB, account.id);
+    const quotaRetryJob = jobs
+      .filter(row => row.status === "blocked" && row.stage === "kaggle_compute_quota")
+      .sort((left, right) =>
+        new Date(left.created_at || left.updated_at || 0).getTime() -
+        new Date(right.created_at || right.updated_at || 0).getTime()
+      )[0] || null;
     const activeJobs = jobs.filter(row =>
       ["queued", "running", "ready"].includes(String(row.status)) ||
       (row.status === "failed" && row.stage === "network_unavailable" && Number(row.retry_count || 0) < 1) ||
-      (row.status === "blocked" && row.stage === "kaggle_compute_quota" && Number(row.retry_count || 0) < 1)
+      (quotaRetryJob && row.job_id === quotaRetryJob.job_id)
     );
     // Poll independent Kaggle notebooks concurrently in bounded batches so
     // one slow session cannot hide the progress of other node deployments.
@@ -216,7 +222,7 @@ export async function GET(request) {
       const batch = activeJobs.slice(offset, offset + 5);
       await Promise.allSettled(batch.map(async row => {
         try {
-          if (row.status === "blocked" && row.stage === "kaggle_compute_quota" && Number(row.retry_count || 0) < 1) {
+          if (row.status === "blocked" && row.stage === "kaggle_compute_quota") {
             const lastUpdated = Date.parse(String(row.updated_at || row.created_at || ""));
             if (Number.isFinite(lastUpdated) && Date.now() - lastUpdated < 60000) return;
 
@@ -250,8 +256,8 @@ export async function GET(request) {
               "SHA-256", new TextEncoder().encode(callbackToken)
             ))].map(value => value.toString(16).padStart(2, "0")).join("");
             const retryClaim = await env.DB.prepare(
-              "UPDATE temporary_runtime_node_jobs SET retry_count=1,bootstrap_token_hash=?,status='running',stage='kaggle_slot_retry_submitting',message=?,updated_at=?,completed_at=NULL " +
-              "WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota' AND retry_count<1"
+              "UPDATE temporary_runtime_node_jobs SET bootstrap_token_hash=?,status='running',stage='kaggle_slot_retry_submitting',message=?,updated_at=?,completed_at=NULL " +
+              "WHERE job_id=? AND provider='kaggle' AND status='blocked' AND stage='kaggle_compute_quota'
             ).bind(
               callbackHash,
               "Kaggle's batch CPU slot is now available. Eve is submitting one fresh private notebook for this deployment.",
@@ -271,7 +277,7 @@ export async function GET(request) {
               });
               await env.DB.prepare(
                 "UPDATE temporary_runtime_node_jobs SET status='running',stage='notebook_submitted',resource_id=?,bootstrap_token_hash=?,message=?,process_id=?,updated_at=?,completed_at=NULL " +
-                "WHERE job_id=? AND provider='kaggle' AND status='running' AND retry_count=1"
+                "WHERE job_id=? AND provider='kaggle' AND status='running' AND stage='kaggle_slot_retry_submitting'
               ).bind(
                 notebookSlug,
                 callbackHash,
@@ -289,12 +295,11 @@ export async function GET(request) {
                 ? "Kaggle's batch CPU session slot is occupied by " + activeSessions[0].title + " (" + activeSessions[0].status + "). Eve will check again automatically and retry once the slot is released. Open the active notebook: " + activeSessions[0].url
                 : detail + " Eve will check again after a short delay.";
               await env.DB.prepare(
-                "UPDATE temporary_runtime_node_jobs SET status=?,stage=?,retry_count=CASE WHEN ?='blocked' THEN 0 ELSE retry_count END,message=?,updated_at=?,completed_at=? " +
-                "WHERE job_id=? AND provider='kaggle' AND status='running' AND retry_count=1"
+                "UPDATE temporary_runtime_node_jobs SET status=?,stage=?,message=?,updated_at=?,completed_at=? " +
+                "WHERE job_id=? AND provider='kaggle' AND status='running' AND stage='kaggle_slot_retry_submitting'"
               ).bind(
                 quotaBusy ? "blocked" : "failed",
                 quotaBusy ? "kaggle_compute_quota" : "launch_failed",
-                quotaBusy ? "blocked" : "failed",
                 quotaBusy ? quotaMessage.slice(0, 500) : detail.slice(0, 500),
                 new Date().toISOString(),
                 quotaBusy ? null : new Date().toISOString(),
