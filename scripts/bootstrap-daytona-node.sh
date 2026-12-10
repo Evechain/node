@@ -104,9 +104,12 @@ if command -v node >/dev/null 2>&1; then NODE_MAJOR="$(node -p 'Number(process.v
 if [ "$NODE_MAJOR" -lt 22 ] && command -v apt-get >/dev/null 2>&1 &&
    { [ "$(id -u)" -eq 0 ] || [ "${#PRIV[@]}" -gt 0 ]; }; then
   log "Installing Node.js 22."
-  curl --proto '=https' --tlsv1.2 -fsSL https://deb.nodesource.com/setup_22.x -o /tmp/evechain-nodesource.sh
-  "${PRIV[@]}" bash /tmp/evechain-nodesource.sh
-  "${PRIV[@]}" apt-get install -y nodejs
+  retry_network "download Node.js setup script" curl --proto '=https' --tlsv1.2 -fsSL https://deb.nodesource.com/setup_22.x -o /tmp/evechain-nodesource.sh ||
+    fail "The Node.js setup script could not be downloaded after repeated DNS/network retries."
+  retry_network "configure Node.js package source" "${PRIV[@]}" bash /tmp/evechain-nodesource.sh ||
+    fail "The Node.js package source could not be configured after repeated DNS/network retries."
+  retry_network "install Node.js package" "${PRIV[@]}" apt-get install -y nodejs ||
+    fail "Node.js could not be installed after repeated DNS/network retries."
 fi
 if [ "$NODE_MAJOR" -lt 22 ]; then
   log "Installing a user-local Node.js 22 runtime because this sandbox cannot use system packages."
@@ -115,10 +118,13 @@ if [ "$NODE_MAJOR" -lt 22 ]; then
     aarch64|arm64) NODE_ARCH=arm64 ;;
     *) fail "This temporary runtime architecture is not supported for the Node.js 22 fallback." ;;
   esac
-  NODE_VERSION="$(curl --proto '=https' --tlsv1.2 -fsSL --retry 3 https://nodejs.org/dist/index.json | python3 -c 'import json,sys; rows=json.load(sys.stdin); print(next((row["version"] for row in rows if row["version"].startswith("v22.") and "linux-" + sys.argv[1] in row.get("files", [])), ""))' "$NODE_ARCH")"
+  retry_network "download Node.js release index" curl --proto '=https' --tlsv1.2 -fsSL https://nodejs.org/dist/index.json -o /tmp/evechain-node-index.json ||
+    fail "The Node.js release index could not be downloaded after repeated DNS/network retries."
+  NODE_VERSION="$(python3 -c 'import json,sys; rows=json.load(open(sys.argv[1])); print(next((row["version"] for row in rows if row["version"].startswith("v22.") and "linux-" + sys.argv[2] in row.get("files", [])), ""))' /tmp/evechain-node-index.json "$NODE_ARCH")"
   [ -n "$NODE_VERSION" ] || fail "Node.js 22 could not be resolved for this temporary runtime."
   NODE_ARCHIVE="node-$NODE_VERSION-linux-$NODE_ARCH.tar.xz"
-  curl --proto '=https' --tlsv1.2 -fsSL --retry 3 "https://nodejs.org/dist/$NODE_VERSION/$NODE_ARCHIVE" -o "/tmp/$NODE_ARCHIVE"
+  retry_network "download Node.js runtime archive" curl --proto '=https' --tlsv1.2 -fsSL "https://nodejs.org/dist/$NODE_VERSION/$NODE_ARCHIVE" -o "/tmp/$NODE_ARCHIVE" ||
+    fail "The Node.js runtime archive could not be downloaded after repeated DNS/network retries."
   mkdir -p "$BASE_DIR/nodejs"
   tar -xJf "/tmp/$NODE_ARCHIVE" -C "$BASE_DIR/nodejs" --strip-components=1
   export PATH="$BASE_DIR/nodejs/bin:$PATH"
@@ -130,8 +136,10 @@ NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
 
 if ! command -v cargo >/dev/null 2>&1; then
   log "Installing the Rust stable toolchain."
-  curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o /tmp/evechain-rustup.sh
-  sh /tmp/evechain-rustup.sh -y --profile minimal --default-toolchain stable
+  retry_network "download Rustup installer" curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o /tmp/evechain-rustup.sh ||
+    fail "The Rustup installer could not be downloaded after repeated DNS/network retries."
+  retry_network "install Rust stable toolchain" sh /tmp/evechain-rustup.sh -y --profile minimal --default-toolchain stable ||
+    fail "The Rust stable toolchain could not be installed after repeated DNS/network retries."
   [ ! -f "$HOME/.cargo/env" ] || source "$HOME/.cargo/env"
 fi
 [ ! -f "$HOME/.cargo/env" ] || source "$HOME/.cargo/env"
@@ -182,7 +190,8 @@ post_status running verifying_beta_network "Downloading and verifying the canoni
 mkdir -p "$BETA_DIR"
 GENESIS_FILE="$BETA_DIR/genesis.json"
 PEERS_FILE="$BETA_DIR/bootstrap-peers.json"
-curl --proto '=https' --tlsv1.2 -fsSL --retry 3 --max-time 90 "$EVECHAIN_BETA_GENESIS_URL" -o "$GENESIS_FILE"
+retry_network "download pinned Beta genesis" curl --proto '=https' --tlsv1.2 -fsSL --retry 3 --retry-all-errors --max-time 90 "$EVECHAIN_BETA_GENESIS_URL" -o "$GENESIS_FILE" ||
+  fail "The pinned Beta genesis could not be downloaded after repeated DNS/network retries."
 printf '%s' "$EVECHAIN_BETA_BOOTSTRAP_PEERS" | python3 -c '
 import json,sys
 try:
