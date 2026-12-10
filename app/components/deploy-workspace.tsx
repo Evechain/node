@@ -140,7 +140,15 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
         throw new Error(providerData?.error || "Provider data is unavailable.");
       }
       setProviders(Array.isArray(providerData.providers) ? providerData.providers : []);
-      setDeployments(deploymentResponse.ok && Array.isArray(deploymentData.deployments) ? deploymentData.deployments : []);
+      const nextDeployments = deploymentResponse.ok && Array.isArray(deploymentData.deployments) ? deploymentData.deployments : [];
+      setDeployments(nextDeployments);
+      setLaunchResult(previous => {
+        if (!previous?.job?.id) return previous;
+        const currentJob = nextDeployments.find((item: Deployment) => item.id === previous.job.id);
+        return currentJob
+          ? { ...previous, job: { ...previous.job, status: currentJob.status, stage: currentJob.stage, message: currentJob.message, updatedAt: currentJob.updatedAt } }
+          : previous;
+      });
       setCapabilities(deploymentData.capabilities || capabilityData || null);
       setUpdatedAt(new Date().toISOString());
       setError(
@@ -178,7 +186,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
     !["ready", "failed", "cleanup_required", "deleted"].includes(item.status)
   ).length;
   const needsAttention = deployments.filter(item =>
-    ["failed", "cleanup_required"].includes(item.status)
+    ["failed", "blocked", "cleanup_required"].includes(item.status)
   ).length;
 
   const readinessChecks = [
@@ -664,9 +672,25 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                   <span>I approve using this Daytona sandbox and understand its compute, storage and network usage may be billed by Daytona.</span>
                 </label>
               ) : null}
-              <button type="button" onClick={() => void createDeployment()} disabled={!selectedRuntimeId || creatingDeployment || (launchResult.runtimeKind === "daytona" && !billingAcknowledged)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
-                {creatingDeployment ? <LoaderCircle size={14} className="animate-spin"/> : <Zap size={14}/>}
-                {creatingDeployment ? "Starting node…" : "Deploy node on " + (launchResult.runtimeKind === "daytona" ? "Daytona" : "GitHub Codespaces")}
+              <button
+                type="button"
+                onClick={() => void createDeployment()}
+                disabled={
+                  !selectedRuntimeId ||
+                  creatingDeployment ||
+                  (launchResult.runtimeKind === "daytona" && !billingAcknowledged) ||
+                  Boolean(launchResult.job && ["queued", "running", "ready"].includes(String(launchResult.job.status)))
+                }
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {creatingDeployment || (launchResult.job && ["queued", "running"].includes(String(launchResult.job.status)))
+                  ? <LoaderCircle size={14} className="animate-spin"/>
+                  : <Zap size={14}/>}
+                {creatingDeployment
+                  ? "Starting node…"
+                  : launchResult.job && ["queued", "running", "ready"].includes(String(launchResult.job.status))
+                    ? launchResult.job.status === "ready" ? "Node is running" : "Deployment already active"
+                    : "Deploy node on " + (launchResult.runtimeKind === "daytona" ? "Daytona" : "GitHub Codespaces")}
               </button>
             </div>
           ) : null}
