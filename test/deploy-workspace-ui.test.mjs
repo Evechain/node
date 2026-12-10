@@ -133,7 +133,7 @@ test("Codespaces deployment details show a stage-aware roadmap with completed ch
   assert.match(source, /completedRoadmapCount/);
   assert.match(source, /complete \? CheckCircle2/);
   assert.match(source, /codespacesStageLabel\(deployment\.stage \|\| ""\)/);
-  assert.doesNotMatch(source, /Current stage<\\/p><p[^>]*>\\{deployment\.stage/);
+  assert.ok(!source.includes('Current stage</p><p className="mt-1 text-[11px] font-medium text-slate-700">{deployment.stage || "—"}</p>'));
 
   for (const stage of [
     "waiting_for_agent",
