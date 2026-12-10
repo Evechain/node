@@ -235,7 +235,7 @@ export default function OperatorConsole() {
     setManifestBusy(true); setAgentError("");
     try {
       const manifestJson = await manifest.text();
-      const result = await agentFetch(endpoint.replace(/\/$/, "") + "/api/node/manifest", { method: "POST", body: JSON.stringify({ manifestJson }) }, agentToken);
+      const result = await agentFetch<{ providerApproved?: boolean }>(endpoint.replace(/\/$/, "") + "/api/node/manifest", { method: "POST", body: JSON.stringify({ manifestJson }) }, agentToken);
       setManifest(null);
       setAgentNotice(result?.providerApproved === true
         ? "The quorum-signed network manifest is installed and this exact RPC identity is approved."

@@ -114,6 +114,7 @@ test('accepts a chained signed manifest after the previous manifest expires with
     await fs.writeFile(manifestPath, JSON.stringify(expiredPrevious));
     const nodePath = path.join(directory, 'node');
     await fs.mkdir(nodePath);
+    await fs.mkdir(manager.nodeDir, { recursive: true });
     manager.state = {
       operatorId: 'my-operator',
       nodeId: 'local-node',

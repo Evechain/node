@@ -117,7 +117,7 @@ If the service account or repositories already exist, do not recreate or overwri
 
 ### Select and build a verified Core revision
 
-Do not assume the Core \`main\` branch or the published \`v0.2.0\` release is ready for this deployment. The Core main revision inspected for this console integration, \`6204b099fcbd7de63ab15b2c4049573556a99b94\`, had failing Rust, Beta deployment-readiness, cross-language and four-node acceptance jobs. Select a reviewed Core commit only after its required CI, platform checks and four-node acceptance are green.
+The default Beta deployment pin is Core commit \`8ecbb32628cb4b69abbff043da7a252e528210e5\`, which adds a mandatory quorum-signed NetworkManifest v2 check to BETA startup and rejects unsigned peer overrides. The Node Agent also refuses other Core revisions for Beta operation. This security pin does not replace release acceptance: require the Rust, cross-platform, SDK and four-node acceptance workflows to pass before treating the revision as production-ready. Do not override it with an older Core SHA.
 
 Check the exact source revision:
 
