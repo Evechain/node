@@ -89,6 +89,20 @@ function temporaryRuntimeProgressFor(status, stage) {
   return stages[stage] ?? 12;
 }
 
+function deploymentListPriority(item) {
+  if ([
+    "queued", "running",
+    "creating_server", "server_created", "bootstrapping_os",
+    "installing_dependencies", "building_core", "installing_node_agent",
+    "verifying_beta_network", "creating_node_identity",
+    "waiting_for_beta_trust", "waiting_for_sync",
+    "starting_codespace", "waiting_for_agent",
+    "preparing_runtime", "notebook_submitted", "notebook_running",
+    "waiting_for_network"
+  ].includes(String(item.status || "").toLowerCase())) return 0;
+  return item.status === "ready" ? 1 : 2;
+}
+
 function presentTemporaryRuntimeJob(row) {
   const terminal = ["ready", "blocked", "failed"].includes(row.status);
   return {
@@ -323,13 +337,13 @@ export async function GET(request) {
       env.DB.prepare(
         "SELECT id,provider,status,region,plan,provider_resource_id,public_ipv4,public_ipv6,node_agent_url," +
         "error_code,error_message,created_at,updated_at,completed_at,deleted_at " +
-        "FROM deployments WHERE account_id=? ORDER BY created_at DESC LIMIT ?"
+        "FROM deployments WHERE account_id=? ORDER BY CASE WHEN status IN ('ready') THEN 1 WHEN status IN ('failed','cleanup_required','deleted') THEN 2 ELSE 0 END, updated_at DESC, created_at DESC LIMIT ?"
       ).bind(account.id, limit).all(),
       listProviderConnections(env.DB, account.id),
       deploymentCapabilities(env),
       env.DB.prepare(
         "SELECT job_id,codespace_name,status,stage,message,created_at,updated_at " +
-        "FROM evechain_codespaces_node_jobs WHERE account_id=? ORDER BY created_at DESC LIMIT ?"
+        "FROM evechain_codespaces_node_jobs WHERE account_id=? ORDER BY CASE WHEN status IN ('queued','running') THEN 0 WHEN status='ready' THEN 1 ELSE 2 END, updated_at DESC, created_at DESC LIMIT ?"
       ).bind(account.id, limit).all().catch(error => {
         const message = error instanceof Error ? error.message : String(error || "");
         if (/no such table:\s*evechain_codespaces_node_jobs/i.test(message)) return { results: [] };
@@ -337,7 +351,7 @@ export async function GET(request) {
       }),
       env.DB.prepare(
         "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
-        "FROM temporary_runtime_node_jobs WHERE account_id=? ORDER BY created_at DESC LIMIT ?"
+        "FROM temporary_runtime_node_jobs WHERE account_id=? ORDER BY CASE WHEN status IN ('queued','running') THEN 0 WHEN status='ready' THEN 1 ELSE 2 END, updated_at DESC, created_at DESC LIMIT ?"
       ).bind(account.id, limit).all().catch(error => {
         const message = error instanceof Error ? error.message : String(error || "");
         if (/no such table:\s*temporary_runtime_node_jobs/i.test(message)) return { results: [] };
@@ -363,7 +377,10 @@ export async function GET(request) {
       ...rows.map(row => presentDeployment(row, grouped.get(row.id) || [])),
       ...codespaceRows.map(presentCodespacesJob),
       ...temporaryRuntimeRows.map(presentTemporaryRuntimeJob)
-    ].sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()).slice(0, limit);
+    ].sort((left, right) =>
+      deploymentListPriority(left) - deploymentListPriority(right) ||
+      new Date(right.updatedAt || right.createdAt).getTime() - new Date(left.updatedAt || left.createdAt).getTime()
+    ).slice(0, limit);
     return json({
       deployments,
       connectedProviders: presentConnectedProviders(connections, listProviders(), capabilities),
