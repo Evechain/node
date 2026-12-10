@@ -104,7 +104,8 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(agentRoute, /runtime_setup_failed/);
   assert.match(agentRoute, /stage_started_at/);
   assert.match(agentRoute, /execution_last_seen_at/);
-  assert.match(deploymentAgent, /request\("poll", \{ execution: true \}\)/);
+  assert.match(deploymentAgent, /const pollPayload = \{ execution: true \}/);
+  assert.match(deploymentAgent, /request\("poll", pollPayload\)/);
   assert.match(recoveryModule, /execution_last_seen_at/);
   assert.match(recoveryModule, /agent_execution_retry/);
   assert.match(executionHeartbeatMigration, /execution_last_seen_at/);
@@ -217,7 +218,7 @@ test("Eve diagnoses Codespaces failures from redacted terminal output without re
   assert.match(lifecycle, /function sanitizeOutput/);
   assert.match(lifecycle, /diagnosticOutput/);
   assert.match(supervisor, /EVECHAIN_SUPERVISOR_DIAGNOSTIC/);
-  assert.match(supervisor, /\[ "$state" = "agent_restarting" \]/);
+  assert.ok(supervisor.includes('if [ "$state" = "agent_restarting" ]; then'));
   assert.match(supervisor, /diagnosticOutput: process\.env\.EVECHAIN_SUPERVISOR_DIAGNOSTIC/);
   assert.match(agentRoute, /function sanitizeDiagnostic/);
   assert.match(agentRoute, /diagnostic_output=CASE/);
@@ -249,7 +250,8 @@ test("Kaggle temporary node runners enable Internet and survive transient DNS fa
   assert.match(kaggleNodeRoute, /socket\.gaierror/);
   assert.match(kaggleNodeRoute, /waiting_for_network/);
   assert.match(kaggleNodeRoute, /checking_runtime_network/);
-  assert.match(kaggleNodeRoute, /for attempt in range\(1, 5\)/);
+  assert.match(kaggleNodeRoute, /callback_attempts = 7/);
+  assert.match(kaggleNodeRoute, /for attempt in range\(1, callback_attempts \+ 1\)/);
   assert.match(kaggleNodeRoute, /Status callback could not be delivered after retries/);
   assert.match(kaggleNodeRoute, /networkUnavailable/);
   assert.match(kaggleNodeRoute, /network_unavailable/);
