@@ -6,6 +6,7 @@ const root = new URL("../", import.meta.url);
 const read = path => fs.readFile(new URL(path, root), "utf8");
 const devcontainer = JSON.parse(await read(".devcontainer/devcontainer.json"));
 const bootstrap = await read("scripts/bootstrap-codespaces-node.sh");
+const supervisor = await read("scripts/start-codespaces-agent-supervisor.sh");
 const deploymentAgent = await read("scripts/codespaces-agent.mjs");
 const deployRoute = await read("app/api/providers/github-codespaces/deploy/route.js");
 const agentRoute = await read("app/api/providers/github-codespaces/agent/route.js");
