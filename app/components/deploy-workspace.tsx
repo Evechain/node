@@ -520,7 +520,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
 
           {!loading && connectedProviders.length ? (
             <>
-            {!connectedProviders.some(provider => provider.serverProvisioning === true || provider.id === "daytona" || provider.id === "github-codespaces") ? (
+            {!connectedProviders.some(provider => provider.serverProvisioning === true || ["daytona", "github-codespaces", "kaggle"].includes(provider.id)) ? (
               <div className="mx-3 mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50 sm:mx-4">
                 <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">Connect a compute provider</p>
                 <p className="mt-1 text-[10px] leading-5 text-slate-600 dark:text-slate-300">Evechain supports public VPS deployments and compatible temporary Linux runtimes. Temporary providers carry uptime and networking limitations.</p>
