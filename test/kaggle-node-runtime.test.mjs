@@ -27,7 +27,8 @@ test("temporary runtime status refreshes every active runner independently", asy
   for (const route of [daytona, kaggle]) {
     assert.match(route, /async function listJobs/);
     assert.match(route, /const activeJobs = jobs\.filter/);
-    assert.match(route, /for \(const job of activeJobs\)/);
+    assert.match(route, /activeJobs\\.slice\\(offset, offset \\+ 5\\)/);
+    assert.match(route, /Promise\\.allSettled\\(batch\\.map/);
     assert.match(route, /return json\(\{ job: presentJob\(jobs\[0\] \|\| null\), jobs: jobs\.map\(presentJob\) \}\)/);
   }
 });
