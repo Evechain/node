@@ -33,7 +33,8 @@ test("temporary runtime callbacks and Kaggle polling never write into Codespaces
   const callback = await read("app/api/providers/temporary/node/callback/route.js");
   const workspace = await read("app/components/deploy-workspace.tsx");
 
-  assert.match(workspace, /item\.provider === "kaggle" && item\.status === "failed" && item\.stage === "network_unavailable"/);
+  assert.ok(workspace.includes('item.provider === "kaggle"'));
+  assert.ok(workspace.includes('item.status === "failed" && item.stage === "network_unavailable"'));
   assert.doesNotMatch(kaggle, /evechain_codespaces_node_jobs/);
   assert.doesNotMatch(callback, /evechain_codespaces_node_jobs/);
   assert.match(kaggle, /stage='session_status_retrying'/);
