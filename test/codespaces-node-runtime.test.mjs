@@ -28,6 +28,9 @@ test("Codespaces installs only the Evechain runtime controller before the user d
   assert.match(devcontainer.postStartCommand, /\|\| echo/);
   assert.match(devcontainer.postAttachCommand, /bootstrap-codespaces-node\.sh start/);
   assert.match(devcontainer.postAttachCommand, /\|\| echo/);
+  assert.match(devcontainer.postCreateCommand, /git pull --ff-only origin main/);
+  assert.match(devcontainer.postStartCommand, /git pull --ff-only origin main/);
+  assert.match(devcontainer.postAttachCommand, /git pull --ff-only origin main/);
   assert.match(bootstrap, /deployment_agent_alive\(\)/);
   assert.match(bootstrap, /watchdog_alive\(\)/);
   assert.match(bootstrap, /Deployment agent is not running\. Restarting it automatically/);
