@@ -31,6 +31,8 @@ test("Deploy workspace stays responsive and keeps operational details concise", 
   assert.doesNotMatch(source, /Boolean\(activeDeployment\)/);
   assert.match(source, /alreadyActive/);
   assert.match(source, /requestKey/);
+  assert.match(source, /setIdempotencyKey\(crypto\.randomUUID\(\)\)/);
+  assert.match(source, /activeForProvider/);
   assert.match(source, /function providerKind\(provider: Provider\)/);
   const wizard = await fs.readFile(path.join(root, "app/components/deploy-wizard.tsx"), "utf8");
   const directory = await fs.readFile(path.join(root, "app/components/free-vps-directory.tsx"), "utf8");
