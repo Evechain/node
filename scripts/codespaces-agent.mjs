@@ -59,7 +59,7 @@ async function request(action, payload = {}) {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({ action, codespaceName, githubUser, ...payload }),
-    signal: AbortSignal.timeout(15_000)
+    signal: AbortSignal.timeout(75_000)
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || "Evechain could not verify the Codespaces agent.");
