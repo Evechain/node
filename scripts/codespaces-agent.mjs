@@ -250,8 +250,25 @@ async function main() {
   if (process.argv[2] !== "poll") log("Deployment agent started. Evechain verifies Codespace ownership using the connected account's OAuth grant.");
 
   let pollFailures = 0;
+  let setupWarningLogged = false;
+  const agentEnvPath = path.join(process.env.HOME || "", ".config/evechain-node/agent.env");
   while (true) {
     try {
+      // The process is launched before first-run setup so agent startup cannot
+      // be lost behind a dashboard health failure. It must not claim work until
+      // trusted local runtime configuration has been written.
+      try {
+        await fs.access(agentEnvPath);
+        setupWarningLogged = false;
+      } catch {
+        if (!setupWarningLogged) {
+          setupWarningLogged = true;
+          log("Agent process is alive and waiting for Evechain runtime configuration. It will begin polling automatically when setup completes.");
+        }
+        await sleep(5000);
+        continue;
+      }
+
       const result = await request("poll");
       if (result.agentVerified !== true) throw new Error("GitHub could not verify this Codespace identity.");
       pollFailures = 0;
