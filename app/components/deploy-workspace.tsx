@@ -517,8 +517,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                       const runtimeAllowed = provider.serverProvisioning === true || temporaryRuntime;
                       const activeDeployment = deployments.find(item =>
                         item.provider === provider.id &&
-                        (["queued", "running"].includes(item.status) ||
-                         (temporaryRuntime && item.status === "ready") ||
+                        (["queued", "running", "ready"].includes(item.status) ||
                          ["creating_server", "server_created", "bootstrapping_os", "installing_dependencies", "building_core", "installing_node_agent", "verifying_beta_network", "creating_node_identity", "waiting_for_beta_trust", "waiting_for_sync"].includes(item.status))
                       );
                       const activeLabel = activeDeployment?.status === "ready"
