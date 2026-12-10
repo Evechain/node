@@ -124,39 +124,25 @@ test("the retired static HTML website and public console files are absent", asyn
   assert.ok(publicAssets.includes("evechain-mark.svg"));
 });
 
-test("operator console uses the account control plane and keeps Agent credentials ephemeral", async () => {
+test("operator console only contains node-specific controls and keeps Agent credentials ephemeral", async () => {
   const page = await fs.readFile(path.join(root, "app/console/page.tsx"), "utf8");
   const component = await fs.readFile(path.join(root, "app/console/operator-console.tsx"), "utf8");
   assert.match(page, /OperatorConsole/);
   assert.match(component, /\/api\/deployments\?limit=50/);
-  assert.match(component, /\/api\/deployment\/capabilities/);
   assert.match(component, /\/api\/bootstrap/);
   assert.match(component, /\/api\/node\/action/);
   assert.match(component, /\/api\/node\/manifest/);
   assert.match(component, /\/api\/session/);
   assert.match(component, /credentials:.*omit/);
-  assert.match(component, /Agent bearer credentials stay in page memory/);
-  assert.match(component, /Delete cloud server/);
-  assert.match(component, /providerFilter/);
-  assert.match(component, /type ConsoleTab = "overview" \\| "deployments" \\| "nodes" \\| "activity"/);
-  assert.match(component, /aria-label="Operator console sections"/);
-  assert.match(component, /Overview/);
-  assert.match(component, /Node operations/);
-  assert.match(component, /activeTab === "deployments"/);
-  assert.match(component, /setActiveTab\("nodes"\)/);
-  assert.match(component, /setActiveTab\("deployments"\)/);
-  assert.match(component, /runtimeFilter/);
-  assert.match(component, /sortMode/);
-  assert.match(component, /Pause updates/);
-  assert.match(component, /Export filtered CSV/);
-  assert.match(component, /Fleet events/);
-  assert.match(component, /downloadLogs/);
+  assert.match(component, /Node Agent URL/);
+  assert.match(component, /type NodeTab = "connection" \| "runtime" \| "network" \| "logs"/);
+  assert.match(component, /aria-label="Node operations"/);
+  for (const tab of ["Connection", "Runtime", "Network", "Logs"]) assert.match(component, new RegExp(tab));
   assert.match(component, /copyIdentity/);
-  assert.match(component, /exportDeployments/);
-  assert.match(component, /Recent operations/);
-  assert.match(component, /setProviderFilter\("all"\)/);
-  assert.match(component, /EveIntelligenceInsight/);
-  assert.match(component, /page="\/console"/);
+  assert.match(component, /downloadLogs/);
+  assert.match(component, /Pause deployment updates/);
+  assert.match(component, /Agent credentials are held only in page state|setAgentToken/);
+  assert.doesNotMatch(component, /ConsoleTab|Your node deployments|Recent operations|Connected providers|Deployment workbench|Network status|Export filtered CSV|Delete cloud server/);
   assert.doesNotMatch(component, /localStorage|operator-controller|operator-console-markup|console\.css/);
 });
 
