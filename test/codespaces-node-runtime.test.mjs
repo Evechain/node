@@ -142,7 +142,9 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(recoveryModule, /createNodeRunner/);
   assert.match(recoveryModule, /temporary_runtime_node_jobs runtime/);
   assert.match(recoveryModule, /monitorKaggleRuntimeJobs/);
-  assert.match(recoveryModule, /ListKernelSessionOutput/);
+  assert.match(recoveryModule, /monitorKaggleRuntimeJobs/);
+  assert.match(recoveryModule, /"sessionStatus", row\.resource_id/);
+  assert.match(recoveryModule, /"COMPLETE", "ERROR", "CANCEL_REQUESTED", "CANCEL_ACKNOWLEDGED"/);
   assert.match(recoveryModule, /kaggleMonitoring\.checked/);
   assert.match(temporaryCallback, /UPDATE evechain_codespaces_node_jobs/);
   assert.match(deploymentsRoute, /temporaryRuntimeStatus/);
