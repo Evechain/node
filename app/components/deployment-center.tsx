@@ -1265,7 +1265,7 @@ export default function DeploymentCenter() {
     const current = currentIndex === selectedIndex && isActive(deployment.status);
     const failed = isFailed(deployment.status);
     const blocked = isBlocked(deployment.status);
-    const issue = (failed || blocked) && (currentIndex === selectedIndex || currentIndex < 0);
+    const issue = (failed || blocked) && currentIndex === selectedIndex;
     const providerName = connectedProviders.find(item => item.id === deployment.provider)?.name ||
       (deployment.provider === "github-codespaces" ? "GitHub Codespaces" :
         deployment.provider === "daytona" ? "Daytona" :
@@ -1278,10 +1278,16 @@ export default function DeploymentCenter() {
     const latestReport = deployment.errorMessage || deployment.message || latestEvent?.message ||
       "The deployment service has not sent a status message yet.";
     const currentStage = deployment.deploymentType === "codespaces"
-      ? (deployment.stage ? codespacesStageLabel(deployment.stage) : displayStatus(deployment.status))
+      ? (deployment.stage ? codespacesStageLabel(deployment.stage) : "No stage reported")
       : deployment.deploymentType === "temporary_runtime"
-        ? (TEMPORARY_RUNTIME_STEPS[Math.max(0, currentIndex)]?.label || deployment.stage?.replaceAll("_", " ") || displayStatus(deployment.status))
-        : (NODE_STEPS[Math.max(0, currentIndex)]?.label || deployment.status.replaceAll("_", " "));
+        ? (currentIndex >= 0
+            ? TEMPORARY_RUNTIME_STEPS[currentIndex]?.label || deployment.stage?.replaceAll("_", " ") || "Stage reported"
+            : "No stage reported")
+        : (currentIndex >= 0
+            ? NODE_STEPS[currentIndex]?.label || deployment.status.replaceAll("_", " ")
+            : deployment.status === "failed" || deployment.status === "cleanup_required" || deployment.status === "deleted"
+              ? "No stage reported"
+              : displayStatus(deployment.status));
     const matchingEvents = events.filter(event => {
       if (deployment.deploymentType === "codespaces") return Boolean(step.stages?.includes(event.type));
       if (deployment.deploymentType === "temporary_runtime") {
