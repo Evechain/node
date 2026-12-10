@@ -64,6 +64,9 @@ test("EVE operation feedback uses a draggable intelligence sheet and embedded di
   const deploymentCenter = await fs.readFile(path.join(root, "app/components/deployment-center.tsx"), "utf8");
 
   assert.ok(deploymentCenter.includes("/api/deployments?limit=50"));
+  assert.ok(deploymentCenter.includes("renderTemporaryRuntimeDeploymentCard"));
+  assert.ok(deploymentCenter.includes("TEMPORARY_RUNTIME_STEPS"));
+  assert.ok(deploymentCenter.includes("overviewDeploymentItems.map(renderDeploymentCard)"));
   assert.match(deploymentCenter, /activeRuntimeProviders/);
   assert.match(deploymentCenter, /api\/providers\/daytona\/node/);
   assert.match(deploymentCenter, /api\/providers\/kaggle\/node/);
