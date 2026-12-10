@@ -117,7 +117,10 @@ test("the twenty-two-provider compute showcase is progressive and appears in one
 test("Cloudflare Worker uses OpenNext and keeps preview database isolated", async () => {
   const config = await fs.readFile(path.join(root, "wrangler.jsonc"), "utf8");
   const pkg = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
-  assert.ok(config.includes('"main": ".open-next/worker.js"'));
+  const customWorker = await fs.readFile(path.join(root, "custom-worker.mjs"), "utf8");
+  assert.ok(config.includes('"main": "custom-worker.mjs"'));
+  assert.match(customWorker, /from "\.\/\.open-next\/worker\.js"/);
+  assert.match(customWorker, /async scheduled/);
   assert.match(config, /"binding":\s*"DB"/);
   assert.match(config, /"evechain-node-deployments-preview"/);
   assert.equal(pkg.dependencies.next, "16.5.1");
