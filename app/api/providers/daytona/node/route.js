@@ -68,6 +68,21 @@ async function latestJob(db, accountId) {
   ).bind(accountId).first();
 }
 
+async function getJob(db, accountId, jobId) {
+  return db.prepare(
+    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
+    "FROM temporary_runtime_node_jobs WHERE account_id=? AND job_id=? LIMIT 1"
+  ).bind(accountId, jobId).first();
+}
+
+async function listJobs(db, accountId) {
+  const result = await db.prepare(
+    "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
+    "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='daytona' ORDER BY created_at DESC LIMIT 50"
+  ).bind(accountId).all();
+  return result.results || [];
+}
+
 function safeValue(value, name, maximum = 8192) {
   const result = String(value || "");
   if (result.length > maximum || /[\r\n\0]/.test(result)) throw fail("The server-side " + name + " setting is invalid.", 503);
@@ -78,8 +93,9 @@ export async function GET(request) {
   try {
     const auth = await authorized(request, 30);
     const { env, account, credential, options } = auth;
-    let job = await latestJob(env.DB, account.id);
-    if (job && ["queued", "running", "ready"].includes(String(job.status))) {
+    let jobs = await listJobs(env.DB, account.id);
+    const activeJobs = jobs.filter(job => ["queued", "running", "ready"].includes(String(job.status)));
+    for (const job of activeJobs) {
       try {
         const sandbox = await runProviderSessionAction(
           "daytona", credential, "sandboxStatus", job.resource_id, options
@@ -94,7 +110,6 @@ export async function GET(request) {
             "The Daytona sandbox is " + state + ". This temporary node runtime is no longer active; start a new deployment or move the node to a public VPS.",
             now, now, job.job_id
           ).run();
-          job = await latestJob(env.DB, account.id);
         }
       } catch (statusError) {
         if (Number(statusError?.status || 0) === 404) {
@@ -103,14 +118,14 @@ export async function GET(request) {
             "UPDATE temporary_runtime_node_jobs SET status='failed',stage='temporary_runtime_missing',message=?,updated_at=?,completed_at=? " +
             "WHERE job_id=? AND status IN ('queued','running','ready')"
           ).bind(
-            "Daytona no longer has the selected sandbox. The temporary node runtime has ended and can be redeployed on another connected provider.",
+            "Daytona no longer has the selected sandbox. This temporary node runtime has ended and can be redeployed on another connected sandbox.",
             now, now, job.job_id
           ).run();
-          job = await latestJob(env.DB, account.id);
         }
       }
     }
-    return json({ job: presentJob(job) });
+    jobs = await listJobs(env.DB, account.id);
+    return json({ job: presentJob(jobs[0] || null), jobs: jobs.map(presentJob) });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Daytona deployment status is unavailable.";
     return json({ error: message }, error.status || 503);
@@ -133,18 +148,30 @@ export async function POST(request) {
     if (body.acknowledgeUsageBilling !== true) {
       throw fail("Confirm that Daytona may bill sandbox compute, storage and network usage before starting the node build.", 400);
     }
+    const requestKey = String(body.requestKey || "").trim();
+    if (!/^[a-f0-9-]{36}$/i.test(requestKey)) {
+      throw fail("A valid deployment request ID is required. Refresh the preflight and retry.", 400);
+    }
+
+    const repeatedRequest = await env.DB.prepare(
+      "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
+      "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='daytona' AND request_key=? LIMIT 1"
+    ).bind(account.id, requestKey).first();
+    if (repeatedRequest) {
+      return json({ accepted: true, reused: true, job: presentJob(repeatedRequest) }, 202);
+    }
 
     const active = await env.DB.prepare(
       "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
-      "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='daytona' AND status IN ('queued','running','ready') " +
+      "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='daytona' AND resource_id=? AND status IN ('queued','running','ready') " +
       "ORDER BY created_at DESC LIMIT 1"
-    ).bind(account.id).first();
+    ).bind(account.id, sandboxId).first();
     if (active) {
       return json({
         accepted: true,
         reused: true,
         job: presentJob(active),
-        message: "Evechain already has a node deployment on this Daytona account. The existing deployment is being reused; no second node process was started."
+        message: "This Daytona sandbox already has an active Evechain node. Choose another sandbox to deploy an additional node."
       }, 202);
     }
 
@@ -180,25 +207,25 @@ export async function POST(request) {
     try {
       await env.DB.prepare(
         "INSERT INTO temporary_runtime_node_jobs " +
-        "(job_id,account_id,provider,resource_id,status,stage,message,bootstrap_token_hash,created_at,updated_at) " +
-        "VALUES (?,?,'daytona',?,'queued','starting_runtime',?,?,?,?)"
+        "(job_id,account_id,provider,resource_id,request_key,status,stage,message,bootstrap_token_hash,created_at,updated_at) " +
+        "VALUES (?,?,'daytona',?,?,'queued','starting_runtime',?,?,?,?)"
       ).bind(
-        deploymentId, account.id, sandboxId,
+        deploymentId, account.id, sandboxId, requestKey,
         "Evechain is preparing your selected Daytona sandbox for the Core build.",
         callbackHash, now, now
       ).run();
     } catch (insertError) {
       const concurrent = await env.DB.prepare(
         "SELECT job_id,provider,resource_id,status,stage,message,process_id,created_at,updated_at,completed_at " +
-        "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='daytona' AND status IN ('queued','running','ready') " +
+        "FROM temporary_runtime_node_jobs WHERE account_id=? AND provider='daytona' AND (request_key=? OR resource_id=?) AND status IN ('queued','running','ready') " +
         "ORDER BY created_at DESC LIMIT 1"
-      ).bind(account.id).first();
+      ).bind(account.id, requestKey, sandboxId).first();
       if (concurrent) {
         return json({
           accepted: true,
           reused: true,
           job: presentJob(concurrent),
-          message: "Another request already started this Daytona node deployment. Evechain reused that deployment; no second node process was created."
+          message: "Another request already started a node on this Daytona sandbox. Evechain reused that deployment; no duplicate process was created."
         }, 202);
       }
       throw insertError;
@@ -230,7 +257,7 @@ export async function POST(request) {
       process.processId, new Date().toISOString(), deploymentId
     ).run();
 
-    const job = await latestJob(env.DB, account.id);
+    const job = await getJob(env.DB, account.id, deploymentId);
     return json({
       accepted: true,
       reused: false,
