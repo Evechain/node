@@ -136,7 +136,6 @@ export default function OperatorConsole() {
     return () => window.clearInterval(timer);
   }, [autoRefresh, load]);
 
-  const selectedDeployment = deployments.find(item => item.id === selectedDeploymentId) || null;
   const networkReady = bootstrap?.network?.ready === true;
 
   function downloadLogs() {
