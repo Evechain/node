@@ -173,7 +173,10 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
       let nextDeployments: Deployment[] = deploymentResponse.ok && Array.isArray(deploymentData.deployments) ? deploymentData.deployments : [];
       const activeTemporaryProviders = new Set(
         nextDeployments
-          .filter(item => ["queued", "running", "ready"].includes(item.status))
+          .filter(item =>
+            ["queued", "running", "ready"].includes(item.status) ||
+            (item.provider === "kaggle" && item.status === "failed" && item.stage === "network_unavailable")
+          )
           .map(item => item.provider)
       );
       const runtimeStatusChecks = [
