@@ -16,6 +16,8 @@ const backgroundMigration = await read("migrations/0013_codespaces_recovery_hear
 const retryTimeoutMigration = await read("migrations/0014_codespaces_retry_timeouts.sql");
 const supervisorMigration = await read("migrations/0016_codespaces_supervisor_heartbeat.sql");
 const recoveryModule = await read("lib/codespaces-recovery.mjs");
+const temporaryCallback = await read("app/api/providers/temporary/node/callback/route.js");
+const deploymentsRoute = await read("app/api/deployments/route.js");
 const githubCodespaces = await read("lib/github-codespaces.mjs");
 const manager = await read("app/components/github-codespaces-manager.tsx");
 const customWorker = await read("custom-worker.mjs");
@@ -113,6 +115,12 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(recoveryMigration, /wake_attempts/);
   assert.match(recoveryMigration, /last_wake_at/);
   assert.match(recoveryModule, /recoverQueuedCodespaces/);
+  assert.match(recoveryModule, /startKaggleBuildFallback/);
+  assert.match(recoveryModule, /KAGGLE_FALLBACK_AFTER_MS/);
+  assert.match(recoveryModule, /createNodeRunner/);
+  assert.match(recoveryModule, /temporary_runtime_node_jobs runtime/);
+  assert.match(temporaryCallback, /UPDATE evechain_codespaces_node_jobs/);
+  assert.match(deploymentsRoute, /temporaryRuntimeJobIds/);
   assert.match(recoveryModule, /evechain_background_task_runs/);
   assert.match(backgroundMigration, /evechain_background_task_runs/);
   assert.match(recoveryModule, /getProviderConnectionCredential/);

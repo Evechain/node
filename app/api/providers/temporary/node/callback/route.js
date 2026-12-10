@@ -57,6 +57,12 @@ export async function POST(request) {
       "UPDATE temporary_runtime_node_jobs SET status=?,stage=?,message=?,updated_at=?,completed_at=? " +
       "WHERE job_id=? AND status IN ('queued','running')"
     ).bind(status, stage, message, now, terminal ? now : null, jobId).run();
+
+    await env.DB.prepare(
+      "UPDATE evechain_codespaces_node_jobs SET status=?,stage=?,message=?,updated_at=?, " +
+      "stage_started_at=CASE WHEN stage<>? OR stage_started_at=0 THEN ? ELSE stage_started_at END " +
+      "WHERE job_id=? AND status IN ('queued','running')"
+    ).bind(status, stage, message, Date.now(), stage, Date.now(), jobId).run();
     return json({ accepted: true, status, stage, updatedAt: now });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Temporary deployment callback failed." }, 503);

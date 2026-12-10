@@ -343,8 +343,9 @@ export async function GET(request) {
       })
     ]);
     const rows = result.results || [];
-    const codespaceRows = codespacesResult.results || [];
     const temporaryRuntimeRows = temporaryRuntimeResult.results || [];
+    const temporaryRuntimeJobIds = new Set(temporaryRuntimeRows.map(row => row.job_id));
+    const codespaceRows = (codespacesResult.results || []).filter(row => !temporaryRuntimeJobIds.has(row.job_id));
     const grouped = await readEvents(env.DB, rows.map(row => row.id));
     const deployments = [
       ...rows.map(row => presentDeployment(row, grouped.get(row.id) || [])),
