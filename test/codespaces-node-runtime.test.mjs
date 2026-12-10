@@ -11,6 +11,7 @@ const deployRoute = await read("app/api/providers/github-codespaces/deploy/route
 const agentRoute = await read("app/api/providers/github-codespaces/agent/route.js");
 const migration = await read("migrations/0011_codespaces_node_jobs.sql");
 const recoveryMigration = await read("migrations/0012_codespaces_agent_recovery.sql");
+const backgroundMigration = await read("migrations/0013_codespaces_recovery_heartbeat.sql");
 const recoveryModule = await read("lib/codespaces-recovery.mjs");
 const customWorker = await read("custom-worker.mjs");
 const wrangler = JSON.parse(await read("wrangler.jsonc"));
@@ -71,6 +72,8 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(recoveryMigration, /wake_attempts/);
   assert.match(recoveryMigration, /last_wake_at/);
   assert.match(recoveryModule, /recoverQueuedCodespaces/);
+  assert.match(recoveryModule, /evechain_background_task_runs/);
+  assert.match(backgroundMigration, /evechain_background_task_runs/);
   assert.match(recoveryModule, /getProviderConnectionCredential/);
   assert.match(customWorker, /async scheduled/);
   assert.match(customWorker, /recoverQueuedCodespaces/);
