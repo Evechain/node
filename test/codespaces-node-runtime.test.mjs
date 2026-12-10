@@ -22,6 +22,8 @@ const concurrencyMigration = await read("migrations/0020_codespaces_per_workspac
 const temporaryConcurrencyMigration = await read("migrations/0019_concurrent_node_deployments.sql");
 const recoveryModule = await read("lib/codespaces-recovery.mjs");
 const temporaryCallback = await read("app/api/providers/temporary/node/callback/route.js");
+const kaggleNodeRoute = await read("app/api/providers/kaggle/node/route.js");
+const providerExtras = await read("lib/cloud-providers-extra.mjs");
 const deploymentsRoute = await read("app/api/deployments/route.js");
 const githubCodespaces = await read("lib/github-codespaces.mjs");
 const manager = await read("app/components/github-codespaces-manager.tsx");
@@ -202,4 +204,14 @@ test("Codespaces node bootstrap never invents shared Beta trust material", () =>
   assert.match(bootstrap, /EVECHAIN_BETA_NETWORK_ID/);
   assert.match(bootstrap, /EVECHAIN_BETA_GENESIS_COMMITMENT/);
   assert.match(bootstrap, /EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE/);
+});
+test("Kaggle temporary node runners enable Internet and survive transient DNS failures", () => {
+  assert.match(providerExtras, /enableInternet: true/);
+  assert.match(providerExtras, /kernels\.KernelsApiService\/SaveKernel/);
+  assert.match(kaggleNodeRoute, /attempts = 12/);
+  assert.match(kaggleNodeRoute, /socket\.gaierror/);
+  assert.match(kaggleNodeRoute, /waiting_for_network/);
+  assert.match(kaggleNodeRoute, /checking_runtime_network/);
+  assert.match(kaggleNodeRoute, /for attempt in range\(1, 5\)/);
+  assert.match(kaggleNodeRoute, /Status callback could not be delivered after retries/);
 });
