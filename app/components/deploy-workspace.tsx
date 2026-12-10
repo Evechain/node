@@ -489,7 +489,7 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                   {launchResult.runtimeKind === "daytona"
                     ? "Evechain will build Core inside this Linux sandbox and start the node process there."
                     : launchResult.runtimeKind === "github-codespaces"
-                      ? "Evechain will reuse the selected Evechain/node Codespace and its startup agent. No second Codespace will be created."
+                      ? "Evechain will use this selected Evechain/node Codespace. Other Codespaces can deploy separate nodes at the same time."
                       : "Evechain will create a new private script notebook in your Kaggle account and run the temporary Core process there."}
                 </p>
               </div>
@@ -497,11 +497,21 @@ export default function DeployWorkspace({ initialProvider = null }: { initialPro
                 <label className="grid gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
                   {launchResult.runtimeKind === "daytona" ? "Daytona sandbox" : launchResult.runtimeKind === "github-codespaces" ? "GitHub Codespace" : "Kaggle runner"}
                   <select value={selectedRuntimeId} onChange={event => setSelectedRuntimeId(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
-                    {launchResult.sandboxes.map((sandbox: any) => (
-                      <option key={sandbox.id || sandbox.name} value={sandbox.id || sandbox.name}>
-                        {(sandbox.displayName || sandbox.name || sandbox.id) + " · " + String(sandbox.status || "available")}
-                      </option>
-                    ))}
+                    {launchResult.sandboxes.map((sandbox: any) => {
+                      const resourceId = String(sandbox.id || sandbox.name || "");
+                      const alreadyActive = activeDeploymentItems.some(item =>
+                        item.provider === launchResult.runtimeKind &&
+                        isDeploymentInProgress(item) &&
+                        (launchResult.runtimeKind === "github-codespaces"
+                          ? String(item.codespaceName || item.plan || "") === resourceId
+                          : String(item.providerResourceId || "") === resourceId)
+                      );
+                      return (
+                        <option key={resourceId} value={resourceId} disabled={alreadyActive}>
+                          {(sandbox.displayName || sandbox.name || sandbox.id) + " · " + (alreadyActive ? "deployment active" : String(sandbox.status || "available"))}
+                        </option>
+                      );
+                    })}
                   </select>
                 </label>
               ) : (
