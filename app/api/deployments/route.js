@@ -83,6 +83,7 @@ function temporaryRuntimeProgressFor(status, stage) {
     fetching_sources: 24,
     building_core: 48,
     verifying_beta_network: 72,
+    waiting_for_network: 28,
     creating_node_identity: 84,
     node_running: 100
   };
