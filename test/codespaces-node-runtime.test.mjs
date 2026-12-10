@@ -53,6 +53,11 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(deploymentAgent, /\/api\/providers\/github-codespaces\/agent/);
   assert.match(deploymentAgent, /CODESPACE_NAME/);
   assert.match(deploymentAgent, /GITHUB_USER/);
+  assert.match(deploymentAgent, /resolveGitHubUser/);
+  assert.match(deploymentAgent, /spawnSync\("gh", \["api", "user", "--jq", "\.login"\]/);
+  assert.match(deploymentAgent, /agent remains running and will retry automatically/);
+  assert.doesNotMatch(deploymentAgent, /GITHUB_USER is missing/);
+  assert.doesNotMatch(bootstrap, /printenv GITHUB_USER/);
   assert.match(deploymentAgent, /request\("poll"\)/);
   assert.match(deploymentAgent, /bootstrap-codespaces-node\.sh/);
   assert.match(deploymentAgent, /NodeManager/);
