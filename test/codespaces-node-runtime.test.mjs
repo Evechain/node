@@ -12,6 +12,7 @@ const agentRoute = await read("app/api/providers/github-codespaces/agent/route.j
 const migration = await read("migrations/0011_codespaces_node_jobs.sql");
 const recoveryMigration = await read("migrations/0012_codespaces_agent_recovery.sql");
 const backgroundMigration = await read("migrations/0013_codespaces_recovery_heartbeat.sql");
+const retryTimeoutMigration = await read("migrations/0014_codespaces_retry_timeouts.sql");
 const recoveryModule = await read("lib/codespaces-recovery.mjs");
 const githubCodespaces = await read("lib/github-codespaces.mjs");
 const manager = await read("app/components/github-codespaces-manager.tsx");
@@ -57,6 +58,18 @@ test("the outbound agent receives jobs from Evechain without forwarding the stor
   assert.match(deploymentAgent, /NodeManager/);
   assert.match(deploymentAgent, /connected_peers/);
   assert.match(deploymentAgent, /job\.monitor === true/);
+  assert.match(deploymentAgent, /MAX_DEPLOY_ATTEMPTS = 3/);
+  assert.match(deploymentAgent, /STAGE_TIMEOUTS/);
+  assert.match(deploymentAgent, /deployment_retry_wait/);
+  assert.match(deploymentAgent, /AbortSignal\.timeout\(15_000\)/);
+  assert.match(deploymentAgent, /process\.kill\(-child\.pid/);
+  assert.match(agentRoute, /stage_started_at/);
+  assert.match(agentRoute, /deploy_attempts=deploy_attempts\+1/);
+  assert.match(recoveryModule, /agent_reconnect_retry/);
+  assert.match(recoveryModule, /agent_last_seen_at>0/);
+  assert.match(retryTimeoutMigration, /stage_started_at/);
+  assert.match(retryTimeoutMigration, /deploy_attempts/);
+  assert.match(bootstrap, /core_build_failed_retryable/);
   assert.doesNotMatch(deploymentAgent, /gh auth token|GITHUB_TOKEN|GH_TOKEN/);
   assert.match(deployRoute, /getGitHubCodespace/);
   assert.match(deployRoute, /Evechain\/node/);
