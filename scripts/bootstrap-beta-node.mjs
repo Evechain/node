@@ -29,8 +29,8 @@ const result = await manager.create({
   nodeName: "Evechain Beta Full Node " + deploymentId.slice(0, 8),
   publicHost,
   publicApiUrl,
-  p2pPort: 9000,
-  apiPort: 8080,
+  p2pPort: Number(process.env.EVECHAIN_NODE_P2P_PORT || 9000),
+  apiPort: Number(process.env.EVECHAIN_NODE_API_PORT || 8080),
   passphrase
 });
 
