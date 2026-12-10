@@ -70,9 +70,9 @@ export async function POST(request) {
     if (!env.DB) throw fail("Evechain deployment storage is unavailable.", 503);
     await enforceRateLimit(request, env.DB, "github-codespaces-agent", 60);
     const length = Number(request.headers.get("content-length") || 0);
-    if (Number.isFinite(length) && length > 18_000) throw fail("Agent request is too large.", 413);
+    if (Number.isFinite(length) && length > 40_000) throw fail("Agent request is too large.", 413);
     const rawBody = await request.text();
-    if (new TextEncoder().encode(rawBody).byteLength > 18_000) throw fail("Agent request is too large.", 413);
+    if (new TextEncoder().encode(rawBody).byteLength > 40_000) throw fail("Agent request is too large.", 413);
     let body = {};
     try { body = JSON.parse(rawBody || "{}"); }
     catch { throw fail("Agent request must be valid JSON.", 400); }
