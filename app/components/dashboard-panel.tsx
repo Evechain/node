@@ -23,6 +23,7 @@ type Provider = {
 type Capabilities = {
   databaseReady?: boolean;
   betaBootstrapReady?: boolean;
+  betaGenesis?: { published?: boolean };
   provisioningEnabled?: boolean;
   reason?: string;
   code?: string;
@@ -282,7 +283,8 @@ export default function DashboardPanel() {
               </div>
               <div className="mt-2 divide-y divide-slate-100">
                 <CheckRow label="Workspace database" ready={capabilities?.databaseReady === true} pending={!capabilities}/>
-                <CheckRow label="Evechain Beta network" ready={capabilities?.betaBootstrapReady === true} pending={!capabilities}/>
+                <CheckRow label="Canonical Beta genesis published" ready={capabilities?.betaGenesis?.published === true} pending={!capabilities}/>
+                <CheckRow label="Signed Beta manifest and providers" ready={capabilities?.betaBootstrapReady === true} pending={!capabilities}/>
                 <CheckRow label="Node provisioning" ready={capabilities?.provisioningEnabled === true} pending={!capabilities}/>
               </div>
               {capabilities?.reason ? <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-[10px] leading-5 text-slate-600">{capabilities.reason}</p> : null}
