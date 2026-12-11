@@ -379,7 +379,6 @@ configure_beta_artifacts() {
     !/^[[:space:]]*EVECHAIN_BETA_NETWORK_ID=/ &&
     !/^[[:space:]]*EVECHAIN_BETA_GENESIS_FILE=/ &&
     !/^[[:space:]]*EVECHAIN_BETA_GENESIS_COMMITMENT=/ &&
-    !/^[[:space:]]*EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE=/ &&
     !/^[[:space:]]*EVECHAIN_BETA_MANIFEST_FILE=/ &&
     !/^[[:space:]]*EVECHAIN_BETA_MANIFEST_HASH=/ &&
     !/^[[:space:]]*EVECHAIN_BETA_MANIFEST_SEQUENCE=/
