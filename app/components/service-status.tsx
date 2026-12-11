@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CircleAlert, Cloud, Database, Server, ShieldCheck } from "lucide-react";
+import { CircleAlert, Cloud, Database, ExternalLink, Server, ShieldCheck } from "lucide-react";
 import LiveIndicator from "./live-indicator";
 import { Badge } from "./ui/badge";
 import OperationOverlay from "./operation-overlay";
@@ -56,7 +56,8 @@ export default function ServiceStatus() {
   const rows = useMemo(() => [
     { label: "Deployment database", description: "The service database used for deployment operations.", value: data?.databaseReady ? "Connected" : "Not ready", ready: Boolean(data?.databaseReady), pending: !data, icon: Database },
     { label: "Cloud provider inspection", description: "Scoped account checks and live provider catalogues for integrated providers.", value: "Available", ready: true, icon: Cloud },
-    { label: "Canonical Beta bootstrap", description: "Network identity, genesis commitment, pinned releases and public bootstrap peers.", value: data?.betaBootstrapReady ? "Configured" : "Awaiting launch package", ready: Boolean(data?.betaBootstrapReady), pending: !data, icon: ShieldCheck },
+    { label: "Canonical Beta genesis", description: "The four-signer genesis, verification record and approved drain policy are published in Evechain Core.", value: data?.betaGenesis?.published ? "Published · verified" : "Not published", ready: Boolean(data?.betaGenesis?.published), pending: !data, icon: ShieldCheck },
+    { label: "Signed Beta launch manifest", description: "Quorum-signed discovery manifest with at least two independently operated RPC providers and two bootstrap peers.", value: data?.betaBootstrapReady ? "Configured" : "Awaiting launch package", ready: Boolean(data?.betaBootstrapReady), pending: !data, icon: ShieldCheck },
     { label: "Automated VM provisioning", description: "Provider create, inspect, configure and cleanup lifecycle for a real node.", value: data?.provisioningEnabled ? "Enabled" : "Held safely", ready: Boolean(data?.provisioningEnabled), pending: !data, icon: Server }
   ], [data]);
 
@@ -75,6 +76,11 @@ export default function ServiceStatus() {
           <LiveIndicator />
         </div>
         <div className="divide-y divide-slate-200 px-2">{rows.map(row => <ReadinessRow key={row.label} {...row} />)}</div>
+        {data?.betaGenesis?.published ? <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold text-emerald-950">Canonical genesis is published on Core main</p><a href={data.betaGenesis.workflowUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-800">View successful assembly <ExternalLink size={11}/></a></div>
+          <p className="mt-2 break-all font-mono text-[10px] leading-5 text-emerald-900">Network: {data.betaGenesis.networkId}<br/>BLAKE3: {data.betaGenesis.genesisCommitment}</p>
+          <div className="mt-3 flex flex-wrap gap-3 text-[10px] font-semibold"><a href={data.betaGenesis.genesisUrl} target="_blank" rel="noreferrer" className="text-emerald-800 underline">Genesis JSON</a><a href={data.betaGenesis.verificationUrl} target="_blank" rel="noreferrer" className="text-emerald-800 underline">Verification record</a><a href={data.betaGenesis.ceremonyUrl} target="_blank" rel="noreferrer" className="text-emerald-800 underline">Signer ceremony</a></div>
+        </div> : null}
         <div className="border-b border-slate-200 px-2 py-4">
           <p className="text-xs leading-6 text-slate-500" role="status" aria-live="polite">{data?.reason || "I'll keep this readiness view updated as the controller reports changes."}</p>
         </div>
