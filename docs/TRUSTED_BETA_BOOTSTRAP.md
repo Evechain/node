@@ -4,16 +4,18 @@ This document describes the production trust ceremony and the exact Cloudflare W
 
 **Do not fill this configuration with local-lab values or invented placeholders.** The Node Console deliberately keeps Beta activation disabled until the canonical network identity, genesis and quorum-signed discovery manifest have been created and independently checked.
 
-## Why the gate is currently closed
+## Current state: genesis published; network activation remains gated
 
-The Node release now carries immutable source pins for the published canonical Beta genesis. The genesis file is fetched from a specific Core commit and checked against its Core-computed BLAKE3 commitment. These defaults are not guessed from the current network response:
+The Node release carries immutable source pins for the canonical Beta genesis. The genesis file is fetched from a specific Core commit and checked against its Core-computed BLAKE3 commitment. These values come from the published Core artifacts:
 
 - Network ID: `evechain-beta-1`
 - Genesis commitment: `9fbca912d3d2447df92d852f49e67a6c00bf1eeb58531b4213c1388fc027d3e2`
 - Genesis source: [Core genesis at the pinned commit](https://github.com/Evechain/core/blob/9f61d2e5f9640f207b71b607a4d6e53dd8ccb277/networks/beta/genesis.json)
 - Verification record: [Core genesis verification](https://github.com/Evechain/core/blob/9f61d2e5f9640f207b71b607a4d6e53dd8ccb277/networks/beta/genesis-verification.json)
 
-The production Worker requires these **three externally supplied variables**:
+The canonical genesis has already been assembled, independently verified by Core, and committed to `Evechain/core` at `9f61d2e5f9640f207b71b607a4d6e53dd8ccb277`. The [assembly workflow](https://github.com/Evechain/core/actions/runs/48690642727) completed successfully, publishing the genesis, operator metadata, ceremony, verification report and drain policy. This proves the genesis artifacts were assembled and validated; it does not prove that four independent organisations operate the signers or that a public Beta network is running.
+
+The production Worker still requires these **three externally supplied variables**:
 
 | Worker variable | Required content |
 |---|---|
