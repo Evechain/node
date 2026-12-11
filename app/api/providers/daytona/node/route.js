@@ -1,6 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { accountSchemaReady, getAccountFromRequest, requireSameOrigin } from "../../../../../lib/account-auth.mjs";
-import { enforceRateLimit } from "../../../../../lib/deployment-runtime.mjs";
+import { betaBootstrapConfiguration, betaBootstrapReady, enforceRateLimit } from "../../../../../lib/deployment-runtime.mjs";
 import { getDaytonaApiCredential } from "../../../../../lib/daytona-oauth.mjs";
 import { runProviderSessionAction } from "../../../../../lib/cloud-providers.mjs";
 import { exposeDaytonaSandboxPort, startDaytonaSandboxProcess } from "../../../../../lib/cloud-providers-extra.mjs";
@@ -236,6 +236,7 @@ export async function POST(request) {
       throw insertError;
     }
 
+    const beta = betaBootstrapReady(env) ? betaBootstrapConfiguration(env) : null;
     const processEnv = {
       EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL: scriptUrl,
       EVECHAIN_DEPLOYMENT_ID: deploymentId,
@@ -246,12 +247,12 @@ export async function POST(request) {
       EVECHAIN_NODE_PUBLIC_HOST: previewHost,
       EVECHAIN_NODE_PUBLIC_API_URL: preview.url,
       EVECHAIN_NODE_API_PORT: String(NODE_API_PORT),
-      EVECHAIN_BETA_NETWORK_ID: safeValue(env.EVECHAIN_BETA_NETWORK_ID, "Beta network ID", 180),
-      EVECHAIN_BETA_GENESIS_URL: safeValue(env.EVECHAIN_BETA_GENESIS_URL, "Beta genesis URL", 2048),
-      EVECHAIN_BETA_GENESIS_COMMITMENT: safeValue(env.EVECHAIN_BETA_GENESIS_COMMITMENT, "Beta genesis commitment", 128),
-      EVECHAIN_BETA_MANIFEST_URL: safeValue(env.EVECHAIN_BETA_MANIFEST_URL, "Beta manifest URL", 2048),
-      EVECHAIN_BETA_MANIFEST_HASH: safeValue(env.EVECHAIN_BETA_MANIFEST_HASH, "Beta manifest hash", 128),
-      EVECHAIN_BETA_MANIFEST_SEQUENCE: safeValue(env.EVECHAIN_BETA_MANIFEST_SEQUENCE, "Beta manifest sequence", 32)
+      EVECHAIN_BETA_NETWORK_ID: beta ? safeValue(beta.networkId, "Beta network ID", 180) : "",
+      EVECHAIN_BETA_GENESIS_URL: beta ? safeValue(beta.genesisUrl, "Beta genesis URL", 2048) : "",
+      EVECHAIN_BETA_GENESIS_COMMITMENT: beta ? safeValue(beta.genesisCommitment, "Beta genesis commitment", 128) : "",
+      EVECHAIN_BETA_MANIFEST_URL: beta ? safeValue(beta.manifestUrl, "Beta manifest URL", 2048) : "",
+      EVECHAIN_BETA_MANIFEST_HASH: beta ? safeValue(beta.manifestHash, "Beta manifest hash", 128) : "",
+      EVECHAIN_BETA_MANIFEST_SEQUENCE: beta ? safeValue(beta.manifestSequence, "Beta manifest sequence", 32) : ""
     };
     const command = 'curl --proto =https --tlsv1.2 -fsSL --retry 10 --retry-all-errors --retry-delay 5 --retry-max-time 300 --connect-timeout 20 --max-time 90 "$EVECHAIN_NODE_BOOTSTRAP_SCRIPT_URL" -o /tmp/evechain-daytona-node-bootstrap.sh && chmod 0700 /tmp/evechain-daytona-node-bootstrap.sh && exec bash /tmp/evechain-daytona-node-bootstrap.sh';
 

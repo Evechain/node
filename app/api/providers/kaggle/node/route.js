@@ -1,6 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { accountSchemaReady, getAccountFromRequest, requireSameOrigin } from "../../../../../lib/account-auth.mjs";
-import { enforceRateLimit } from "../../../../../lib/deployment-runtime.mjs";
+import { betaBootstrapConfiguration, betaBootstrapReady, enforceRateLimit } from "../../../../../lib/deployment-runtime.mjs";
 import { getProviderConnectionCredential } from "../../../../../lib/provider-connections.mjs";
 import { inspectProvider, runProviderSessionAction } from "../../../../../lib/cloud-providers.mjs";
 
@@ -184,6 +184,7 @@ function buildKaggleRunnerConfig(env, deploymentId, callbackToken) {
   if (!/^[a-f0-9]{40}$/i.test(coreCommit) || !/^[a-f0-9]{40}$/i.test(nodeAgentCommit)) {
     throw fail("The pinned Core or Node Agent revision is invalid. No Kaggle notebook was created.", 503);
   }
+  const beta = betaBootstrapReady(env) ? betaBootstrapConfiguration(env) : null;
 
   const runtimeHost = "kaggle-" + suffix + ".temporary.evechain.org";
   return {
@@ -199,12 +200,12 @@ function buildKaggleRunnerConfig(env, deploymentId, callbackToken) {
     EVECHAIN_NODE_P2P_PORT: "9000",
     EVECHAIN_NODE_API_LISTEN_HOST: "127.0.0.1",
     EVECHAIN_NODE_DISABLE_ADVERTISED_P2P: "true",
-    EVECHAIN_BETA_NETWORK_ID: safeValue(env.EVECHAIN_BETA_NETWORK_ID, "Beta network ID", 180),
-    EVECHAIN_BETA_GENESIS_URL: safeValue(env.EVECHAIN_BETA_GENESIS_URL, "Beta genesis URL", 2048),
-    EVECHAIN_BETA_GENESIS_COMMITMENT: safeValue(env.EVECHAIN_BETA_GENESIS_COMMITMENT, "Beta genesis commitment", 128),
-    EVECHAIN_BETA_MANIFEST_URL: safeValue(env.EVECHAIN_BETA_MANIFEST_URL, "Beta manifest URL", 2048),
-    EVECHAIN_BETA_MANIFEST_HASH: safeValue(env.EVECHAIN_BETA_MANIFEST_HASH, "Beta manifest hash", 128),
-    EVECHAIN_BETA_MANIFEST_SEQUENCE: safeValue(env.EVECHAIN_BETA_MANIFEST_SEQUENCE, "Beta manifest sequence", 32)
+    EVECHAIN_BETA_NETWORK_ID: beta ? safeValue(beta.networkId, "Beta network ID", 180) : "",
+    EVECHAIN_BETA_GENESIS_URL: beta ? safeValue(beta.genesisUrl, "Beta genesis URL", 2048) : "",
+    EVECHAIN_BETA_GENESIS_COMMITMENT: beta ? safeValue(beta.genesisCommitment, "Beta genesis commitment", 128) : "",
+    EVECHAIN_BETA_MANIFEST_URL: beta ? safeValue(beta.manifestUrl, "Beta manifest URL", 2048) : "",
+    EVECHAIN_BETA_MANIFEST_HASH: beta ? safeValue(beta.manifestHash, "Beta manifest hash", 128) : "",
+    EVECHAIN_BETA_MANIFEST_SEQUENCE: beta ? safeValue(beta.manifestSequence, "Beta manifest sequence", 32) : ""
   };
 }
 

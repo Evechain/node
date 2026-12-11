@@ -6,20 +6,32 @@ This document describes the production trust ceremony and the exact Cloudflare W
 
 ## Why the gate is currently closed
 
-The production Worker checks these inputs:
+The Node release now carries immutable source pins for the published canonical Beta genesis. The genesis file is fetched from a specific Core commit and checked against its Core-computed BLAKE3 commitment. These defaults are not guessed from the current network response:
+
+- Network ID: `evechain-beta-1`
+- Genesis commitment: `9fbca912d3d2447df92d852f49e67a6c00bf1eeb58531b4213c1388fc027d3e2`
+- Genesis source: [Core genesis at the pinned commit](https://github.com/Evechain/core/blob/9f61d2e5f9640f207b71b607a4d6e53dd8ccb277/networks/beta/genesis.json)
+- Verification record: [Core genesis verification](https://github.com/Evechain/core/blob/9f61d2e5f9640f207b71b607a4d6e53dd8ccb277/networks/beta/genesis-verification.json)
+
+The production Worker requires these **three externally supplied variables**:
 
 | Worker variable | Required content |
 |---|---|
-| `EVECHAIN_BETA_NETWORK_ID` | Permanent network ID selected by the launch operators. It must not contain `sandbox`, `local` or `lab`. |
-| `EVECHAIN_BETA_GENESIS_URL` | HTTPS URL serving the canonical shared `genesis.json`. Use a public DNS hostname, not a literal IP or local address. |
-| `EVECHAIN_BETA_GENESIS_COMMITMENT` | Exact 64-character lowercase BLAKE3 commitment calculated by the compatible Core binary. |
-| `EVECHAIN_BETA_MANIFEST_URL` | HTTPS URL serving the signed NetworkManifest v2. |
+| `EVECHAIN_BETA_MANIFEST_URL` | HTTPS URL serving the quorum-signed NetworkManifest v2. |
 | `EVECHAIN_BETA_MANIFEST_HASH` | Exact 64-character lowercase BLAKE3 hash of the approved signed manifest. |
 | `EVECHAIN_BETA_MANIFEST_SEQUENCE` | Independently approved positive sequence number, initially `1`. |
-| `EVECHAIN_CORE_COMMIT` | Full approved Core commit SHA pinned by the Node release. |
-| `EVECHAIN_NODE_AGENT_COMMIT` | Full approved Node Agent commit SHA pinned by the Node release. |
 
-The last two pins default to the release commits compiled into the Worker. Do not override them with an arbitrary or older SHA.
+The following optional overrides are source-pinned. They may be omitted; if supplied, the network ID and genesis commitment must exactly match the values above, and the genesis URL must serve byte-for-byte identical genesis content:
+
+| Optional Worker variable | Source default |
+|---|---|
+| `EVECHAIN_BETA_NETWORK_ID` | `evechain-beta-1` |
+| `EVECHAIN_BETA_GENESIS_URL` | Immutable raw URL for the pinned Core commit |
+| `EVECHAIN_BETA_GENESIS_COMMITMENT` | The 64-character commitment above |
+| `EVECHAIN_CORE_COMMIT` | `8ecbb32628cb4b69abbff043da7a252e528210e5` |
+| `EVECHAIN_NODE_AGENT_COMMIT` | `10534eb4b2072b9443c070ffd269b3c88b6da921` |
+
+Do not override any source pin with a different network identity, commitment or software revision. A genesis URL override is useful only as a mirror of the exact pinned bytes.
 
 The Worker does not accept a standalone unsigned peer list. The bootstrap peer list is read only from the quorum-signed manifest after Core verifies the manifest against the exact genesis and signer set.
 
@@ -37,7 +49,7 @@ The full operator procedure, commands and acceptance requirements are maintained
 
 ## Install the public trust pins on the production Worker
 
-After the ceremony is complete, open the Cloudflare dashboard, select the production Worker named `node`, then open **Settings → Variables and Secrets**. Add the eight variables above as production Worker variables (the genesis and manifest artifacts are public; signer secrets are not required by the Worker).
+After the manifest signing and independent verification ceremony is complete, open the Cloudflare dashboard, select the production Worker named `node`, then open **Settings → Variables and Secrets**. Add only the three required manifest variables above. The genesis identity and software revisions are already pinned by the Node release. The genesis and manifest artifacts are public; signer secrets are not required by the Worker.
 
 Use the exact values derived from the final launch artifacts. Never place private signer keys, encrypted key envelopes or passphrases in Cloudflare Worker variables, D1, the Node Console database or the repository.
 

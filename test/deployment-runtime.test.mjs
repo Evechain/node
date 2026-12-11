@@ -1,25 +1,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { betaBootstrapReady, betaBootstrapStatus } from "../lib/deployment-runtime.mjs";
+import {
+  betaBootstrapConfiguration,
+  betaBootstrapReady,
+  betaBootstrapStatus
+} from "../lib/deployment-runtime.mjs";
 
 const valid = {
-  EVECHAIN_BETA_NETWORK_ID: "evechain-beta",
-  EVECHAIN_BETA_GENESIS_URL: "https://artifacts.evechain.org/beta/genesis.json",
-  EVECHAIN_BETA_GENESIS_COMMITMENT: "a".repeat(64),
   EVECHAIN_BETA_MANIFEST_URL: "https://artifacts.evechain.org/beta/network-manifest.json",
   EVECHAIN_BETA_MANIFEST_HASH: "b".repeat(64),
-  EVECHAIN_BETA_MANIFEST_SEQUENCE: "1",
-  EVECHAIN_CORE_COMMIT: "8ecbb32628cb4b69abbff043da7a252e528210e5",
-  EVECHAIN_NODE_AGENT_COMMIT: "10534eb4b2072b9443c070ffd269b3c88b6da921"
+  EVECHAIN_BETA_MANIFEST_SEQUENCE: "1"
 };
 
-test("the capability report names missing Beta trust inputs without exposing their values", () => {
+test("the production release supplies the immutable canonical Beta genesis pins", () => {
+  const config = betaBootstrapConfiguration({});
+  assert.equal(config.networkId, "evechain-beta-1");
+  assert.equal(config.genesisUrl, "https://raw.githubusercontent.com/Evechain/core/9f61d2e5f9640f207b71b607a4d6e53dd8ccb277/networks/beta/genesis.json");
+  assert.equal(config.genesisCommitment, "9fbca912d3d2447df92d852f49e67a6c00bf1eeb58531b4213c1388fc027d3e2");
+  assert.equal(config.coreCommit, "8ecbb32628cb4b69abbff043da7a252e528210e5");
+  assert.equal(config.nodeAgentCommit, "10534eb4b2072b9443c070ffd269b3c88b6da921");
+});
+
+test("the capability report names only the missing signed-manifest pins without exposing values", () => {
   const status = betaBootstrapStatus({});
   assert.equal(status.ready, false);
   assert.deepEqual(status.missing, [
-    "EVECHAIN_BETA_NETWORK_ID",
-    "EVECHAIN_BETA_GENESIS_URL",
-    "EVECHAIN_BETA_GENESIS_COMMITMENT",
     "EVECHAIN_BETA_MANIFEST_URL",
     "EVECHAIN_BETA_MANIFEST_HASH",
     "EVECHAIN_BETA_MANIFEST_SEQUENCE"
@@ -27,15 +32,42 @@ test("the capability report names missing Beta trust inputs without exposing the
   assert.equal(status.checks.some(check => "value" in check), false);
 });
 
-test("Beta activation requires the independent genesis and signed-manifest pins", () => {
+test("Beta activation requires the approved signed-manifest pins", () => {
   assert.equal(betaBootstrapReady(valid), true);
   assert.equal(betaBootstrapReady({ ...valid, EVECHAIN_BETA_MANIFEST_HASH: "" }), false);
   assert.equal(betaBootstrapReady({ ...valid, EVECHAIN_BETA_MANIFEST_SEQUENCE: "0" }), false);
   assert.equal(betaBootstrapReady({ ...valid, EVECHAIN_BETA_MANIFEST_URL: "http://artifacts.evechain.org/manifest.json" }), false);
-  assert.equal(betaBootstrapReady({ ...valid, EVECHAIN_BETA_GENESIS_URL: "https://127.0.0.1/genesis.json" }), false);
   assert.equal(betaBootstrapReady({ ...valid, EVECHAIN_BETA_MANIFEST_URL: "https://localhost/manifest.json" }), false);
   assert.equal(betaBootstrapReady({ ...valid, EVECHAIN_CORE_COMMIT: "c77bd134df87e6770772377771905f41d591f9d9" }), false);
   assert.equal(betaBootstrapReady({ ...valid, EVECHAIN_NODE_AGENT_COMMIT: "40b10564cc4c7adc2b1cf0a41a1a73dee731d876" }), false);
+});
+
+test("an environment override cannot change the canonical Beta genesis identity", () => {
+  assert.equal(betaBootstrapReady({
+    ...valid,
+    EVECHAIN_BETA_NETWORK_ID: "another-beta"
+  }), false);
+  assert.equal(betaBootstrapReady({
+    ...valid,
+    EVECHAIN_BETA_GENESIS_COMMITMENT: "a".repeat(64)
+  }), false);
+  assert.equal(betaBootstrapReady({
+    ...valid,
+    EVECHAIN_BETA_GENESIS_URL: "https://127.0.0.1/genesis.json"
+  }), false);
+});
+
+test("a public HTTPS genesis mirror can be used with the same immutable identity pins", () => {
+  const config = betaBootstrapConfiguration({
+    EVECHAIN_BETA_GENESIS_URL: "https://artifacts.evechain.org/beta/genesis.json"
+  });
+  assert.equal(config.networkId, "evechain-beta-1");
+  assert.equal(config.genesisCommitment, "9fbca912d3d2447df92d852f49e67a6c00bf1eeb58531b4213c1388fc027d3e2");
+  assert.equal(config.genesisUrl, "https://artifacts.evechain.org/beta/genesis.json");
+  assert.equal(betaBootstrapReady({
+    ...valid,
+    EVECHAIN_BETA_GENESIS_URL: "https://artifacts.evechain.org/beta/genesis.json"
+  }), true);
 });
 
 test("legacy unsigned bootstrap peer settings cannot enable Beta activation", () => {

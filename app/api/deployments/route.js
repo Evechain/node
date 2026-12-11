@@ -1,5 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { deploymentCapabilities, enforceRateLimit } from "../../../lib/deployment-runtime.mjs";
+import { betaBootstrapConfiguration, deploymentCapabilities, enforceRateLimit } from "../../../lib/deployment-runtime.mjs";
 import { accountSchemaReady, getAccountFromRequest, requireSameOrigin } from "../../../lib/account-auth.mjs";
 import { listProviders, inspectProvider, runProviderServerAction } from "../../../lib/cloud-providers.mjs";
 import {
@@ -600,6 +600,7 @@ export async function POST(request) {
     }
 
     const betaReady = capabilities.betaBootstrapReady === true;
+    const betaConfig = betaReady ? betaBootstrapConfiguration(env) : null;
     const appOrigin = new URL(String(env.PUBLIC_APP_URL || "https://node.evechain.org")).origin;
     const callbackUrl = new URL("/api/deployments/" + deploymentId + "/bootstrap", appOrigin).toString();
     const config = {
@@ -609,12 +610,12 @@ export async function POST(request) {
       adminSetupToken,
       coreCommit,
       nodeAgentCommit,
-      betaNetworkId: betaReady ? String(env.EVECHAIN_BETA_NETWORK_ID) : "",
-      betaGenesisUrl: betaReady ? String(env.EVECHAIN_BETA_GENESIS_URL) : "",
-      betaGenesisCommitment: betaReady ? String(env.EVECHAIN_BETA_GENESIS_COMMITMENT) : "",
-      betaManifestUrl: betaReady ? String(env.EVECHAIN_BETA_MANIFEST_URL) : "",
-      betaManifestHash: betaReady ? String(env.EVECHAIN_BETA_MANIFEST_HASH).toLowerCase() : "",
-      betaManifestSequence: betaReady ? String(env.EVECHAIN_BETA_MANIFEST_SEQUENCE) : "",
+      betaNetworkId: betaConfig?.networkId || "",
+      betaGenesisUrl: betaConfig?.genesisUrl || "",
+      betaGenesisCommitment: betaConfig?.genesisCommitment || "",
+      betaManifestUrl: betaConfig?.manifestUrl || "",
+      betaManifestHash: betaConfig?.manifestHash || "",
+      betaManifestSequence: betaConfig?.manifestSequence || "",
       portalOrigin: appOrigin
     };
     const userData = buildCloudInit(config, nodeAgentCommit);
