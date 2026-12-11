@@ -99,9 +99,24 @@ async function stopChild(child, exitPromise) {
 }
 
 async function runDeploymentAttempt(job) {
+  const beta = job.betaBootstrapConfig && typeof job.betaBootstrapConfig === "object"
+    ? job.betaBootstrapConfig
+    : {};
   const child = spawn("bash", [bootstrapScript, "deploy"], {
     cwd: sourceRoot + "/..",
-    env: { ...process.env, EVECHAIN_CODESPACES_JOB_ID: job.id },
+    env: {
+      ...process.env,
+      EVECHAIN_BETA_CONFIG_FROM_CONTROL_PLANE: "1",
+      EVECHAIN_CORE_COMMIT: String(beta.coreCommit || ""),
+      EVECHAIN_NODE_AGENT_COMMIT: String(beta.nodeAgentCommit || ""),
+      EVECHAIN_BETA_NETWORK_ID: String(beta.networkId || ""),
+      EVECHAIN_BETA_GENESIS_URL: String(beta.genesisUrl || ""),
+      EVECHAIN_BETA_GENESIS_COMMITMENT: String(beta.genesisCommitment || ""),
+      EVECHAIN_BETA_MANIFEST_URL: String(beta.manifestUrl || ""),
+      EVECHAIN_BETA_MANIFEST_HASH: String(beta.manifestHash || ""),
+      EVECHAIN_BETA_MANIFEST_SEQUENCE: String(beta.manifestSequence || ""),
+      EVECHAIN_CODESPACES_JOB_ID: job.id
+    },
     detached: process.platform !== "win32",
     stdio: ["ignore", "pipe", "pipe"]
   });

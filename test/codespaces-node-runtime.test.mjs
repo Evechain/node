@@ -248,6 +248,19 @@ test("Codespaces node bootstrap never invents shared Beta trust material", () =>
   assert.match(bootstrap, /EVECHAIN_BETA_MANIFEST_SEQUENCE/);
   assert.doesNotMatch(bootstrap, /EVECHAIN_BETA_BOOTSTRAP_PEERS/);
 });
+
+test("Codespaces receives the pinned Beta trust configuration from the verified control plane", () => {
+  assert.match(agentRoute, /betaBootstrapConfiguration\\(env\\)/);
+  assert.match(agentRoute, /betaBootstrapConfig: betaBootstrapConfiguration\\(env\\)/);
+  assert.match(deploymentAgent, /job\\.betaBootstrapConfig/);
+  assert.match(deploymentAgent, /EVECHAIN_BETA_CONFIG_FROM_CONTROL_PLANE/);
+  assert.match(deploymentAgent, /EVECHAIN_BETA_MANIFEST_URL/);
+  assert.match(bootstrap, /configure_beta_artifacts\\(\\)/);
+  assert.match(bootstrap, /EVECHAIN_BETA_CONFIG_FROM_CONTROL_PLANE/);
+  assert.match(bootstrap, /quorum-signed NetworkManifest/);
+  assert.match(bootstrap, /9fbca912d3d2447df92d852f49e67a6c00bf1eeb58531b4213c1388fc027d3e2/);
+});
+
 test("Kaggle temporary node runners enable Internet and survive transient DNS failures", () => {
   assert.match(providerExtras, /enableInternet: true/);
   assert.match(providerExtras, /kernels\.KernelsApiService\/SaveKernel/);

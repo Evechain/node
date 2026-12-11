@@ -1,5 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { enforceRateLimit } from "../../../../../lib/deployment-runtime.mjs";
+import { betaBootstrapConfiguration, enforceRateLimit } from "../../../../../lib/deployment-runtime.mjs";
 import { getProviderConnectionCredential } from "../../../../../lib/provider-connections.mjs";
 import { getGitHubCodespace, validateGitHubCodespacesToken } from "../../../../../lib/github-codespaces.mjs";
 
@@ -262,7 +262,8 @@ export async function POST(request) {
           stageStartedAt: now,
           deployAttempts: Number(row.deploy_attempts || 0) + 1,
           status: "running",
-          monitor: false
+          monitor: false,
+          betaBootstrapConfig: betaBootstrapConfiguration(env)
         }
       });
     }

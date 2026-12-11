@@ -317,6 +317,86 @@ public_ports() {
   fi
 }
 
+
+configure_beta_artifacts() {
+  local network_id="${EVECHAIN_BETA_NETWORK_ID:-}"
+  local genesis_url="${EVECHAIN_BETA_GENESIS_URL:-}"
+  local genesis_commitment="${EVECHAIN_BETA_GENESIS_COMMITMENT:-}"
+  local manifest_url="${EVECHAIN_BETA_MANIFEST_URL:-}"
+  local manifest_hash="${EVECHAIN_BETA_MANIFEST_HASH:-}"
+  local manifest_sequence="${EVECHAIN_BETA_MANIFEST_SEQUENCE:-}"
+  local manifest_dir="$CONFIG_DIR/beta"
+  local temp_dir=""
+  local env_tmp="$AGENT_ENV.tmp"
+
+  if [ -z "$manifest_url$manifest_hash$manifest_sequence" ]; then
+    return 2
+  fi
+  if [ -z "$network_id" ] || [ -z "$genesis_url" ] || [ -z "$genesis_commitment" ] ||
+     [ -z "$manifest_url" ] || [ -z "$manifest_hash" ] || [ -z "$manifest_sequence" ]; then
+    fail "The control plane returned an incomplete Beta trust package. No node was created."
+  fi
+
+  [ "$network_id" = "evechain-beta-1" ] ||
+    fail "The Beta network ID differs from the immutable canonical genesis pin."
+  [[ "$genesis_commitment" =~ ^[a-fA-F0-9]{64}$ ]] ||
+    fail "The canonical Beta genesis commitment is malformed."
+  [ "${genesis_commitment,,}" = "9fbca912d3d2447df92d852f49e67a6c00bf1eeb58531b4213c1388fc027d3e2" ] ||
+    fail "The canonical Beta genesis commitment does not match the pinned Core artifact."
+  [[ "$genesis_url" == https://* && "$manifest_url" == https://* ]] ||
+    fail "Beta genesis and NetworkManifest artifact URLs must use HTTPS."
+  [[ "$manifest_hash" =~ ^[a-fA-F0-9]{64}$ ]] ||
+    fail "The quorum-signed Beta manifest hash is malformed."
+  [[ "$manifest_sequence" =~ ^[1-9][0-9]{0,17}$ ]] ||
+    fail "The quorum-signed Beta manifest sequence must be a positive integer."
+
+  mkdir -p "$manifest_dir"
+  chmod 0700 "$manifest_dir"
+  temp_dir="$(mktemp -d "$manifest_dir/.bootstrap.XXXXXX")"
+  if ! curl --proto '=https' --tlsv1.2 -fsSL --retry 5 --retry-all-errors --retry-delay 3 \
+      --connect-timeout 15 --max-time 90 "$genesis_url" -o "$temp_dir/genesis.json"; then
+    rm -rf "$temp_dir"
+    fail "The pinned canonical Beta genesis could not be downloaded."
+  fi
+  if ! curl --proto '=https' --tlsv1.2 -fsSL --retry 5 --retry-all-errors --retry-delay 3 \
+      --connect-timeout 15 --max-time 90 "$manifest_url" -o "$temp_dir/network-manifest.json"; then
+    rm -rf "$temp_dir"
+    fail "The quorum-signed Beta NetworkManifest could not be downloaded."
+  fi
+  [ -s "$temp_dir/genesis.json" ] &&
+    [ "$(wc -c < "$temp_dir/genesis.json")" -le 5242880 ] ||
+    { rm -rf "$temp_dir"; fail "The canonical Beta genesis is empty or exceeds 5 MiB."; }
+  [ -s "$temp_dir/network-manifest.json" ] &&
+    [ "$(wc -c < "$temp_dir/network-manifest.json")" -le 2097152 ] ||
+    { rm -rf "$temp_dir"; fail "The Beta NetworkManifest is empty or exceeds 2 MiB."; }
+
+  mv "$temp_dir/genesis.json" "$manifest_dir/genesis.json"
+  mv "$temp_dir/network-manifest.json" "$manifest_dir/network-manifest.json"
+  rmdir "$temp_dir"
+  chmod 0600 "$manifest_dir/genesis.json" "$manifest_dir/network-manifest.json"
+
+  awk '
+    !/^[[:space:]]*EVECHAIN_BETA_NETWORK_ID=/ &&
+    !/^[[:space:]]*EVECHAIN_BETA_GENESIS_FILE=/ &&
+    !/^[[:space:]]*EVECHAIN_BETA_GENESIS_COMMITMENT=/ &&
+    !/^[[:space:]]*EVECHAIN_BETA_BOOTSTRAP_PEERS_FILE=/ &&
+    !/^[[:space:]]*EVECHAIN_BETA_MANIFEST_FILE=/ &&
+    !/^[[:space:]]*EVECHAIN_BETA_MANIFEST_HASH=/ &&
+    !/^[[:space:]]*EVECHAIN_BETA_MANIFEST_SEQUENCE=/
+  ' "$AGENT_ENV" > "$env_tmp"
+  chmod 0600 "$env_tmp"
+  printf 'EVECHAIN_BETA_NETWORK_ID=%q\\n' "$network_id" >> "$env_tmp"
+  printf 'EVECHAIN_BETA_GENESIS_FILE=%q\\n' "$manifest_dir/genesis.json" >> "$env_tmp"
+  printf 'EVECHAIN_BETA_GENESIS_COMMITMENT=%q\\n' "${genesis_commitment,,}" >> "$env_tmp"
+  printf 'EVECHAIN_BETA_MANIFEST_FILE=%q\\n' "$manifest_dir/network-manifest.json" >> "$env_tmp"
+  printf 'EVECHAIN_BETA_MANIFEST_HASH=%q\\n' "${manifest_hash,,}" >> "$env_tmp"
+  printf 'EVECHAIN_BETA_MANIFEST_SEQUENCE=%q\\n' "$manifest_sequence" >> "$env_tmp"
+  mv "$env_tmp" "$AGENT_ENV"
+  chmod 0600 "$AGENT_ENV"
+  log "Eve installed the pinned canonical genesis and signed manifest locally. Core will verify the genesis, manifest hash, signer quorum, sequence and signed peers before creating the node."
+  return 0
+}
+
 maybe_create_beta_node() {
   [ -f "$AGENT_ENV" ] || return 0
   if ! grep -q '^EVECHAIN_BETA_NETWORK_ID=' "$AGENT_ENV"; then
@@ -373,10 +453,42 @@ case "$ACTION" in
       report_stage running core_build_failed_retryable "The Evechain Core release build failed. Review the Codespace terminal output and retry after correcting the build error."
       exit 1
     }
+    CONTROL_PLANE_CONFIG="${EVECHAIN_BETA_CONFIG_FROM_CONTROL_PLANE:-}"
+    CONTROL_PLANE_CORE_COMMIT="${EVECHAIN_CORE_COMMIT:-}"
+    CONTROL_PLANE_NODE_AGENT_COMMIT="${EVECHAIN_NODE_AGENT_COMMIT:-}"
+    CONTROL_PLANE_NETWORK_ID="${EVECHAIN_BETA_NETWORK_ID:-}"
+    CONTROL_PLANE_GENESIS_URL="${EVECHAIN_BETA_GENESIS_URL:-}"
+    CONTROL_PLANE_GENESIS_COMMITMENT="${EVECHAIN_BETA_GENESIS_COMMITMENT:-}"
+    CONTROL_PLANE_MANIFEST_URL="${EVECHAIN_BETA_MANIFEST_URL:-}"
+    CONTROL_PLANE_MANIFEST_HASH="${EVECHAIN_BETA_MANIFEST_HASH:-}"
+    CONTROL_PLANE_MANIFEST_SEQUENCE="${EVECHAIN_BETA_MANIFEST_SEQUENCE:-}"
     set -a
     # shellcheck disable=SC1090
     source "$AGENT_ENV"
     set +a
+    if [ "$CONTROL_PLANE_CONFIG" = "1" ]; then
+      export EVECHAIN_CORE_COMMIT="$CONTROL_PLANE_CORE_COMMIT"
+      export EVECHAIN_NODE_AGENT_COMMIT="$CONTROL_PLANE_NODE_AGENT_COMMIT"
+      export EVECHAIN_BETA_NETWORK_ID="$CONTROL_PLANE_NETWORK_ID"
+      export EVECHAIN_BETA_GENESIS_URL="$CONTROL_PLANE_GENESIS_URL"
+      export EVECHAIN_BETA_GENESIS_COMMITMENT="$CONTROL_PLANE_GENESIS_COMMITMENT"
+      export EVECHAIN_BETA_MANIFEST_URL="$CONTROL_PLANE_MANIFEST_URL"
+      export EVECHAIN_BETA_MANIFEST_HASH="$CONTROL_PLANE_MANIFEST_HASH"
+      export EVECHAIN_BETA_MANIFEST_SEQUENCE="$CONTROL_PLANE_MANIFEST_SEQUENCE"
+      if configure_beta_artifacts; then
+        set -a
+        # shellcheck disable=SC1090
+        source "$AGENT_ENV"
+        set +a
+      else
+        beta_config_result=$?
+        if [ "$beta_config_result" -eq 2 ]; then
+          report_stage blocked beta_trust_not_configured "The canonical Beta genesis is pinned. Node creation still requires the real quorum-signed NetworkManifest URL, independently pinned BLAKE3 hash and approved sequence. Evechain will not invent RPC endpoints, bootstrap peers or signer signatures."
+          exit 0
+        fi
+        exit "$beta_config_result"
+      fi
+    fi
     if [ -z "${EVECHAIN_BETA_NETWORK_ID:-}" ] ||
        [ -z "${EVECHAIN_BETA_GENESIS_FILE:-}" ] ||
        [ ! -s "${EVECHAIN_BETA_GENESIS_FILE:-/nonexistent}" ] ||
